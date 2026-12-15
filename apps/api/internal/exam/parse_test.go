@@ -46,8 +46,8 @@ func TestParseText(t *testing.T) {
 			},
 		},
 		{
-			name: "Câu prefix, parenthesis options, lower-case letters and windows newlines",
-			text: "Câu 1: Choose the right word.\r\na) cat\r\n*b) dog\r\n\r\n\r\n",
+			name:  "Câu prefix, parenthesis options, lower-case letters and windows newlines",
+			text:  "Câu 1: Choose the right word.\r\na) cat\r\n*b) dog\r\n\r\n\r\n",
 			wantQ: 1,
 			check: func(t *testing.T, qs []QuestionInput) {
 				if qs[0].Prompt != "Choose the right word." || qs[0].Options[1].Content != "dog" || !qs[0].Options[1].IsCorrect {
@@ -56,8 +56,8 @@ func TestParseText(t *testing.T) {
 			},
 		},
 		{
-			name: "multi-line question text and explain variants",
-			text: "3) Read the sentence.\nThen pick the answer:\nA. x\n* B. y\nexplain: because",
+			name:  "multi-line question text and explain variants",
+			text:  "3) Read the sentence.\nThen pick the answer:\nA. x\n* B. y\nexplain: because",
 			wantQ: 1,
 			check: func(t *testing.T, qs []QuestionInput) {
 				if qs[0].Prompt != "Read the sentence. Then pick the answer:" {

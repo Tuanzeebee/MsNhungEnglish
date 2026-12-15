@@ -9,4 +9,4 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] Phase 4 — Docker (dev stack + image production; MinIO → SeaweedFS, xem ADR 0002)
 - [x] Phase 5 — Web Next.js (apps/web)
 - [x] Phase 6 — Mobile Expo (apps/mobile) — typecheck, expo-doctor, bundle Android OK; chưa chạy trên máy thật/emulator
-- [ ] Phase 7 — Chất lượng & CI
+- [x] Phase 7 — Chất lượng & CI (lefthook, GitHub Actions, README, review)

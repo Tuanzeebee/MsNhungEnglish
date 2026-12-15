@@ -24,6 +24,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
+      COOKIE_SECURE: 'true'
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ random chars)}
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}

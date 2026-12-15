@@ -1,0 +1,44 @@
+# Git hooks (installed by `pnpm install` via the root "prepare" script).
+# Only checks; nothing is rewritten. Fix with `make fmt` / `make lint`, then commit again.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gofmt
+      root: apps/api/
+      glob: '*.go'
+      run: |
+        files=$(gofmt -l {staged_files})
+        [ -z "$files" ] || { echo "$files"; echo "Not gofmt-ed. Run: make fmt"; exit 1; }
+
+    - name: golangci-lint
+      root: apps/api/
+      glob: '*.go'
+      # Skipped when the linter is not installed locally (CI always runs it).
+      run: |
+        if command -v golangci-lint >/dev/null; then golangci-lint run ./...; else echo "golangci-lint not found, skipped"; fi
+
+    - name: prettier
+      glob: '*.{ts,tsx,js,mjs,cjs,json,css,md,yml,yaml}'
+      run: pnpm exec prettier --check --ignore-unknown {staged_files}
+
+    - name: eslint-web
+      root: apps/web/
+      glob: '*.{ts,tsx,js,mjs}'
+      run: pnpm exec eslint {staged_files}
+
+    - name: typecheck-web
+      glob: '{apps/web,packages}/**/*.{ts,tsx}'
+      run: pnpm --filter web typecheck
+
+    - name: typecheck-mobile
+      glob: '{apps/mobile,packages}/**/*.{ts,tsx}'
+      run: pnpm --filter mobile typecheck
+
+    - name: tokens-css
+      glob: 'packages/tokens/*'
+      run: pnpm --filter @msnhung/tokens check
+
+    - name: no-legacy-edits
+      glob: 'legacy-html/**'
+      run: |
+        echo "legacy-html/ is read-only (approved design)"; exit 1
