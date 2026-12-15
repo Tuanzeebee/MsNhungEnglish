@@ -72,4 +72,22 @@ make worker-accuracy d="D:/đường/dẫn/Đề ETS 2023" t="3 10"
 
 Script chạy dây chuyền OCR trên thư mục sách ở máy (không cần DB/S3) và in cho từng Test: số câu tách được, tỉ lệ câu không bị gắn cờ, số đáp án từ bảng đáp án / từ chữ đỏ-đậm và tỉ lệ khớp, các loại cờ. Thêm `--out <thư mục>` (chạy tay `python -m scripts.accuracy`) để lưu ảnh cắt và draft.json xem bằng mắt. Không commit kết quả: đó là nội dung có bản quyền.
 
+Thêm `--audio` để chạy cả bước tìm mốc audio (whisper, mất vài phút mỗi Test); script in số nhóm câu nghe tìm được mốc.
+
+Bảng đáp án: ô nào OCR đọc sai (vd. "421A)" thay cho "42(A)", "984" thay cho "84") được sửa theo thứ tự ô trong lưới. Khi bảng của một Test đọc đủ 200 ô và không ô nào bị đọc hai lần ra hai chữ khác nhau, đáp án chỉ có trong bảng (không có lời giải đỏ/đậm để đối chiếu) không bị gắn cờ "1 nguồn".
+
 Cách đọc đề: Part 1 không có chữ trong đề, nên 6 ảnh ở các trang giữa "PART 1" và "PART 2" (theo thứ tự đọc) là câu 1–6. Tên file lời giải trong sách hay ghi sai, nên worker quét mọi file transcript/lời giải để tìm đáp án in đỏ hoặc in đậm, không dựa vào tên file.
+
+## Mốc audio (whisper)
+
+Worker nghe file audio của Test bằng faster-whisper `base.en` (chạy CPU, model tải sẵn khi build image) và tìm câu người đọc nói trước mỗi câu: "Number 7." (Part 1–2) và "Questions 32 through 34" (Part 3–4). Mốc của một nhóm kéo tới mốc tìm được tiếp theo. Nhóm không tìm được mốc bị gắn cờ "chưa tìm được mốc audio"; cô điền mốc ở màn hình duyệt (phút:giây, có nút nghe thử). Nếu file audio không giải mã được, bản nháp vẫn được tạo, chỉ có các nhóm câu nghe bị gắn cờ.
+
+Một Test audio ~45 phút mất khoảng 5–15 phút CPU tuỳ máy.
+
+## Gemini (không bắt buộc)
+
+Đặt `GEMINI_API_KEY` (và tuỳ chọn `GEMINI_MODEL`, mặc định `gemini-2.5-flash`) trong `.env` của API và worker. Không có khóa thì mọi nút AI bị ẩn.
+
+- **Gemini kiểm tra**: với mỗi câu có cờ OCR/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ OCR hiện tại; Gemini trả lại câu đã sửa. Thành công thì cờ của câu được gỡ và có ghi chú "Gemini đã sửa: …" để cô xem lại; lỗi thì giữ cờ và ghi "Gemini chưa kiểm tra được".
+- **Dịch lời giải**: với từng nhóm câu, Gemini viết lời giải tiếng Việt (dựa trên transcript hoặc đoạn văn và đáp án đúng) vào ô lời giải, ghi chú "Đã dịch bằng Gemini — cần duyệt".
+- Tick "tự chạy Gemini" khi tải sách thì bước kiểm tra chạy ngay sau OCR.

@@ -11,7 +11,7 @@ import zipfile
 
 import psycopg
 
-from worker import db, s3
+from worker import db, gemini, s3
 from worker.classify import classify, fold, is_junk, kind_of
 
 log = logging.getLogger("ocr-worker")
@@ -84,12 +84,39 @@ def process_book(conn, book):
     db.finish_book(conn, book["id"], placed, unrecognized, sorted(n for n in tests if n > 0))
 
 
+def crop_jpeg(page_key, box):
+    """JPEG of box [x, y, w, h] on a stored page scan (what Gemini is shown for one question)."""
+    import cv2
+    import numpy as np
+
+    from worker import crops, pages
+    from worker.parse import Box
+
+    img = cv2.cvtColor(cv2.imdecode(np.frombuffer(s3.get(page_key), np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    return pages.jpeg(crops.crop(img, Box(0, *box)), quality=90)
+
+
+def process_gemini(conn, job):
+    draft, flags, notes = job["draft"], list(job["flags"] or []), list(job["notes"] or [])
+    done = [0]
+
+    def tick():
+        done[0] += 1
+        db.heartbeat(conn, job["id"], min(99, done[0]))
+
+    if job["gemini_action"] == "translate":
+        gemini.run_translate(draft, notes, tick=tick)
+    else:
+        gemini.run_fix(draft, flags, notes, crop_jpeg, tick=tick)
+    db.finish_draft(conn, job["id"], draft, flags, notes)
+
+
 def process_draft(conn, job):
     from worker import pipeline  # heavy imports (OpenCV, PyMuPDF, whisper) only where OCR runs
     from worker.audio import transcribe_words
 
     if job["status"] == "gemini_running":
-        raise NotImplementedError("Gemini arrives in A7")
+        return process_gemini(conn, job)
     book = db.get_book(conn, job["book_id"])
     files = files_for(book, job["test_no"])
     prefix = f"imports/{book['id']}-{secrets.token_hex(6)}"
@@ -107,7 +134,10 @@ def process_draft(conn, job):
         progress=lambda pct: db.heartbeat(conn, job["id"], pct),
         transcribe=transcribe_words,
     )
-    db.finish_draft(conn, job["id"], draft, flags, [])
+    notes = []
+    if book.get("auto_gemini") and os.environ.get("GEMINI_API_KEY") and draft:
+        gemini.run_fix(draft, flags, notes, crop_jpeg, tick=lambda: db.heartbeat(conn, job["id"], 99))
+    db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
 def run_once(conn):

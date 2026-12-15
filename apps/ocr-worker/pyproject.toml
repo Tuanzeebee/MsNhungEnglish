@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
   "psycopg[binary]>=3.2",
   "boto3>=1.35",
+  "httpx>=0.27",  # Gemini REST calls (gemini.py)
   # OCR pipeline (pages/ocr/crops only; the pure modules never import these)
   "pymupdf>=1.24",
   "pytesseract>=0.3.13",
