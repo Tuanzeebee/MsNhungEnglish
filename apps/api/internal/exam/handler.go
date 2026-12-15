@@ -15,7 +15,8 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // List handles GET /v1/exams (published exams; staff also get unpublished ones).
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	list, err := h.svc.List(r.Context(), principal.From(r.Context()).IsStaff())
+	caller := principal.From(r.Context())
+	list, err := h.svc.List(r.Context(), caller.IsStaff(), caller.UserID != 0)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -29,7 +30,9 @@ func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !full.Published && !principal.From(r.Context()).IsStaff() {
+	caller := principal.From(r.Context())
+	hidden := (!full.Published && !caller.IsStaff()) || (full.Visibility == "members" && caller.UserID == 0)
+	if hidden {
 		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy đề thi.")
 		return
 	}

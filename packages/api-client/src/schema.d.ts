@@ -234,7 +234,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp) */
+        /**
+         * Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp)
+         * @description Không gửi body = chế độ Thi thật. `{"mode":"practice","parts":[5]}` = Ôn luyện (chỉ đề TOEIC), chỉ lấy và chấm các Part đã chọn, hạn chót 24 giờ.
+         */
         post: operations["startAttempt"];
         delete?: never;
         options?: never;
@@ -394,7 +397,21 @@ export interface components {
             refresh_token?: string;
         };
         /** @enum {string} */
-        Skill: "Grammar" | "Vocabulary" | "Reading" | "Listening" | "Writing";
+        Skill: "Grammar" | "Vocabulary" | "Reading" | "Listening" | "Writing" | "TOEIC";
+        /**
+         * @description members: chỉ người đã đăng nhập mới thấy và làm được
+         * @enum {string}
+         */
+        Visibility: "public" | "members";
+        /** @description Part TOEIC (1–7) của nhóm câu; null với đề thường */
+        Part: number | null;
+        SectionMedia: {
+            part: components["schemas"]["Part"];
+            image_urls: string[];
+            /** @description Mốc bắt đầu của nhóm câu trong audio_url của đề (chế độ Ôn luyện nghe lại) */
+            audio_start_ms: number | null;
+            audio_end_ms: number | null;
+        };
         /** @enum {string} */
         Level: "Cơ bản" | "Trung cấp" | "Nâng cao";
         /** @enum {string} */
@@ -410,6 +427,9 @@ export interface components {
             published: boolean;
             /** @description Đề mẫu (dữ liệu mẫu, không phải đề thật) */
             is_sample: boolean;
+            visibility: components["schemas"]["Visibility"];
+            /** @description Audio nguyên bài (đề TOEIC, chế độ Thi thật) */
+            audio_url: string | null;
             question_count: number;
             /** @description Số lượt đã nộp bài (số thật từ database) */
             attempt_count: number;
@@ -419,7 +439,7 @@ export interface components {
         PublicExam: components["schemas"]["ExamSummary"] & {
             sections: components["schemas"]["PublicSection"][];
         };
-        PublicSection: {
+        PublicSection: components["schemas"]["SectionMedia"] & {
             /** Format: int64 */
             id: number;
             passage: string | null;
@@ -441,11 +461,12 @@ export interface components {
         FullExam: components["schemas"]["ExamSummary"] & {
             sections: components["schemas"]["FullSection"][];
         };
-        FullSection: {
+        FullSection: components["schemas"]["SectionMedia"] & {
             /** Format: int64 */
             id: number;
             passage: string | null;
             audio_url: string | null;
+            transcript: string;
             questions: components["schemas"]["FullQuestion"][];
         };
         FullQuestion: {
@@ -468,6 +489,8 @@ export interface components {
             level: components["schemas"]["Level"];
             minutes: number;
             cover?: components["schemas"]["Cover"];
+            visibility?: components["schemas"]["Visibility"];
+            audio_url?: string | null;
             /** @default true */
             published: boolean;
             sections: components["schemas"]["SectionInput"][];
@@ -475,6 +498,12 @@ export interface components {
         SectionInput: {
             passage?: string | null;
             audio_url?: string | null;
+            part?: components["schemas"]["Part"];
+            image_urls?: string[];
+            audio_start_ms?: number | null;
+            audio_end_ms?: number | null;
+            /** @description Chỉ hiện cho học viên sau khi nộp bài */
+            transcript?: string;
             questions: components["schemas"]["QuestionInput"][];
         };
         QuestionInput: {
@@ -509,11 +538,19 @@ export interface components {
             errors: components["schemas"]["ParseError"][];
             exam?: components["schemas"]["FullExam"];
         };
+        /** @enum {string} */
+        AttemptMode: "exam" | "practice";
+        StartAttempt: {
+            mode?: components["schemas"]["AttemptMode"];
+            parts?: number[];
+        };
         Attempt: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
             exam_id: number;
+            mode: components["schemas"]["AttemptMode"];
+            parts: number[] | null;
             /** Format: date-time */
             started_at: string;
             /** Format: date-time */
@@ -543,11 +580,21 @@ export interface components {
             duration_seconds: number;
         };
         AttemptResult: components["schemas"]["AttemptSummary"] & {
+            mode: components["schemas"]["AttemptMode"];
+            parts: number[] | null;
+            /** @description Điểm theo từng Part TOEIC (rỗng với đề thường) */
+            part_scores: components["schemas"]["PartScore"][];
             sections: components["schemas"]["ReviewSection"][];
         };
-        ReviewSection: {
+        PartScore: {
+            part: number;
+            correct: number;
+            total: number;
+        };
+        ReviewSection: components["schemas"]["SectionMedia"] & {
             passage: string | null;
             audio_url: string | null;
+            transcript: string;
             questions: components["schemas"]["ReviewQuestion"][];
         };
         ReviewQuestion: {
@@ -1116,7 +1163,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartAttempt"];
+            };
+        };
         responses: {
             /** @description Lượt làm bài mới */
             201: {
@@ -1129,6 +1180,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getAttemptResult: {

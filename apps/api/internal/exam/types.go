@@ -10,9 +10,10 @@ import (
 )
 
 var (
-	Skills = []string{"Grammar", "Vocabulary", "Reading", "Listening", "Writing"}
-	Levels = []string{"Cơ bản", "Trung cấp", "Nâng cao"}
-	Covers = []string{"mint", "blue", "peach", "cream"}
+	Skills       = []string{"Grammar", "Vocabulary", "Reading", "Listening", "Writing", "TOEIC"}
+	Visibilities = []string{"public", "members"} // members: signed-in users only
+	Levels       = []string{"Cơ bản", "Trung cấp", "Nâng cao"}
+	Covers       = []string{"mint", "blue", "peach", "cream"}
 )
 
 const (
@@ -30,6 +31,8 @@ type Summary struct {
 	Cover         string    `json:"cover"`
 	Published     bool      `json:"published"`
 	IsSample      bool      `json:"is_sample"`
+	Visibility    string    `json:"visibility"`
+	AudioURL      *string   `json:"audio_url"` // whole-test audio (TOEIC "exam" mode)
 	QuestionCount int32     `json:"question_count"`
 	AttemptCount  int32     `json:"attempt_count"`
 	CreatedAt     time.Time `json:"created_at"`
@@ -43,10 +46,20 @@ type PublicExam struct {
 }
 
 type PublicSection struct {
-	ID        int64            `json:"id"`
-	Passage   *string          `json:"passage"`
-	AudioURL  *string          `json:"audio_url"`
+	ID       int64   `json:"id"`
+	Passage  *string `json:"passage"`
+	AudioURL *string `json:"audio_url"`
+	Media
 	Questions []PublicQuestion `json:"questions"`
+}
+
+// Media is what a TOEIC section adds: its part, pictures and where its audio starts and ends in
+// the exam's audio. The transcript is not here: it is only revealed after submission.
+type Media struct {
+	Part         *int16   `json:"part"`
+	ImageURLs    []string `json:"image_urls"`
+	AudioStartMs *int32   `json:"audio_start_ms"`
+	AudioEndMs   *int32   `json:"audio_end_ms"`
 }
 
 type PublicQuestion struct {
@@ -69,10 +82,12 @@ type FullExam struct {
 }
 
 type FullSection struct {
-	ID        int64          `json:"id"`
-	Passage   *string        `json:"passage"`
-	AudioURL  *string        `json:"audio_url"`
-	Questions []FullQuestion `json:"questions"`
+	ID       int64   `json:"id"`
+	Passage  *string `json:"passage"`
+	AudioURL *string `json:"audio_url"`
+	Media
+	Transcript string         `json:"transcript"`
+	Questions  []FullQuestion `json:"questions"`
 }
 
 type FullQuestion struct {
@@ -93,7 +108,7 @@ type FullOption struct {
 func (f FullExam) Public() PublicExam {
 	p := PublicExam{Summary: f.Summary, Sections: make([]PublicSection, 0, len(f.Sections))}
 	for _, s := range f.Sections {
-		ps := PublicSection{ID: s.ID, Passage: s.Passage, AudioURL: s.AudioURL, Questions: make([]PublicQuestion, 0, len(s.Questions))}
+		ps := PublicSection{ID: s.ID, Passage: s.Passage, AudioURL: s.AudioURL, Media: s.Media, Questions: make([]PublicQuestion, 0, len(s.Questions))}
 		for _, q := range s.Questions {
 			pq := PublicQuestion{ID: q.ID, Position: q.Position, Prompt: q.Prompt, Options: make([]PublicOption, 0, len(q.Options))}
 			for _, o := range q.Options {
@@ -109,19 +124,26 @@ func (f FullExam) Public() PublicExam {
 // ---- Write model. ----
 
 type Input struct {
-	Title     string         `json:"title"`
-	Skill     string         `json:"skill"`
-	Level     string         `json:"level"`
-	Minutes   int32          `json:"minutes"`
-	Cover     string         `json:"cover"`
-	Published *bool          `json:"published,omitempty"`
-	Sections  []SectionInput `json:"sections"`
+	Title      string         `json:"title"`
+	Skill      string         `json:"skill"`
+	Level      string         `json:"level"`
+	Minutes    int32          `json:"minutes"`
+	Cover      string         `json:"cover"`
+	Visibility string         `json:"visibility"`
+	AudioURL   *string        `json:"audio_url,omitempty"`
+	Published  *bool          `json:"published,omitempty"`
+	Sections   []SectionInput `json:"sections"`
 }
 
 type SectionInput struct {
-	Passage   *string         `json:"passage,omitempty"`
-	AudioURL  *string         `json:"audio_url,omitempty"`
-	Questions []QuestionInput `json:"questions"`
+	Passage      *string         `json:"passage,omitempty"`
+	AudioURL     *string         `json:"audio_url,omitempty"`
+	Part         *int16          `json:"part,omitempty"`
+	ImageURLs    []string        `json:"image_urls,omitempty"`
+	AudioStartMs *int32          `json:"audio_start_ms,omitempty"`
+	AudioEndMs   *int32          `json:"audio_end_ms,omitempty"`
+	Transcript   string          `json:"transcript,omitempty"`
+	Questions    []QuestionInput `json:"questions"`
 }
 
 type QuestionInput struct {
@@ -142,10 +164,15 @@ func (in *Input) Normalize() {
 	if in.Cover == "" {
 		in.Cover = "blue"
 	}
+	if in.Visibility == "" {
+		in.Visibility = "public"
+	}
+	in.AudioURL = trimPtr(in.AudioURL)
 	for si := range in.Sections {
 		s := &in.Sections[si]
 		s.Passage = trimPtr(s.Passage)
 		s.AudioURL = trimPtr(s.AudioURL)
+		s.Transcript = strings.TrimSpace(s.Transcript)
 		for qi := range s.Questions {
 			q := &s.Questions[qi]
 			q.Prompt = strings.TrimSpace(q.Prompt)
@@ -175,15 +202,39 @@ func (in Input) Validate() map[string]string {
 	if !slices.Contains(Covers, in.Cover) {
 		errs["cover"] = "Màu ảnh bìa không hợp lệ."
 	}
+	if !slices.Contains(Visibilities, in.Visibility) {
+		errs["visibility"] = "Chế độ hiển thị phải là public hoặc members."
+	}
+	if in.AudioURL != nil && !isHTTP(*in.AudioURL) {
+		errs["audio_url"] = "Đường dẫn audio phải bắt đầu bằng http:// hoặc https://."
+	}
 	total := 0
 	for si, s := range in.Sections {
-		if s.AudioURL != nil && !strings.HasPrefix(*s.AudioURL, "http://") && !strings.HasPrefix(*s.AudioURL, "https://") {
-			errs[fmt.Sprintf("sections[%d].audio_url", si)] = "Đường dẫn audio phải bắt đầu bằng http:// hoặc https://."
+		key := func(field string) string { return fmt.Sprintf("sections[%d].%s", si, field) }
+		if s.AudioURL != nil && !isHTTP(*s.AudioURL) {
+			errs[key("audio_url")] = "Đường dẫn audio phải bắt đầu bằng http:// hoặc https://."
 		}
+		if s.Part != nil && (*s.Part < 1 || *s.Part > 7) {
+			errs[key("part")] = "Part phải từ 1 đến 7."
+		}
+		if in.Skill == "TOEIC" && s.Part == nil {
+			errs[key("part")] = "Đề TOEIC cần ghi Part cho mỗi nhóm câu."
+		}
+		for _, u := range s.ImageURLs {
+			if !isHTTP(u) {
+				errs[key("image_urls")] = "Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://."
+			}
+		}
+		if (s.AudioStartMs == nil) != (s.AudioEndMs == nil) ||
+			(s.AudioStartMs != nil && (*s.AudioStartMs < 0 || *s.AudioStartMs >= *s.AudioEndMs)) {
+			errs[key("audio_start_ms")] = "Mốc audio cần có cả điểm đầu và điểm cuối, điểm đầu nhỏ hơn điểm cuối."
+		}
+		// Parts 1 and 2 have no printed question: the question is in the audio.
+		noPrompt := s.Part != nil && (*s.Part == 1 || *s.Part == 2)
 		for qi, q := range s.Questions {
 			total++
 			key := fmt.Sprintf("sections[%d].questions[%d]", si, qi)
-			if msg := q.validate(); msg != "" {
+			if msg := q.validate(noPrompt); msg != "" {
 				errs[key] = fmt.Sprintf("Câu %d: %s", total, msg)
 			}
 		}
@@ -194,8 +245,8 @@ func (in Input) Validate() map[string]string {
 	return errs
 }
 
-func (q QuestionInput) validate() string {
-	if q.Prompt == "" {
+func (q QuestionInput) validate(allowEmptyPrompt bool) string {
+	if q.Prompt == "" && !allowEmptyPrompt {
 		return "thiếu nội dung câu hỏi."
 	}
 	if len(q.Options) < minOptions || len(q.Options) > maxOptions {
@@ -214,6 +265,10 @@ func (q QuestionInput) validate() string {
 		return "cần đúng 1 đáp án đúng."
 	}
 	return ""
+}
+
+func isHTTP(u string) bool {
+	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
 }
 
 func trimPtr(s *string) *string {

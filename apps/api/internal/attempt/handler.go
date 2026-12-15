@@ -19,7 +19,11 @@ func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a, err := h.svc.Start(r.Context(), principal.From(r.Context()).UserID, examID)
+	var opt StartOptions
+	if r.ContentLength != 0 && !httpx.Decode(w, r, &opt) { // the body is optional: none means "exam" mode
+		return
+	}
+	a, err := h.svc.Start(r.Context(), principal.From(r.Context()).UserID, examID, opt)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -85,6 +89,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Error(w, http.StatusConflict, "conflict", "Bài làm chưa được nộp.")
 	case errors.Is(err, ErrExamChanged):
 		httpx.Error(w, http.StatusConflict, "exam_changed", "Đề vừa được giáo viên cập nhật. Vui lòng làm lại đề.")
+	case errors.Is(err, ErrBadMode):
+		httpx.ValidationError(w, map[string]string{"mode": "Chế độ Ôn luyện chỉ dùng cho đề TOEIC và cần chọn ít nhất một Part từ 1 đến 7."})
 	case errors.Is(err, ErrTimeExpired):
 		httpx.Error(w, http.StatusUnprocessableEntity, "time_expired", "Đã hết thời gian làm bài, bài nộp không được chấm.")
 	default:

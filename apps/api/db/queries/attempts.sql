@@ -1,6 +1,6 @@
 -- name: CreateAttempt :one
-INSERT INTO attempts (user_id, exam_id, deadline_at)
-VALUES ($1, $2, now() + make_interval(mins => sqlc.arg(minutes)::int))
+INSERT INTO attempts (user_id, exam_id, deadline_at, mode, parts)
+VALUES ($1, $2, now() + make_interval(mins => sqlc.arg(minutes)::int), sqlc.arg(mode), sqlc.arg(parts))
 RETURNING *;
 
 -- name: GetAttempt :one

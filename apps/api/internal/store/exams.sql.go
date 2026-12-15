@@ -11,20 +11,22 @@ import (
 )
 
 const createExam = `-- name: CreateExam :one
-INSERT INTO exams (title, skill, level, minutes, cover, published, is_sample, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO exams (title, skill, level, minutes, cover, published, is_sample, created_by, visibility, audio_url)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING id
 `
 
 type CreateExamParams struct {
-	Title     string
-	Skill     string
-	Level     string
-	Minutes   int32
-	Cover     string
-	Published bool
-	IsSample  bool
-	CreatedBy *int64
+	Title      string
+	Skill      string
+	Level      string
+	Minutes    int32
+	Cover      string
+	Published  bool
+	IsSample   bool
+	CreatedBy  *int64
+	Visibility string
+	AudioUrl   *string
 }
 
 func (q *Queries) CreateExam(ctx context.Context, arg CreateExamParams) (int64, error) {
@@ -37,6 +39,8 @@ func (q *Queries) CreateExam(ctx context.Context, arg CreateExamParams) (int64, 
 		arg.Published,
 		arg.IsSample,
 		arg.CreatedBy,
+		arg.Visibility,
+		arg.AudioUrl,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -93,16 +97,21 @@ func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) 
 }
 
 const createSection = `-- name: CreateSection :one
-INSERT INTO exam_sections (exam_id, position, passage, audio_url)
-VALUES ($1, $2, $3, $4)
+INSERT INTO exam_sections (exam_id, position, passage, audio_url, part, image_urls, audio_start_ms, audio_end_ms, transcript)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id
 `
 
 type CreateSectionParams struct {
-	ExamID   int64
-	Position int32
-	Passage  *string
-	AudioUrl *string
+	ExamID       int64
+	Position     int32
+	Passage      *string
+	AudioUrl     *string
+	Part         *int16
+	ImageUrls    []string
+	AudioStartMs *int32
+	AudioEndMs   *int32
+	Transcript   string
 }
 
 func (q *Queries) CreateSection(ctx context.Context, arg CreateSectionParams) (int64, error) {
@@ -111,6 +120,11 @@ func (q *Queries) CreateSection(ctx context.Context, arg CreateSectionParams) (i
 		arg.Position,
 		arg.Passage,
 		arg.AudioUrl,
+		arg.Part,
+		arg.ImageUrls,
+		arg.AudioStartMs,
+		arg.AudioEndMs,
+		arg.Transcript,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -128,6 +142,7 @@ func (q *Queries) DeleteExamSections(ctx context.Context, examID int64) error {
 
 const getExam = `-- name: GetExam :one
 SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover, e.published, e.is_sample, e.created_at,
+       e.visibility, e.audio_url,
        (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count,
        (SELECT count(*) FROM attempts a WHERE a.exam_id = e.id AND a.submitted_at IS NOT NULL)::int AS attempt_count
 FROM exams e
@@ -144,6 +159,8 @@ type GetExamRow struct {
 	Published     bool
 	IsSample      bool
 	CreatedAt     time.Time
+	Visibility    string
+	AudioUrl      *string
 	QuestionCount int32
 	AttemptCount  int32
 }
@@ -161,6 +178,8 @@ func (q *Queries) GetExam(ctx context.Context, id int64) (GetExamRow, error) {
 		&i.Published,
 		&i.IsSample,
 		&i.CreatedAt,
+		&i.Visibility,
+		&i.AudioUrl,
 		&i.QuestionCount,
 		&i.AttemptCount,
 	)
@@ -169,12 +188,19 @@ func (q *Queries) GetExam(ctx context.Context, id int64) (GetExamRow, error) {
 
 const listExams = `-- name: ListExams :many
 SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover, e.published, e.is_sample, e.created_at,
+       e.visibility, e.audio_url,
        (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count,
        (SELECT count(*) FROM attempts a WHERE a.exam_id = e.id AND a.submitted_at IS NOT NULL)::int AS attempt_count
 FROM exams e
 WHERE e.deleted_at IS NULL AND (e.published OR $1::boolean)
+  AND (e.visibility = 'public' OR $2::boolean)
 ORDER BY e.created_at DESC, e.id DESC
 `
+
+type ListExamsParams struct {
+	IncludeUnpublished bool
+	SignedIn           bool
+}
 
 type ListExamsRow struct {
 	ID            int64
@@ -186,12 +212,14 @@ type ListExamsRow struct {
 	Published     bool
 	IsSample      bool
 	CreatedAt     time.Time
+	Visibility    string
+	AudioUrl      *string
 	QuestionCount int32
 	AttemptCount  int32
 }
 
-func (q *Queries) ListExams(ctx context.Context, includeUnpublished bool) ([]ListExamsRow, error) {
-	rows, err := q.db.Query(ctx, listExams, includeUnpublished)
+func (q *Queries) ListExams(ctx context.Context, arg ListExamsParams) ([]ListExamsRow, error) {
+	rows, err := q.db.Query(ctx, listExams, arg.IncludeUnpublished, arg.SignedIn)
 	if err != nil {
 		return nil, err
 	}
@@ -209,6 +237,8 @@ func (q *Queries) ListExams(ctx context.Context, includeUnpublished bool) ([]Lis
 			&i.Published,
 			&i.IsSample,
 			&i.CreatedAt,
+			&i.Visibility,
+			&i.AudioUrl,
 			&i.QuestionCount,
 			&i.AttemptCount,
 		); err != nil {
@@ -312,7 +342,7 @@ func (q *Queries) ListSampleExamTitles(ctx context.Context) ([]string, error) {
 }
 
 const listSectionsByExam = `-- name: ListSectionsByExam :many
-SELECT id, exam_id, position, passage, audio_url FROM exam_sections WHERE exam_id = $1 ORDER BY position
+SELECT id, exam_id, position, passage, audio_url, part, image_urls, audio_start_ms, audio_end_ms, transcript FROM exam_sections WHERE exam_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListSectionsByExam(ctx context.Context, examID int64) ([]ExamSection, error) {
@@ -330,6 +360,11 @@ func (q *Queries) ListSectionsByExam(ctx context.Context, examID int64) ([]ExamS
 			&i.Position,
 			&i.Passage,
 			&i.AudioUrl,
+			&i.Part,
+			&i.ImageUrls,
+			&i.AudioStartMs,
+			&i.AudioEndMs,
+			&i.Transcript,
 		); err != nil {
 			return nil, err
 		}
@@ -355,18 +390,21 @@ func (q *Queries) SoftDeleteExam(ctx context.Context, id int64) (int64, error) {
 
 const updateExam = `-- name: UpdateExam :execrows
 UPDATE exams
-SET title = $2, skill = $3, level = $4, minutes = $5, cover = $6, published = $7, updated_at = now()
+SET title = $2, skill = $3, level = $4, minutes = $5, cover = $6, published = $7, visibility = $8, audio_url = $9,
+    updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
 `
 
 type UpdateExamParams struct {
-	ID        int64
-	Title     string
-	Skill     string
-	Level     string
-	Minutes   int32
-	Cover     string
-	Published bool
+	ID         int64
+	Title      string
+	Skill      string
+	Level      string
+	Minutes    int32
+	Cover      string
+	Published  bool
+	Visibility string
+	AudioUrl   *string
 }
 
 func (q *Queries) UpdateExam(ctx context.Context, arg UpdateExamParams) (int64, error) {
@@ -378,6 +416,8 @@ func (q *Queries) UpdateExam(ctx context.Context, arg UpdateExamParams) (int64, 
 		arg.Minutes,
 		arg.Cover,
 		arg.Published,
+		arg.Visibility,
+		arg.AudioUrl,
 	)
 	if err != nil {
 		return 0, err

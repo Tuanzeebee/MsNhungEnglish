@@ -17,6 +17,8 @@ type Attempt struct {
 	SubmittedAt *time.Time
 	Correct     *int32
 	Total       *int32
+	Mode        string
+	Parts       []int16
 }
 
 type AttemptAnswer struct {
@@ -36,26 +38,33 @@ type Course struct {
 }
 
 type Exam struct {
-	ID        int64
-	Title     string
-	Skill     string
-	Level     string
-	Minutes   int32
-	Cover     string
-	Published bool
-	IsSample  bool
-	CreatedBy *int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt *time.Time
+	ID         int64
+	Title      string
+	Skill      string
+	Level      string
+	Minutes    int32
+	Cover      string
+	Published  bool
+	IsSample   bool
+	CreatedBy  *int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	DeletedAt  *time.Time
+	Visibility string
+	AudioUrl   *string
 }
 
 type ExamSection struct {
-	ID       int64
-	ExamID   int64
-	Position int32
-	Passage  *string
-	AudioUrl *string
+	ID           int64
+	ExamID       int64
+	Position     int32
+	Passage      *string
+	AudioUrl     *string
+	Part         *int16
+	ImageUrls    []string
+	AudioStartMs *int32
+	AudioEndMs   *int32
+	Transcript   string
 }
 
 type Lead struct {

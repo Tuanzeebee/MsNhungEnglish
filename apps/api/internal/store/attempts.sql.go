@@ -11,19 +11,27 @@ import (
 )
 
 const createAttempt = `-- name: CreateAttempt :one
-INSERT INTO attempts (user_id, exam_id, deadline_at)
-VALUES ($1, $2, now() + make_interval(mins => $3::int))
-RETURNING id, user_id, exam_id, started_at, deadline_at, submitted_at, correct, total
+INSERT INTO attempts (user_id, exam_id, deadline_at, mode, parts)
+VALUES ($1, $2, now() + make_interval(mins => $3::int), $4, $5)
+RETURNING id, user_id, exam_id, started_at, deadline_at, submitted_at, correct, total, mode, parts
 `
 
 type CreateAttemptParams struct {
 	UserID  int64
 	ExamID  int64
 	Minutes int32
+	Mode    string
+	Parts   []int16
 }
 
 func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (Attempt, error) {
-	row := q.db.QueryRow(ctx, createAttempt, arg.UserID, arg.ExamID, arg.Minutes)
+	row := q.db.QueryRow(ctx, createAttempt,
+		arg.UserID,
+		arg.ExamID,
+		arg.Minutes,
+		arg.Mode,
+		arg.Parts,
+	)
 	var i Attempt
 	err := row.Scan(
 		&i.ID,
@@ -34,6 +42,8 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (A
 		&i.SubmittedAt,
 		&i.Correct,
 		&i.Total,
+		&i.Mode,
+		&i.Parts,
 	)
 	return i, err
 }
@@ -61,7 +71,7 @@ func (q *Queries) CreateAttemptAnswer(ctx context.Context, arg CreateAttemptAnsw
 }
 
 const getAttempt = `-- name: GetAttempt :one
-SELECT a.id, a.user_id, a.exam_id, a.started_at, a.deadline_at, a.submitted_at, a.correct, a.total, e.title AS exam_title
+SELECT a.id, a.user_id, a.exam_id, a.started_at, a.deadline_at, a.submitted_at, a.correct, a.total, a.mode, a.parts, e.title AS exam_title
 FROM attempts a
 JOIN exams e ON e.id = a.exam_id
 WHERE a.id = $1
@@ -76,6 +86,8 @@ type GetAttemptRow struct {
 	SubmittedAt *time.Time
 	Correct     *int32
 	Total       *int32
+	Mode        string
+	Parts       []int16
 	ExamTitle   string
 }
 
@@ -91,6 +103,8 @@ func (q *Queries) GetAttempt(ctx context.Context, id int64) (GetAttemptRow, erro
 		&i.SubmittedAt,
 		&i.Correct,
 		&i.Total,
+		&i.Mode,
+		&i.Parts,
 		&i.ExamTitle,
 	)
 	return i, err

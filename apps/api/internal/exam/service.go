@@ -19,9 +19,10 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }
 
-// List returns published exams; staff also see unpublished ones.
-func (s *Service) List(ctx context.Context, includeUnpublished bool) ([]Summary, error) {
-	rows, err := s.q.ListExams(ctx, includeUnpublished)
+// List returns published exams; staff also see unpublished ones. Members-only exams are listed
+// only for signed-in callers.
+func (s *Service) List(ctx context.Context, includeUnpublished, signedIn bool) ([]Summary, error) {
+	rows, err := s.q.ListExams(ctx, store.ListExamsParams{IncludeUnpublished: includeUnpublished, SignedIn: signedIn})
 	if err != nil {
 		return nil, err
 	}
@@ -29,8 +30,8 @@ func (s *Service) List(ctx context.Context, includeUnpublished bool) ([]Summary,
 	for _, r := range rows {
 		out = append(out, Summary{
 			ID: r.ID, Title: r.Title, Skill: r.Skill, Level: r.Level, Minutes: r.Minutes, Cover: r.Cover,
-			Published: r.Published, IsSample: r.IsSample, QuestionCount: r.QuestionCount,
-			AttemptCount: r.AttemptCount, CreatedAt: r.CreatedAt,
+			Published: r.Published, IsSample: r.IsSample, Visibility: r.Visibility, AudioURL: r.AudioUrl,
+			QuestionCount: r.QuestionCount, AttemptCount: r.AttemptCount, CreatedAt: r.CreatedAt,
 		})
 	}
 	return out, nil
@@ -76,8 +77,8 @@ func (s *Service) Get(ctx context.Context, id int64) (FullExam, error) {
 	full := FullExam{
 		Summary: Summary{
 			ID: e.ID, Title: e.Title, Skill: e.Skill, Level: e.Level, Minutes: e.Minutes, Cover: e.Cover,
-			Published: e.Published, IsSample: e.IsSample, QuestionCount: e.QuestionCount,
-			AttemptCount: e.AttemptCount, CreatedAt: e.CreatedAt,
+			Published: e.Published, IsSample: e.IsSample, Visibility: e.Visibility, AudioURL: e.AudioUrl,
+			QuestionCount: e.QuestionCount, AttemptCount: e.AttemptCount, CreatedAt: e.CreatedAt,
 		},
 		Sections: make([]FullSection, 0, len(sections)),
 	}
@@ -86,7 +87,10 @@ func (s *Service) Get(ctx context.Context, id int64) (FullExam, error) {
 		if qs == nil {
 			qs = []FullQuestion{}
 		}
-		full.Sections = append(full.Sections, FullSection{ID: sec.ID, Passage: sec.Passage, AudioURL: sec.AudioUrl, Questions: qs})
+		full.Sections = append(full.Sections, FullSection{
+			ID: sec.ID, Passage: sec.Passage, AudioURL: sec.AudioUrl, Transcript: sec.Transcript, Questions: qs,
+			Media: Media{Part: sec.Part, ImageURLs: sec.ImageUrls, AudioStartMs: sec.AudioStartMs, AudioEndMs: sec.AudioEndMs},
+		})
 	}
 	return full, nil
 }
@@ -99,7 +103,7 @@ func (s *Service) Create(ctx context.Context, in Input, createdBy *int64, sample
 		var err error
 		id, err = q.CreateExam(ctx, store.CreateExamParams{
 			Title: in.Title, Skill: in.Skill, Level: in.Level, Minutes: in.Minutes, Cover: in.Cover,
-			Published: published(in), IsSample: sample, CreatedBy: createdBy,
+			Published: published(in), IsSample: sample, CreatedBy: createdBy, Visibility: in.Visibility, AudioUrl: in.AudioURL,
 		})
 		if err != nil {
 			return err
@@ -115,6 +119,7 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) error {
 		q := store.New(tx)
 		n, err := q.UpdateExam(ctx, store.UpdateExamParams{
 			ID: id, Title: in.Title, Skill: in.Skill, Level: in.Level, Minutes: in.Minutes, Cover: in.Cover, Published: published(in),
+			Visibility: in.Visibility, AudioUrl: in.AudioURL,
 		})
 		if err != nil {
 			return err
@@ -152,6 +157,8 @@ func insertContent(ctx context.Context, q *store.Queries, examID int64, in Input
 	for si, sec := range in.Sections {
 		sectionID, err := q.CreateSection(ctx, store.CreateSectionParams{
 			ExamID: examID, Position: int32(si + 1), Passage: sec.Passage, AudioUrl: sec.AudioURL,
+			Part: sec.Part, ImageUrls: nonNil(sec.ImageURLs), AudioStartMs: sec.AudioStartMs, AudioEndMs: sec.AudioEndMs,
+			Transcript: sec.Transcript,
 		})
 		if err != nil {
 			return err
@@ -177,3 +184,11 @@ func insertContent(ctx context.Context, q *store.Queries, examID int64, in Input
 }
 
 func published(in Input) bool { return in.Published == nil || *in.Published }
+
+// nonNil keeps the NOT NULL text[] column happy (a nil slice encodes as SQL NULL).
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

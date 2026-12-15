@@ -3,6 +3,7 @@ package attempt
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,9 @@ import (
 // Grace absorbs network latency and the client's auto-submit at 00:00.
 const Grace = 2 * time.Minute
 
+// PracticeMinutes is the server deadline of a practice attempt (practice has no visible timer).
+const PracticeMinutes = 24 * 60
+
 var (
 	ErrNotFound         = errors.New("attempt not found")
 	ErrAlreadySubmitted = errors.New("attempt already submitted")
@@ -23,11 +27,21 @@ var (
 	// ErrExamChanged: the teacher edited the exam after the attempt started, so the submitted
 	// question ids no longer exist. Grading them would silently score 0.
 	ErrExamChanged = errors.New("exam changed during the attempt")
+	// ErrBadMode: unknown mode, or practice on a non-TOEIC exam / with no or invalid parts.
+	ErrBadMode = errors.New("invalid attempt mode")
 )
+
+// StartOptions picks the attempt mode. Practice takes only the chosen TOEIC parts.
+type StartOptions struct {
+	Mode  string  `json:"mode"`
+	Parts []int16 `json:"parts"`
+}
 
 type Attempt struct {
 	ID         int64     `json:"id"`
 	ExamID     int64     `json:"exam_id"`
+	Mode       string    `json:"mode"`
+	Parts      []int16   `json:"parts"`
 	StartedAt  time.Time `json:"started_at"`
 	DeadlineAt time.Time `json:"deadline_at"`
 }
@@ -46,13 +60,25 @@ type Summary struct {
 // Result is a submitted attempt with the full review (answers + explanations).
 type Result struct {
 	Summary
-	Sections []ReviewSection `json:"sections"`
+	Mode       string          `json:"mode"`
+	Parts      []int16         `json:"parts"`
+	PartScores []PartScore     `json:"part_scores"`
+	Sections   []ReviewSection `json:"sections"`
+}
+
+// PartScore is the score of one TOEIC part.
+type PartScore struct {
+	Part    int16 `json:"part"`
+	Correct int32 `json:"correct"`
+	Total   int32 `json:"total"`
 }
 
 type ReviewSection struct {
-	Passage   *string          `json:"passage"`
-	AudioURL  *string          `json:"audio_url"`
-	Questions []ReviewQuestion `json:"questions"`
+	Passage  *string `json:"passage"`
+	AudioURL *string `json:"audio_url"`
+	exam.Media
+	Transcript string           `json:"transcript"`
+	Questions  []ReviewQuestion `json:"questions"`
 }
 
 type ReviewQuestion struct {
@@ -83,7 +109,7 @@ func NewService(pool *pgxpool.Pool, exams *exam.Service) *Service {
 }
 
 // Start records a new attempt; the deadline is computed by the database clock.
-func (s *Service) Start(ctx context.Context, userID, examID int64) (Attempt, error) {
+func (s *Service) Start(ctx context.Context, userID, examID int64, opt StartOptions) (Attempt, error) {
 	e, err := s.exams.Get(ctx, examID)
 	if err != nil {
 		return Attempt{}, err
@@ -91,11 +117,30 @@ func (s *Service) Start(ctx context.Context, userID, examID int64) (Attempt, err
 	if !e.Published {
 		return Attempt{}, exam.ErrNotFound
 	}
-	a, err := s.q.CreateAttempt(ctx, store.CreateAttemptParams{UserID: userID, ExamID: examID, Minutes: e.Minutes})
+	minutes := e.Minutes
+	switch opt.Mode {
+	case "", "exam":
+		opt.Mode, opt.Parts = "exam", nil
+	case "practice":
+		if e.Skill != "TOEIC" || len(opt.Parts) == 0 {
+			return Attempt{}, ErrBadMode
+		}
+		for _, p := range opt.Parts {
+			if p < 1 || p > 7 {
+				return Attempt{}, ErrBadMode
+			}
+		}
+		minutes = PracticeMinutes
+	default:
+		return Attempt{}, ErrBadMode
+	}
+	a, err := s.q.CreateAttempt(ctx, store.CreateAttemptParams{
+		UserID: userID, ExamID: examID, Minutes: minutes, Mode: opt.Mode, Parts: opt.Parts,
+	})
 	if err != nil {
 		return Attempt{}, err
 	}
-	return Attempt{ID: a.ID, ExamID: a.ExamID, StartedAt: a.StartedAt, DeadlineAt: a.DeadlineAt}, nil
+	return Attempt{ID: a.ID, ExamID: a.ExamID, Mode: a.Mode, Parts: a.Parts, StartedAt: a.StartedAt, DeadlineAt: a.DeadlineAt}, nil
 }
 
 // Submit grades an attempt. Only the owner may submit, once, before deadline + Grace.
@@ -115,7 +160,7 @@ func (s *Service) Submit(ctx context.Context, userID, attemptID int64, answers [
 		return Result{}, err
 	}
 
-	key := keyOf(full)
+	key := keyOf(full, a.Parts)
 	known := make(map[int64]bool, len(key))
 	for _, q := range key {
 		known[q.ID] = true
@@ -177,9 +222,19 @@ func (s *Service) Result(ctx context.Context, userID, attemptID int64) (Result, 
 		byQ[r.QuestionID] = r
 	}
 
-	res := Result{Summary: summary(a.ID, a.ExamID, a.ExamTitle, a.Correct, a.Total, a.StartedAt, *a.SubmittedAt), Sections: []ReviewSection{}}
+	res := Result{
+		Summary: summary(a.ID, a.ExamID, a.ExamTitle, a.Correct, a.Total, a.StartedAt, *a.SubmittedAt),
+		Mode:    a.Mode, Parts: a.Parts, PartScores: []PartScore{}, Sections: []ReviewSection{},
+	}
+	scores := map[int16]*PartScore{}
 	for _, sec := range full.Sections {
-		rs := ReviewSection{Passage: sec.Passage, AudioURL: sec.AudioURL, Questions: make([]ReviewQuestion, 0, len(sec.Questions))}
+		if !inParts(sec.Part, a.Parts) {
+			continue
+		}
+		rs := ReviewSection{
+			Passage: sec.Passage, AudioURL: sec.AudioURL, Media: sec.Media, Transcript: sec.Transcript,
+			Questions: make([]ReviewQuestion, 0, len(sec.Questions)),
+		}
 		for _, q := range sec.Questions {
 			rq := ReviewQuestion{ID: q.ID, Position: q.Position, Prompt: q.Prompt, Explanation: q.Explanation, Options: q.Options}
 			for _, o := range q.Options {
@@ -192,9 +247,24 @@ func (s *Service) Result(ctx context.Context, userID, attemptID int64) (Result, 
 				rq.IsCorrect = ans.IsCorrect
 			}
 			rs.Questions = append(rs.Questions, rq)
+			if sec.Part != nil {
+				ps := scores[*sec.Part]
+				if ps == nil {
+					ps = &PartScore{Part: *sec.Part}
+					scores[*sec.Part] = ps
+				}
+				ps.Total++
+				if rq.IsCorrect {
+					ps.Correct++
+				}
+			}
 		}
 		res.Sections = append(res.Sections, rs)
 	}
+	for _, ps := range scores {
+		res.PartScores = append(res.PartScores, *ps)
+	}
+	slices.SortFunc(res.PartScores, func(x, y PartScore) int { return int(x.Part) - int(y.Part) })
 	return res, nil
 }
 
@@ -219,9 +289,13 @@ func (s *Service) owned(ctx context.Context, userID, attemptID int64) (store.Get
 	return a, err
 }
 
-func keyOf(full exam.FullExam) []GradeQuestion {
+// keyOf builds the answer key. With parts (practice), only sections of those parts count.
+func keyOf(full exam.FullExam, parts []int16) []GradeQuestion {
 	var key []GradeQuestion
 	for _, sec := range full.Sections {
+		if !inParts(sec.Part, parts) {
+			continue
+		}
 		for _, q := range sec.Questions {
 			gq := GradeQuestion{ID: q.ID}
 			for _, o := range q.Options {
@@ -241,6 +315,11 @@ func summary(id, examID int64, title string, correct, total *int32, started, sub
 		ID: id, ExamID: examID, ExamTitle: title, Correct: deref(correct), Total: deref(total),
 		StartedAt: started, SubmittedAt: submitted, DurationSeconds: int64(submitted.Sub(started).Seconds()),
 	}
+}
+
+// inParts: no parts means every section; otherwise the section's part must be listed.
+func inParts(part *int16, parts []int16) bool {
+	return len(parts) == 0 || (part != nil && slices.Contains(parts, *part))
 }
 
 func ptr[T any](v T) *T { return &v }

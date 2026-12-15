@@ -427,3 +427,129 @@ func TestVocabAndLeads(t *testing.T) {
 		t.Fatalf("unknown fields must be rejected with 400, got %d", s)
 	}
 }
+
+// TOEIC exams: members-only visibility, transcript hidden until submit, practice mode by part.
+func TestToeicFlow(t *testing.T) {
+	a, srv := setup(t)
+	if _, err := a.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	teacher := newClient(t, srv.URL, false)
+	teacher.json("POST", "/v1/auth/login", map[string]string{"email": "teacher@example.com", "password": "teacher-pass-123"}, 200, nil)
+
+	opts := func(correct int, letters ...string) []map[string]any {
+		out := []map[string]any{}
+		for i, l := range letters {
+			out = append(out, map[string]any{"content": l, "is_correct": i == correct})
+		}
+		return out
+	}
+	var created struct{ ID int64 }
+	teacher.json("POST", "/v1/exams", map[string]any{
+		"title": "ETS 2023 – Test 3", "skill": "TOEIC", "level": "Trung cấp", "minutes": 120, "visibility": "members",
+		"sections": []map[string]any{
+			{"part": 1, "image_urls": []string{"https://cdn.example.com/p1.jpg"}, "audio_start_ms": 1000, "audio_end_ms": 9000,
+				"transcript": "Look at the picture", "questions": []map[string]any{{"prompt": "", "options": opts(0, "A", "B", "C", "D")}}},
+			{"part": 5, "questions": []map[string]any{{"prompt": "She ___ to work.", "options": opts(1, "go", "goes", "going", "gone")}}},
+		},
+	}, 201, &created)
+	toeicPath := fmt.Sprintf("/v1/exams/%d", created.ID)
+
+	// Guests neither list nor open a members-only exam.
+	guest := newClient(t, srv.URL, false)
+	var list []map[string]any
+	guest.json("GET", "/v1/exams", nil, 200, &list)
+	for _, e := range list {
+		if int64(e["id"].(float64)) == created.ID {
+			t.Fatal("guest must not see a members-only exam")
+		}
+	}
+	if s, _ := guest.do("GET", toeicPath, nil); s != 404 {
+		t.Fatalf("guest GET members exam: %d, want 404", s)
+	}
+
+	student := newClient(t, srv.URL, false)
+	student.json("POST", "/v1/auth/register", map[string]string{"email": "toeic@example.com", "name": "Học viên", "password": "student-pass"}, 201, nil)
+	student.json("GET", "/v1/exams", nil, 200, &list)
+	seen := false
+	for _, e := range list {
+		seen = seen || int64(e["id"].(float64)) == created.ID
+	}
+	if !seen {
+		t.Fatal("signed-in student must see the members-only exam")
+	}
+	_, body := student.do("GET", toeicPath, nil)
+	if strings.Contains(string(body), "transcript") || strings.Contains(string(body), "Look at the picture") {
+		t.Fatalf("public exam leaks the transcript: %s", body)
+	}
+	var pub struct {
+		Sections []struct {
+			Part      int `json:"part"`
+			Questions []struct {
+				ID      int64 `json:"id"`
+				Options []struct {
+					ID int64 `json:"id"`
+				} `json:"options"`
+			} `json:"questions"`
+		} `json:"sections"`
+	}
+	_ = json.Unmarshal(body, &pub)
+	p1Q, p5Q := pub.Sections[0].Questions[0], pub.Sections[1].Questions[0]
+
+	attempts := toeicPath + "/attempts"
+	for _, bad := range []map[string]any{{"mode": "practice", "parts": []int{}}, {"mode": "practice", "parts": []int{9}}, {"mode": "speed"}} {
+		if s, b := student.do("POST", attempts, bad); s != 422 {
+			t.Fatalf("start %v: %d %s, want 422", bad, s, b)
+		}
+	}
+
+	var att struct {
+		ID         int64
+		Mode       string
+		StartedAt  time.Time `json:"started_at"`
+		DeadlineAt time.Time `json:"deadline_at"`
+	}
+	student.json("POST", attempts, map[string]any{"mode": "practice", "parts": []int{5}}, 201, &att)
+	if d := att.DeadlineAt.Sub(att.StartedAt); att.Mode != "practice" || d < 1439*time.Minute || d > 1441*time.Minute {
+		t.Fatalf("practice attempt: mode %q, duration %v", att.Mode, d)
+	}
+	submit := fmt.Sprintf("/v1/attempts/%d/submit", att.ID)
+	answer := func(qid, oid int64) map[string]any {
+		return map[string]any{"answers": []map[string]int64{{"question_id": qid, "option_id": oid}}}
+	}
+	if s, b := student.do("POST", submit, answer(p1Q.ID, p1Q.Options[0].ID)); s != 409 || errCode(t, b) != "exam_changed" {
+		t.Fatalf("answering a part outside the practice: %d %s, want 409", s, b)
+	}
+	var res struct {
+		Correct    int `json:"correct"`
+		Total      int `json:"total"`
+		PartScores []struct {
+			Part, Correct, Total int
+		} `json:"part_scores"`
+		Sections []struct {
+			Transcript string `json:"transcript"`
+		} `json:"sections"`
+	}
+	student.json("POST", submit, answer(p5Q.ID, p5Q.Options[1].ID), 200, &res)
+	if res.Correct != 1 || res.Total != 1 || len(res.Sections) != 1 || len(res.PartScores) != 1 ||
+		res.PartScores[0].Part != 5 || res.PartScores[0].Correct != 1 || res.PartScores[0].Total != 1 {
+		t.Fatalf("practice result: %+v", res)
+	}
+
+	// Exam mode (no body) grades everything and reveals the transcript after submission.
+	student.json("POST", attempts, nil, 201, &att)
+	student.json("POST", fmt.Sprintf("/v1/attempts/%d/submit", att.ID), answer(p1Q.ID, p1Q.Options[0].ID), 200, &res)
+	if res.Total != 2 || res.Correct != 1 || res.Sections[0].Transcript != "Look at the picture" {
+		t.Fatalf("exam result: %+v", res)
+	}
+
+	// Practice is TOEIC-only.
+	var grammar struct{ ID int64 }
+	teacher.json("POST", "/v1/exams", map[string]any{
+		"title": "Grammar", "skill": "Grammar", "level": "Cơ bản", "minutes": 10,
+		"sections": []map[string]any{{"part": 5, "questions": []map[string]any{{"prompt": "Q", "options": opts(0, "a", "b")}}}},
+	}, 201, &grammar)
+	if s, _ := student.do("POST", fmt.Sprintf("/v1/exams/%d/attempts", grammar.ID), map[string]any{"mode": "practice", "parts": []int{5}}); s != 422 {
+		t.Fatalf("practice on a non-TOEIC exam: %d, want 422", s)
+	}
+}

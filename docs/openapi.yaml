@@ -315,6 +315,14 @@ paths:
       tags: [attempts]
       operationId: startAttempt
       summary: Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp)
+      description: >-
+        Không gửi body = chế độ Thi thật. `{"mode":"practice","parts":[5]}` = Ôn luyện (chỉ đề TOEIC),
+        chỉ lấy và chấm các Part đã chọn, hạn chót 24 giờ.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartAttempt' }
       responses:
         '201':
           description: Lượt làm bài mới
@@ -323,6 +331,7 @@ paths:
               schema: { $ref: '#/components/schemas/Attempt' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/attempts/{id}:
     parameters: [{ $ref: '#/components/parameters/ID' }]
@@ -575,7 +584,26 @@ components:
 
     Skill:
       type: string
-      enum: [Grammar, Vocabulary, Reading, Listening, Writing]
+      enum: [Grammar, Vocabulary, Reading, Listening, Writing, TOEIC]
+    Visibility:
+      type: string
+      enum: [public, members]
+      description: 'members: chỉ người đã đăng nhập mới thấy và làm được'
+    Part:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 7
+      description: 'Part TOEIC (1–7) của nhóm câu; null với đề thường'
+    SectionMedia:
+      type: object
+      required: [part, image_urls, audio_start_ms, audio_end_ms]
+      properties:
+        part: { $ref: '#/components/schemas/Part' }
+        image_urls: { type: array, items: { type: string } }
+        audio_start_ms:
+          type: [integer, 'null']
+          description: 'Mốc bắt đầu của nhóm câu trong audio_url của đề (chế độ Ôn luyện nghe lại)'
+        audio_end_ms: { type: [integer, 'null'] }
     Level:
       type: string
       enum: [Cơ bản, Trung cấp, Nâng cao]
@@ -595,6 +623,8 @@ components:
           cover,
           published,
           is_sample,
+          visibility,
+          audio_url,
           question_count,
           attempt_count,
           created_at,
@@ -608,6 +638,10 @@ components:
         cover: { $ref: '#/components/schemas/Cover' }
         published: { type: boolean }
         is_sample: { type: boolean, description: 'Đề mẫu (dữ liệu mẫu, không phải đề thật)' }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        audio_url:
+          type: [string, 'null']
+          description: 'Audio nguyên bài (đề TOEIC, chế độ Thi thật)'
         question_count: { type: integer }
         attempt_count: { type: integer, description: 'Số lượt đã nộp bài (số thật từ database)' }
         created_at: { type: string, format: date-time }
@@ -622,15 +656,17 @@ components:
               type: array
               items: { $ref: '#/components/schemas/PublicSection' }
     PublicSection:
-      type: object
-      required: [id, passage, audio_url, questions]
-      properties:
-        id: { type: integer, format: int64 }
-        passage: { type: [string, 'null'] }
-        audio_url: { type: [string, 'null'] }
-        questions:
-          type: array
-          items: { $ref: '#/components/schemas/PublicQuestion' }
+      allOf:
+        - $ref: '#/components/schemas/SectionMedia'
+        - type: object
+          required: [id, passage, audio_url, questions]
+          properties:
+            id: { type: integer, format: int64 }
+            passage: { type: [string, 'null'] }
+            audio_url: { type: [string, 'null'] }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/PublicQuestion' }
     PublicQuestion:
       type: object
       required: [id, position, prompt, options]
@@ -658,15 +694,18 @@ components:
               type: array
               items: { $ref: '#/components/schemas/FullSection' }
     FullSection:
-      type: object
-      required: [id, passage, audio_url, questions]
-      properties:
-        id: { type: integer, format: int64 }
-        passage: { type: [string, 'null'] }
-        audio_url: { type: [string, 'null'] }
-        questions:
-          type: array
-          items: { $ref: '#/components/schemas/FullQuestion' }
+      allOf:
+        - $ref: '#/components/schemas/SectionMedia'
+        - type: object
+          required: [id, passage, audio_url, transcript, questions]
+          properties:
+            id: { type: integer, format: int64 }
+            passage: { type: [string, 'null'] }
+            audio_url: { type: [string, 'null'] }
+            transcript: { type: string }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/FullQuestion' }
     FullQuestion:
       type: object
       required: [id, position, prompt, explanation, options]
@@ -696,6 +735,8 @@ components:
         level: { $ref: '#/components/schemas/Level' }
         minutes: { type: integer, minimum: 1, maximum: 300 }
         cover: { $ref: '#/components/schemas/Cover' }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        audio_url: { type: [string, 'null'] }
         published: { type: boolean, default: true }
         sections:
           type: array
@@ -708,6 +749,11 @@ components:
       properties:
         passage: { type: [string, 'null'] }
         audio_url: { type: [string, 'null'] }
+        part: { $ref: '#/components/schemas/Part' }
+        image_urls: { type: array, items: { type: string } }
+        audio_start_ms: { type: [integer, 'null'] }
+        audio_end_ms: { type: [integer, 'null'] }
+        transcript: { type: string, description: 'Chỉ hiện cho học viên sau khi nộp bài' }
         questions:
           type: array
           items: { $ref: '#/components/schemas/QuestionInput' }
@@ -763,12 +809,25 @@ components:
           items: { $ref: '#/components/schemas/ParseError' }
         exam: { $ref: '#/components/schemas/FullExam' }
 
+    AttemptMode:
+      type: string
+      enum: [exam, practice]
+    StartAttempt:
+      type: object
+      additionalProperties: false
+      properties:
+        mode: { $ref: '#/components/schemas/AttemptMode' }
+        parts:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 7 }
     Attempt:
       type: object
-      required: [id, exam_id, started_at, deadline_at]
+      required: [id, exam_id, mode, parts, started_at, deadline_at]
       properties:
         id: { type: integer, format: int64 }
         exam_id: { type: integer, format: int64 }
+        mode: { $ref: '#/components/schemas/AttemptMode' }
+        parts: { type: [array, 'null'], items: { type: integer } }
         started_at: { type: string, format: date-time }
         deadline_at: { type: string, format: date-time }
     SubmitRequest:
@@ -803,20 +862,36 @@ components:
       allOf:
         - $ref: '#/components/schemas/AttemptSummary'
         - type: object
-          required: [sections]
+          required: [mode, parts, part_scores, sections]
           properties:
+            mode: { $ref: '#/components/schemas/AttemptMode' }
+            parts: { type: [array, 'null'], items: { type: integer } }
+            part_scores:
+              type: array
+              description: 'Điểm theo từng Part TOEIC (rỗng với đề thường)'
+              items: { $ref: '#/components/schemas/PartScore' }
             sections:
               type: array
               items: { $ref: '#/components/schemas/ReviewSection' }
-    ReviewSection:
+    PartScore:
       type: object
-      required: [passage, audio_url, questions]
+      required: [part, correct, total]
       properties:
-        passage: { type: [string, 'null'] }
-        audio_url: { type: [string, 'null'] }
-        questions:
-          type: array
-          items: { $ref: '#/components/schemas/ReviewQuestion' }
+        part: { type: integer }
+        correct: { type: integer }
+        total: { type: integer }
+    ReviewSection:
+      allOf:
+        - $ref: '#/components/schemas/SectionMedia'
+        - type: object
+          required: [passage, audio_url, transcript, questions]
+          properties:
+            passage: { type: [string, 'null'] }
+            audio_url: { type: [string, 'null'] }
+            transcript: { type: string }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/ReviewQuestion' }
     ReviewQuestion:
       type: object
       required:
