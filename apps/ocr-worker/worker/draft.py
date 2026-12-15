@@ -77,6 +77,8 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
                 "explanation": "",
                 "options": [{"content": c, "is_correct": i < len(LETTERS) and LETTERS[i] == answer} for i, c in enumerate(contents)],
             })
+            if q.guessed:
+                flag(path, "low_conf", f"Câu {q.number}: số câu trên đề đọc không rõ, máy đoán là câu {q.number}. Cô kiểm tra số câu và đáp án.")
             if q.min_conf < CONF_MIN:
                 flag(path, "low_conf", f"Câu {q.number}: chữ OCR chưa rõ, cô xem lại với ảnh gốc.")
             if q.lines and page_keys.get(q.lines[0].page):

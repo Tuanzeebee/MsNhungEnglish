@@ -59,3 +59,10 @@ def test_build_draft_survives_extra_options():
     draft, flags = build_draft(3, "B", gs, {101: "D"}, {}, {}, None, [], [], {})
     assert [o["is_correct"] for o in draft["exam"]["sections"][1]["questions"][0]["options"]] == [False, False, False, True, False]
     assert any(f["kind"] == "option_count" for f in flags)
+
+
+def test_build_draft_flags_guessed_number():
+    q = ParsedQuestion(number=101, prompt="The ------- is ready.", options=["a", "b", "c", "d"], min_conf=95, lines=[], guessed=True)
+    g = Group(part=5, first=101, last=101, header="", passage_lines=[], questions=[q])
+    _, flags = build_draft(3, "[Dữ liệu mẫu]", [g], {101: "A"}, {}, {}, None, [], [], {})
+    assert any(f["path"] == "sections[0].questions[0]" and f["kind"] == "low_conf" and "đoán" in f["message"] for f in flags)

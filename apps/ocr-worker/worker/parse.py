@@ -33,6 +33,7 @@ class ParsedQuestion:
     options: list[str]
     min_conf: float
     lines: list[Line]
+    guessed: bool = False  # the printed number was unreadable; the parser assumed it from its neighbours
 
 
 @dataclass
@@ -132,6 +133,7 @@ class _Builder:
         self.options = []  # [letter, text]
         self.lines = [line]
         self.open = None  # ("prompt"|"opt", x, last_line)
+        self.guessed = False
         if rest and _is_option(rest):
             self.add_options(rest, line)
         else:
@@ -167,6 +169,7 @@ class _Builder:
             options=[t for _, t in self.options],
             min_conf=min(x.conf for x in self.lines),
             lines=self.lines,
+            guessed=self.guessed,
         )
 
 
@@ -238,7 +241,7 @@ def parse_questions(lines, page_width):
                 skipping, current = False, None
                 continue
         start = _question_start(lines, i)
-        in_order = False
+        in_order = guessed = False
         if start:
             n, rest = start
             in_header = collecting is not None and collecting["first"] <= n <= collecting["last"]
@@ -252,8 +255,11 @@ def parse_questions(lines, page_width):
                 g = q = None
             if (g and not in_order) or (q and _number_ahead(lines, i) == last_n + 2):
                 n, rest, in_order = last_n + 1, (g.group(1) or g.group(2)) if g and not q else q.group(2).strip(), True
+                # "452." read for 152 with 153 next: the last two digits and the next number confirm it
+                guessed = not (q and q.group(1)[-2:] == f"{n:02d}"[-2:] and _number_ahead(lines, i) == n + 1)
         if in_order and _has_options_ahead(lines, i, rest, n):
             current = _Builder(n, rest, line)
+            current.guessed = guessed
             builders.append(current)
             loose_before[n] = loose
             loose = []

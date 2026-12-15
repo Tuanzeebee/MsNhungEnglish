@@ -185,3 +185,12 @@ def test_parse_option_line_is_never_a_question():
     lines += options(150, 340, ["Which company to hire", "Which materials to use", "When to begin", "Where to go"])
     got = [(q.number, len(q.options)) for g in parse_questions(lines, W) for q in g.questions]
     assert got == [(34, 4), (35, 4)]
+
+
+def test_parse_marks_guessed_numbers():
+    lines = question(70, 100, 100)
+    lines += [L("TA. What is being advertised?", 100, 300), *options(150, 340, ["a", "b", "c", "d"])]
+    lines += [L("472. What does the speaker emphasize?", 100, 500), *options(150, 540, ["a", "b", "c", "d"])]
+    lines += question(73, 100, 700)
+    got = {q.number: q.guessed for g in parse_questions(lines, W) for q in g.questions}
+    assert got == {70: False, 71: True, 72: False, 73: False}  # "472." then 73: its digits and the next number agree
