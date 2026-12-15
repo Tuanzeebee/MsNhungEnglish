@@ -13,8 +13,9 @@ def test_key_grid_noise():
         "1 (B) 2 (A)",
     ])
     keys = parse_key_grid(text)
-    assert keys[1] == {1: "D", 2: "C", 3: "B", 4: "C", 5: "D", 56: "A", 57: "B", 58: "A", 59: "C", 91: "D", 92: "D"}
-    assert 460 not in keys[1] and 60 not in keys[1]
+    # "460" right after 59 is cell 60 with a stray digit (seen in the real keys)
+    assert keys[1] == {1: "D", 2: "C", 3: "B", 4: "C", 5: "D", 56: "A", 57: "B", 58: "A", 59: "C", 60: "B", 91: "D", 92: "D"}
+    assert 460 not in keys[1]
     assert keys[2] == {1: "B", 2: "A"}
 
 
@@ -52,3 +53,33 @@ def test_incomplete_key_grid_still_flags_single_source():
     key = {n: "A" for n in range(1, 200)}  # 200 is missing
     _, flags = merge_answers(key, {}, [4])
     assert [(f["number"], f["kind"]) for f in flags] == [(4, "low_conf")]
+
+
+def test_key_grid_reads_misread_brackets():
+    # OCR turns "(" into "{", "[", "|" or "1": "42(A)" -> "421A)", "169(D)" -> "169{D)".
+    keys = parse_key_grid("TEST 3\n41(B) 421A) 43 [C) 44|D) 6 {A)\n169{D) 170 (A)")
+    assert keys[3] == {41: "B", 42: "A", 43: "C", 44: "D", 6: "A", 169: "D", 170: "A"}
+
+
+def test_key_grid_uses_the_cell_order_to_fix_misread_numbers():
+    text = (
+        "TEST 4\n"
+        "11 (4) 12(B) 131A) 14(C) 15 (A)\n"      # 13 with "(" read as "1"; "(4)" is A
+        "81 (C) 82(D) 83(C) 984 (D) 85 (B)\n"    # stray leading digit
+        "91(D) 92(C) 93(C) 9% (A) 95 (A)\n"      # "%" for 4
+        "116(B) 117(A) 118(A) 119(8) 120 (D)\n"  # "(8)" is B
+        "126(C) 127(D) 128(B) 129(B) 130 (D)\n"
+        "131 (C) 132 (A)\n"
+        "TEST 9\n11(C) 12(C) 13(B) 114A) $15 (B) 22{(C) 23/(D)"
+    )
+    keys = parse_key_grid(text)
+    t4 = keys[4]
+    assert (t4[11], t4[13], t4[14]) == ("A", "A", "C")
+    assert (t4[84], t4[94], t4[119]) == ("D", "A", "B")
+    assert t4[131] == "C"  # the misread "131A)" above must not take 131
+    assert keys[9] == {11: "C", 12: "C", 13: "B", 14: "A", 15: "B", 22: "C", 23: "D"}
+
+
+def test_key_grid_a_dropped_digit_does_not_shift_the_rest():
+    keys = parse_key_grid("TEST 10\n11(A) 12(B)\n109(A) 110(D)\n11(C) 112(C) 113(B) 114(C)")
+    assert keys[10] == {11: "A", 12: "B", 109: "A", 110: "D", 111: "C", 112: "C", 113: "B", 114: "C"}
