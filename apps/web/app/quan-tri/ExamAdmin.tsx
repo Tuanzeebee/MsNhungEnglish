@@ -10,7 +10,14 @@ type ExamInput = Schemas['ExamInput'];
 type SectionInput = Schemas['SectionInput'];
 type QuestionInput = Schemas['QuestionInput'];
 
-const SKILLS: Schemas['Skill'][] = ['Grammar', 'Vocabulary', 'Reading', 'Listening', 'Writing'];
+const SKILLS: Schemas['Skill'][] = [
+  'Grammar',
+  'Vocabulary',
+  'Reading',
+  'Listening',
+  'Writing',
+  'TOEIC',
+];
 const LEVELS: Schemas['Level'][] = ['Cơ bản', 'Trung cấp', 'Nâng cao'];
 const COVERS: { c: Schemas['Cover']; cls: string }[] = [
   { c: 'blue', cls: 'bg-tint-blue' },
@@ -32,6 +39,7 @@ const blankExam = (): ExamInput => ({
   level: 'Cơ bản',
   minutes: 10,
   cover: 'blue',
+  visibility: 'public',
   published: true,
   sections: [{ passage: '', audio_url: '', questions: [blankQuestion()] }],
 });
@@ -43,10 +51,18 @@ function toInput(e: FullExam): ExamInput {
     level: e.level,
     minutes: e.minutes,
     cover: e.cover,
+    visibility: e.visibility,
+    audio_url: e.audio_url,
     published: e.published,
+    // Keep the TOEIC fields (from the ETS import) so saving here does not drop them.
     sections: e.sections.map((s) => ({
       passage: s.passage ?? '',
       audio_url: s.audio_url ?? '',
+      part: s.part,
+      image_urls: s.image_urls,
+      audio_start_ms: s.audio_start_ms,
+      audio_end_ms: s.audio_end_ms,
+      transcript: s.transcript,
       questions: s.questions.map((q) => ({
         prompt: q.prompt,
         explanation: q.explanation,
@@ -275,6 +291,15 @@ export function ExamAdmin() {
               />
               Đăng đề (học viên nhìn thấy). Bỏ chọn để lưu bản nháp.
             </label>
+            <label className="sm:col-span-2 flex items-center gap-2 text-[14px] font-semibold text-brand-ink">
+              <input
+                type="checkbox"
+                checked={form.visibility === 'members'}
+                onChange={(e) => set({ visibility: e.target.checked ? 'members' : 'public' })}
+                className="w-4 h-4 accent-brand"
+              />
+              Chỉ học viên đã đăng nhập mới thấy (dùng cho đề có bản quyền như ETS).
+            </label>
           </div>
 
           {form.sections.map((s, si) => (
@@ -414,6 +439,23 @@ function SectionEditor({
         <h2 className="text-[16px] font-extrabold text-brand-ink">
           {count > 1 ? `Phần ${index + 1}` : 'Nội dung đề'}
         </h2>
+        {meta.skill === 'TOEIC' && (
+          <label className="text-[13px] font-bold text-brand-ink">
+            Part{' '}
+            <select
+              value={section.part ?? ''}
+              onChange={(e) => onChange({ part: e.target.value ? Number(e.target.value) : null })}
+              className="ml-1 h-8 rounded-md border border-gray-300 px-2"
+            >
+              <option value="">–</option>
+              {[1, 2, 3, 4, 5, 6, 7].map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {count > 1 && (
           <button onClick={onRemove} className="text-[12px] font-bold text-red-600">
             Xóa phần này

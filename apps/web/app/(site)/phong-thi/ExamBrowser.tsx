@@ -1,13 +1,22 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExamCard } from '@/components/ExamCard';
 import { Icon } from '@/components/Icon';
-import type { ExamSummary } from '@/lib/api';
+import { browserApi, type ExamSummary } from '@/lib/api';
 
 // Filters by skill / level / title on the client (the list is small).
-export function ExamBrowser({ exams }: { exams: ExamSummary[] }) {
+export function ExamBrowser({ exams: initial }: { exams: ExamSummary[] }) {
+  // The server renders the public list; signed-in users also get members-only exams (ETS), so
+  // refetch with the session cookie once mounted.
+  const [exams, setExams] = useState(initial);
+  useEffect(() => {
+    browserApi
+      .GET('/v1/exams')
+      .then(({ data }) => data && setExams(data))
+      .catch(() => {});
+  }, []);
   const [skill, setSkill] = useState('');
   const [level, setLevel] = useState('');
   const [q, setQ] = useState(useSearchParams().get('q') ?? '');

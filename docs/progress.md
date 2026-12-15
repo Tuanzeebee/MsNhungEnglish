@@ -14,7 +14,7 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 ## Tính năng mới — Nhập đề ETS (spec: docs/superpowers/specs/2026-12-15-ets-import-design.md)
 
 - [x] A1 — Migration + API: visibility, trường TOEIC, chế độ làm bài (exam/practice)
-- [ ] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
+- [x] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
 - [ ] A3 — ocr-worker + hàng đợi + tải cả thư mục + phân loại file
 - [ ] A4 — Dây chuyền OCR + đáp án 2 nguồn + script accuracy
 - [ ] A5 — Mốc audio (whisper)

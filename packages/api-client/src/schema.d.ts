@@ -580,6 +580,8 @@ export interface components {
             duration_seconds: number;
         };
         AttemptResult: components["schemas"]["AttemptSummary"] & {
+            /** @description Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms) */
+            exam_audio_url: string | null;
             mode: components["schemas"]["AttemptMode"];
             parts: number[] | null;
             /** @description Điểm theo từng Part TOEIC (rỗng với đề thường) */

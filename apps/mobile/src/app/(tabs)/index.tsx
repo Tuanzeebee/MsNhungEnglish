@@ -18,7 +18,8 @@ export default function ExamsScreen() {
 
   const load = useCallback(async () => {
     const { data } = await api.GET('/v1/exams').catch(() => ({ data: undefined }));
-    setExams(data ?? []);
+    // TOEIC UI is in the backlog (docs/progress.md): hide TOEIC exams in the app until then.
+    setExams((data ?? []).filter((e) => e.skill !== 'TOEIC'));
   }, []);
   useEffect(() => {
     load();

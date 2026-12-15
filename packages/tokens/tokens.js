@@ -31,6 +31,7 @@ module.exports = {
     Listening: '#3B5BCC',
     Vocabulary: '#B5651D',
     Writing: '#7A3FB0',
+    TOEIC: '#0F766E',
   },
   fontFamily: 'Nunito',
   maxWidthSite: '1140px',

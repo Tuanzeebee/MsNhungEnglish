@@ -15,7 +15,10 @@ declare const tokens: {
     body: string;
     danger: string;
   };
-  skillBand: Record<'Grammar' | 'Reading' | 'Listening' | 'Vocabulary' | 'Writing', string>;
+  skillBand: Record<
+    'Grammar' | 'Reading' | 'Listening' | 'Vocabulary' | 'Writing' | 'TOEIC',
+    string
+  >;
   fontFamily: string;
   maxWidthSite: string;
 };

@@ -447,6 +447,7 @@ func TestToeicFlow(t *testing.T) {
 	var created struct{ ID int64 }
 	teacher.json("POST", "/v1/exams", map[string]any{
 		"title": "ETS 2023 – Test 3", "skill": "TOEIC", "level": "Trung cấp", "minutes": 120, "visibility": "members",
+		"audio_url": "https://cdn.example.com/test3.mp3",
 		"sections": []map[string]any{
 			{"part": 1, "image_urls": []string{"https://cdn.example.com/p1.jpg"}, "audio_start_ms": 1000, "audio_end_ms": 9000,
 				"transcript": "Look at the picture", "questions": []map[string]any{{"prompt": "", "options": opts(0, "A", "B", "C", "D")}}},
@@ -521,9 +522,10 @@ func TestToeicFlow(t *testing.T) {
 		t.Fatalf("answering a part outside the practice: %d %s, want 409", s, b)
 	}
 	var res struct {
-		Correct    int `json:"correct"`
-		Total      int `json:"total"`
-		PartScores []struct {
+		ExamAudioURL string `json:"exam_audio_url"`
+		Correct      int    `json:"correct"`
+		Total        int    `json:"total"`
+		PartScores   []struct {
 			Part, Correct, Total int
 		} `json:"part_scores"`
 		Sections []struct {
@@ -539,7 +541,8 @@ func TestToeicFlow(t *testing.T) {
 	// Exam mode (no body) grades everything and reveals the transcript after submission.
 	student.json("POST", attempts, nil, 201, &att)
 	student.json("POST", fmt.Sprintf("/v1/attempts/%d/submit", att.ID), answer(p1Q.ID, p1Q.Options[0].ID), 200, &res)
-	if res.Total != 2 || res.Correct != 1 || res.Sections[0].Transcript != "Look at the picture" {
+	if res.Total != 2 || res.Correct != 1 || res.Sections[0].Transcript != "Look at the picture" ||
+		res.ExamAudioURL != "https://cdn.example.com/test3.mp3" {
 		t.Fatalf("exam result: %+v", res)
 	}
 

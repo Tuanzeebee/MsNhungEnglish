@@ -60,10 +60,11 @@ type Summary struct {
 // Result is a submitted attempt with the full review (answers + explanations).
 type Result struct {
 	Summary
-	Mode       string          `json:"mode"`
-	Parts      []int16         `json:"parts"`
-	PartScores []PartScore     `json:"part_scores"`
-	Sections   []ReviewSection `json:"sections"`
+	ExamAudioURL *string         `json:"exam_audio_url"` // the exam's whole audio, for replaying parts
+	Mode         string          `json:"mode"`
+	Parts        []int16         `json:"parts"`
+	PartScores   []PartScore     `json:"part_scores"`
+	Sections     []ReviewSection `json:"sections"`
 }
 
 // PartScore is the score of one TOEIC part.
@@ -225,6 +226,7 @@ func (s *Service) Result(ctx context.Context, userID, attemptID int64) (Result, 
 	res := Result{
 		Summary: summary(a.ID, a.ExamID, a.ExamTitle, a.Correct, a.Total, a.StartedAt, *a.SubmittedAt),
 		Mode:    a.Mode, Parts: a.Parts, PartScores: []PartScore{}, Sections: []ReviewSection{},
+		ExamAudioURL: full.AudioURL,
 	}
 	scores := map[int16]*PartScore{}
 	for _, sec := range full.Sections {

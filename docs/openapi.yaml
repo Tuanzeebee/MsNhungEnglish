@@ -862,8 +862,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/AttemptSummary'
         - type: object
-          required: [mode, parts, part_scores, sections]
+          required: [exam_audio_url, mode, parts, part_scores, sections]
           properties:
+            exam_audio_url:
+              type: [string, 'null']
+              description: 'Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms)'
             mode: { $ref: '#/components/schemas/AttemptMode' }
             parts: { type: [array, 'null'], items: { type: integer } }
             part_scores:

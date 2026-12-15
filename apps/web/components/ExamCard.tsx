@@ -11,6 +11,7 @@ export const SKILL_BAND: Record<string, string> = {
   Listening: 'bg-skill-listening',
   Vocabulary: 'bg-skill-vocabulary',
   Writing: 'bg-skill-writing',
+  TOEIC: 'bg-skill-toeic',
 };
 
 export function ExamCard({ exam }: { exam: ExamSummary }) {

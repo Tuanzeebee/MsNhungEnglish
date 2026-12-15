@@ -5,11 +5,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { ClipPlayer } from '@/components/ClipPlayer';
 import { CenterCard, ExamTopBar } from '@/components/ExamTopBar';
 import { Icon } from '@/components/Icon';
+import { SectionMedia } from '@/components/SectionMedia';
 import { browserApi, type PublicExam } from '@/lib/api';
 import { formatClock, LETTERS } from '@/lib/format';
 import { COVER_IMG, IMG } from '@/lib/images';
+import { type Mode, ToeicModePicker } from './ToeicModePicker';
+
+// Parts 1-2 print no question: it is in the audio.
+const NO_PROMPT: Record<number, string> = {
+  1: 'Nghe và chọn câu mô tả đúng nhất bức ảnh.',
+  2: 'Nghe câu hỏi và chọn câu trả lời phù hợp nhất.',
+};
 
 type Phase = 'loading' | 'missing' | 'failed' | 'intro' | 'running' | 'submitting';
 
@@ -26,6 +35,11 @@ export function ExamRunner({ id }: { id: number }) {
   const [answers, setAnswers] = useState<Record<number, number>>({}); // question id → option id
   const [flags, setFlags] = useState<Set<number>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [mode, setMode] = useState<Mode>('exam');
+  const [parts, setParts] = useState<number[]>([]); // practice: chosen TOEIC parts
+  const [listening, setListening] = useState(false); // exam-mode audio playing
+  const examAudio = useRef<HTMLAudioElement | null>(null);
+  const audioSection = useRef(-1); // section the exam audio is in (to follow it once per section)
   const submitted = useRef(false);
   const nextAutoSubmit = useRef(0); // backoff for auto-submit retries after the deadline
 
@@ -45,26 +59,74 @@ export function ExamRunner({ id }: { id: number }) {
       .catch(failed);
   }, [id]);
 
-  // Questions in order, each with its section (passage / audio).
+  // Questions in order, each with its section (passage / audio). Practice keeps the chosen parts.
   const questions = useMemo(
-    () => exam?.sections.flatMap((s) => s.questions.map((q) => ({ ...q, section: s }))) ?? [],
-    [exam],
+    () =>
+      exam?.sections
+        .filter((s) => !parts.length || (s.part != null && parts.includes(s.part)))
+        .flatMap((s) => s.questions.map((q) => ({ ...q, section: s }))) ?? [],
+    [exam, parts],
   );
+  const isToeic = exam?.skill === 'TOEIC';
+  const followAudio = isToeic && mode === 'exam' && !!exam?.audio_url;
 
-  async function start() {
+  async function start(m: Mode = 'exam', p: number[] = []) {
     setError('');
     const { data, error, response } = await browserApi.POST('/v1/exams/{id}/attempts', {
       params: { path: { id } },
+      body: isToeic ? { mode: m, parts: m === 'practice' ? p : [] } : undefined,
     });
     if (response.status === 401) return setNeedLogin(true);
     if (!data) return setError(errorMessage(error));
     // Server decides the deadline; keep the same duration on the local clock to ignore clock skew.
     const ms = Date.parse(data.deadline_at) - Date.parse(data.started_at);
+    setMode(m);
+    setParts(m === 'practice' ? p : []);
     setAttemptId(data.id);
     setDeadline(Date.now() + ms);
     setNow(Date.now());
     setPhase('running');
+    // Created and played inside the click that started the attempt, so autoplay is allowed.
+    if (isToeic && m === 'exam' && exam?.audio_url) {
+      examAudio.current = new Audio(exam.audio_url);
+      examAudio.current.play().catch(() => {});
+    }
   }
+
+  // Exam mode: jump to the first question of the section the audio has reached. Only on a section
+  // change, so the student can still look at other questions while the audio plays.
+  // ponytail: seeking is blocked only in the UI (backlog: chặn tua audio).
+  const onAudioTime = useRef(() => {});
+  useEffect(() => {
+    onAudioTime.current = () => {
+      const t = (examAudio.current?.currentTime ?? 0) * 1000;
+      let si = -1;
+      exam?.sections.forEach((s, i) => {
+        if (s.audio_start_ms != null && s.audio_start_ms <= t) si = i;
+      });
+      if (si === audioSection.current || si < 0 || !exam) return;
+      audioSection.current = si;
+      const first = questions.findIndex((x) => x.section.id === exam.sections[si].id);
+      if (first >= 0) setCur(first);
+    };
+  }, [exam, questions]);
+  useEffect(() => {
+    const a = examAudio.current;
+    if (!a || phase !== 'running') return;
+    const time = () => onAudioTime.current();
+    const play = () => setListening(true);
+    const pause = () => setListening(false);
+    a.addEventListener('timeupdate', time);
+    a.addEventListener('play', play);
+    a.addEventListener('pause', pause);
+    setListening(!a.paused);
+    return () => {
+      a.removeEventListener('timeupdate', time);
+      a.removeEventListener('play', play);
+      a.removeEventListener('pause', pause);
+    };
+  }, [phase]);
+  useEffect(() => () => examAudio.current?.pause(), []); // stop the audio when leaving the page
 
   const submit = useCallback(async () => {
     if (submitted.current) return;
@@ -193,15 +255,18 @@ export function ExamRunner({ id }: { id: number }) {
                   </div>
                 ))}
               </div>
-              <ul className="mt-6 text-left text-[14px] text-body space-y-2 bg-gray-50 rounded-xl p-4">
-                <li>
-                  • Đồng hồ bắt đầu chạy khi bấm <b>Bắt đầu làm bài</b>, hết giờ bài sẽ tự nộp.
-                </li>
-                <li>
-                  • Có thể chuyển qua lại giữa các câu và <b>đánh dấu</b> câu chưa chắc để xem lại.
-                </li>
-                <li>• Nộp bài xong sẽ có điểm ngay và giải thích chi tiết từng câu.</li>
-              </ul>
+              {!isToeic && (
+                <ul className="mt-6 text-left text-[14px] text-body space-y-2 bg-gray-50 rounded-xl p-4">
+                  <li>
+                    • Đồng hồ bắt đầu chạy khi bấm <b>Bắt đầu làm bài</b>, hết giờ bài sẽ tự nộp.
+                  </li>
+                  <li>
+                    • Có thể chuyển qua lại giữa các câu và <b>đánh dấu</b> câu chưa chắc để xem
+                    lại.
+                  </li>
+                  <li>• Nộp bài xong sẽ có điểm ngay và giải thích chi tiết từng câu.</li>
+                </ul>
+              )}
               {needLogin ? (
                 <div className="mt-8 rounded-xl bg-brand-soft p-4">
                   <p className="text-[14px] font-semibold text-brand-ink">
@@ -222,9 +287,18 @@ export function ExamRunner({ id }: { id: number }) {
                     </Link>
                   </div>
                 </div>
+              ) : isToeic ? (
+                <ToeicModePicker
+                  minutes={exam.minutes}
+                  total={total}
+                  available={[
+                    ...new Set(exam.sections.flatMap((s) => (s.part != null ? [s.part] : []))),
+                  ].sort((a, b) => a - b)}
+                  onStart={start}
+                />
               ) : (
                 <button
-                  onClick={start}
+                  onClick={() => start()}
                   className="mt-8 h-12 px-8 rounded-md bg-brand text-white font-extrabold hover:bg-brand-dark"
                 >
                   Bắt đầu làm bài
@@ -242,6 +316,15 @@ export function ExamRunner({ id }: { id: number }) {
     );
 
   const q = questions[cur];
+  // Practice: replay this section's slice of the exam audio.
+  const clip =
+    isToeic &&
+    mode === 'practice' &&
+    exam.audio_url &&
+    q.section.audio_start_ms != null &&
+    q.section.audio_end_ms != null
+      ? { src: exam.audio_url, start: q.section.audio_start_ms, end: q.section.audio_end_ms }
+      : null;
   const toggleFlag = () =>
     setFlags((f) => {
       const n = new Set(f);
@@ -253,13 +336,29 @@ export function ExamRunner({ id }: { id: number }) {
   return (
     <>
       <ExamTopBar title={exam.title}>
-        <span
-          className={`inline-flex items-center gap-1.5 font-extrabold rounded-md px-3 h-9 tabular-nums ${left <= 60 ? 'bg-red-50 text-red-600' : 'bg-brand-sky text-brand'}`}
-          aria-label="Thời gian còn lại"
-        >
-          <Icon name="timer" className="w-4 h-4" strokeWidth={2} />
-          {formatClock(left)}
-        </span>
+        {followAudio && (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                listening ? examAudio.current?.pause() : examAudio.current?.play().catch(() => {})
+              }
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-brand-sky text-brand font-bold text-[14px]"
+            >
+              <Icon name="speaker" className="w-4 h-4" strokeWidth={2} />
+              {listening ? 'Tạm dừng' : 'Phát audio'}
+            </button>
+          </>
+        )}
+        {mode === 'exam' && (
+          <span
+            className={`inline-flex items-center gap-1.5 font-extrabold rounded-md px-3 h-9 tabular-nums ${left <= 60 ? 'bg-red-50 text-red-600' : 'bg-brand-sky text-brand'}`}
+            aria-label="Thời gian còn lại"
+          >
+            <Icon name="timer" className="w-4 h-4" strokeWidth={2} />
+            {formatClock(left)}
+          </span>
+        )}
         <button
           onClick={() => setConfirming(true)}
           className="h-9 px-4 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
@@ -271,21 +370,23 @@ export function ExamRunner({ id }: { id: number }) {
       <main className="flex-1 px-4 py-8">
         <section className="mx-auto max-w-site grid lg:grid-cols-[1fr_280px] gap-6 items-start">
           <div className="space-y-5">
-            {(q.section.passage || q.section.audio_url) && (
-              <div className="bg-white rounded-2xl p-6 shadow-sm">
+            {(q.section.passage ||
+              q.section.audio_url ||
+              q.section.image_urls.length > 0 ||
+              clip) && (
+              <div className="bg-white rounded-2xl p-6 shadow-sm space-y-4">
                 {q.section.audio_url && (
-                  <audio controls src={q.section.audio_url} className="w-full mb-4" />
+                  <audio controls src={q.section.audio_url} className="w-full" />
                 )}
-                {q.section.passage && (
-                  <>
-                    <p className="text-[13px] font-bold text-brand uppercase mb-3">
-                      Đọc đoạn văn sau
-                    </p>
-                    <div className="whitespace-pre-line text-[15px] leading-7 text-brand-ink">
-                      {q.section.passage}
-                    </div>
-                  </>
+                {clip && (
+                  <ClipPlayer
+                    key={q.section.id}
+                    src={clip.src}
+                    startMs={clip.start}
+                    endMs={clip.end}
+                  />
                 )}
+                <SectionMedia section={q.section} />
               </div>
             )}
             <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -304,9 +405,16 @@ export function ExamRunner({ id }: { id: number }) {
                 </button>
               </div>
               <h2 className="mt-4 text-[20px] font-bold text-brand-ink leading-snug whitespace-pre-line">
-                {q.prompt}
+                {q.prompt || (q.section.part != null && NO_PROMPT[q.section.part]) || ''}
               </h2>
-              <div className="mt-6 space-y-3" role="radiogroup">
+              <div
+                role="radiogroup"
+                className={
+                  q.options.every((o, k) => o.content === LETTERS[k])
+                    ? 'mt-6 grid grid-cols-4 gap-3' // letter-only options (TOEIC Part 1-2)
+                    : 'mt-6 space-y-3'
+                }
+              >
                 {q.options.map((o, k) => {
                   const on = answers[q.id] === o.id;
                   return (
@@ -322,7 +430,11 @@ export function ExamRunner({ id }: { id: number }) {
                       >
                         {LETTERS[k]}
                       </span>
-                      <span className="text-[16px] text-brand-ink font-semibold">{o.content}</span>
+                      {o.content !== LETTERS[k] && (
+                        <span className="text-[16px] text-brand-ink font-semibold">
+                          {o.content}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -416,7 +528,9 @@ export function ExamRunner({ id }: { id: number }) {
             <p className="mt-2 text-[14px] text-body">
               {total - done
                 ? `Bạn còn ${total - done} câu chưa làm. Câu bỏ trống sẽ tính là sai.`
-                : `Bạn đã làm hết các câu. Còn ${formatClock(left)} thời gian.`}
+                : mode === 'practice'
+                  ? 'Bạn đã làm hết các câu.'
+                  : `Bạn đã làm hết các câu. Còn ${formatClock(left)} thời gian.`}
             </p>
             <div className="mt-6 flex gap-3">
               <button

@@ -2,12 +2,23 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ClipPlayer } from '@/components/ClipPlayer';
 import { CenterCard, ExamTopBar } from '@/components/ExamTopBar';
 import { Icon } from '@/components/Icon';
+import { SectionMedia } from '@/components/SectionMedia';
 import { browserApi, type AttemptResult } from '@/lib/api';
 import { formatDuration, LETTERS } from '@/lib/format';
 
 const RING = 326.7; // circumference of r=52
+
+// TOEIC: parts 1-4 are Listening, 5-7 Reading.
+function sumParts(scores: AttemptResult['part_scores'], from: number, to: number) {
+  const inRange = scores.filter((p) => p.part >= from && p.part <= to);
+  return {
+    correct: inRange.reduce((n, p) => n + p.correct, 0),
+    total: inRange.reduce((n, p) => n + p.total, 0),
+  };
+}
 
 export function AttemptReview({ id }: { id: number }) {
   const [result, setResult] = useState<AttemptResult | null>(null);
@@ -158,6 +169,50 @@ export function AttemptReview({ id }: { id: number }) {
             </div>
           </div>
 
+          {result.part_scores.length > 0 && (
+            <div className="bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+              <h2 className="text-[20px] font-extrabold text-brand-ink">Kết quả theo Part</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {(
+                  [
+                    ['Listening', sumParts(result.part_scores, 1, 4)],
+                    ['Reading', sumParts(result.part_scores, 5, 7)],
+                  ] as const
+                )
+                  .filter(([, s]) => s.total > 0)
+                  .map(([label, s]) => (
+                    <div key={label} className="rounded-xl bg-brand-soft p-4 text-center">
+                      <p className="text-[24px] font-extrabold text-brand">
+                        {s.correct}/{s.total}
+                      </p>
+                      <p className="text-[13px] text-brand-ink font-semibold">{label}</p>
+                    </div>
+                  ))}
+              </div>
+              <table className="mt-4 w-full text-[14px] text-brand-ink">
+                <thead>
+                  <tr className="text-left text-body">
+                    <th className="py-2 font-semibold">Part</th>
+                    <th className="py-2 font-semibold text-right">Đúng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.part_scores.map((p) => (
+                    <tr key={p.part} className="border-t border-gray-100">
+                      <td className="py-2 font-bold">Part {p.part}</td>
+                      <td className="py-2 text-right tabular-nums">
+                        {p.correct}/{p.total}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-3 text-[12px] text-body">
+                Điểm quy đổi thang TOEIC sẽ có khi cô cập nhật bảng quy đổi của sách.
+              </p>
+            </div>
+          )}
+
           <div className="bg-white rounded-2xl shadow-sm p-6 sm:p-8">
             <h2 className="text-[20px] font-extrabold text-brand-ink">
               Xem lại bài làm & giải thích
@@ -166,10 +221,27 @@ export function AttemptReview({ id }: { id: number }) {
               {result.sections.map((s, si) => (
                 <div key={si} className="space-y-5">
                   {s.audio_url && <audio controls src={s.audio_url} className="w-full" />}
-                  {s.passage && (
-                    <div className="rounded-xl bg-gray-50 p-5 whitespace-pre-line text-[15px] leading-7 text-brand-ink">
-                      {s.passage}
+                  {result.exam_audio_url && s.audio_start_ms != null && s.audio_end_ms != null && (
+                    <ClipPlayer
+                      src={result.exam_audio_url}
+                      startMs={s.audio_start_ms}
+                      endMs={s.audio_end_ms}
+                    />
+                  )}
+                  {(s.passage || s.image_urls.length > 0) && (
+                    <div className="rounded-xl bg-gray-50 p-5">
+                      <SectionMedia section={s} />
                     </div>
+                  )}
+                  {s.transcript && (
+                    <details className="rounded-xl border border-gray-200 p-4">
+                      <summary className="cursor-pointer font-bold text-brand text-[14px]">
+                        Transcript (lời thoại)
+                      </summary>
+                      <p className="mt-3 whitespace-pre-line text-[14px] leading-6 text-brand-ink">
+                        {s.transcript}
+                      </p>
+                    </details>
                   )}
                   {s.questions.map((q) => {
                     n++;
@@ -185,7 +257,8 @@ export function AttemptReview({ id }: { id: number }) {
                             {n}
                           </span>
                           <p className="font-bold text-brand-ink text-[16px] whitespace-pre-line">
-                            {q.prompt}
+                            {q.prompt ||
+                              (s.part != null ? `Part ${s.part}: câu hỏi trong audio` : '')}
                           </p>
                         </div>
                         <div className="mt-3 grid sm:grid-cols-2 gap-2 pl-10">
@@ -201,7 +274,9 @@ export function AttemptReview({ id }: { id: number }) {
                                 key={o.id}
                                 className={`rounded-lg border px-3 py-2 text-[14px] font-semibold ${c}`}
                               >
-                                {LETTERS[k]}. {o.content}
+                                {o.content === LETTERS[k]
+                                  ? LETTERS[k]
+                                  : `${LETTERS[k]}. ${o.content}`}
                               </span>
                             );
                           })}
