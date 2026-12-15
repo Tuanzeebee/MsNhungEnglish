@@ -194,3 +194,26 @@ def test_parse_marks_guessed_numbers():
     lines += question(73, 100, 700)
     got = {q.number: q.guessed for g in parse_questions(lines, W) for q in g.questions}
     assert got == {70: False, 71: True, 72: False, 73: False}  # "472." then 73: its digits and the next number agree
+
+
+def test_parse_passage_word_before_the_real_number_is_not_a_question():
+    # a letter's "PS." looks like a misread number, but the real "158." follows: no shift
+    lines = question(157, 100, 100)
+    lines += [L("Questions 158-159 refer to the following letter.", 100, 300, w=900)]
+    lines += [L("PS. We publish magazines for a variety of readers worldwide.", 100, 350, w=900)]
+    lines += [L("Just visit our Web site today!", 100, 385, w=900)]
+    lines += question(158, 100, 500) + question(159, 100, 700)
+    got = {q.number: (q.guessed, q.prompt) for g in parse_questions(lines, W) for q in g.questions}
+    assert sorted(got) == [157, 158, 159]
+    assert got[158] == (False, "Question 158?")
+
+
+def test_parse_two_misread_hundreds_in_a_row_confirm_each_other():
+    lines = question(150, 100, 100)
+    lines += [L("451. Why did Mr. Hale write?", 100, 300), *options(150, 340, ["a", "b", "c", "d"])]
+    lines += [L("452. What is indicated?", 100, 500), *options(150, 540, ["a", "b", "c", "d"])]
+    lines += question(153, 100, 700)
+    lines += [L("M54. Where does she work?", 100, 900), *options(150, 940, ["a", "b", "c", "d"])]
+    lines += question(155, 100, 1100)
+    got = {q.number: q.guessed for g in parse_questions(lines, W) for q in g.questions}
+    assert got == {150: False, 151: False, 152: False, 153: False, 154: False, 155: False}

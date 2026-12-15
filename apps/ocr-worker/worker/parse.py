@@ -253,10 +253,17 @@ def parse_questions(lines, page_width):
             q = QUESTION.match(text)
             if _is_option(text):
                 g = q = None
+            if g and _number_ahead(lines, i) == last_n + 1:
+                g = None  # the real number follows: this is passage text ("PS. We publish ...")
             if (g and not in_order) or (q and _number_ahead(lines, i) == last_n + 2):
                 n, rest, in_order = last_n + 1, (g.group(1) or g.group(2)) if g and not q else q.group(2).strip(), True
-                # "452." read for 152 with 153 next: the last two digits and the next number confirm it
-                guessed = not (q and q.group(1)[-2:] == f"{n:02d}"[-2:] and _number_ahead(lines, i) == n + 1)
+                # "452." read for 152 (or "M54." for 154) with 153 next: the last two digits of this number
+                # and of the next one confirm it, so "451." then "452." confirm each other
+                digits = re.sub(r"\D", "", q.group(1) if q else text.split()[0])
+                ahead = _number_ahead(lines, i)
+                guessed = not (
+                    len(digits) >= 2 and digits[-2:] == f"{n:02d}"[-2:] and ahead is not None and ahead % 100 == (n + 1) % 100
+                )
         if in_order and _has_options_ahead(lines, i, rest, n):
             current = _Builder(n, rest, line)
             current.guessed = guessed
