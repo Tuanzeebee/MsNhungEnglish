@@ -1,0 +1,413 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"msnhung/api/internal/auth"
+	"msnhung/api/internal/config"
+	"msnhung/api/internal/user"
+)
+
+// Integration tests against a real Postgres. They need TEST_DATABASE_URL (make dev creates the
+// msnhung_test database) and skip otherwise. The database is wiped at the start.
+func setup(t *testing.T) (*App, *httptest.Server) {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
+	}
+	if !strings.Contains(url, "test") {
+		t.Fatal("TEST_DATABASE_URL must point at a database whose name contains 'test' (it gets wiped)")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	m, err := Migrator(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.DownTo(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		DatabaseURL: url, JWTSecret: []byte("integration-test-secret-0123456789abc"),
+		AccessTTL: time.Minute, RefreshTTL: time.Hour, CORSOrigins: []string{"http://localhost:3000"}, S3: config.S3{Endpoint: "localhost:9000"},
+		Seed: config.Seed{TeacherEmail: "teacher@example.com", TeacherName: "Cô Test", TeacherPassword: "teacher-pass-123"},
+	}
+	a := New(cfg, pool)
+	h, err := a.Router()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return a, srv
+}
+
+// client is a tiny JSON HTTP client. With mobile=true it sends X-Client: mobile and a bearer token;
+// otherwise it behaves like a browser (cookie jar).
+type client struct {
+	t      *testing.T
+	base   string
+	http   *http.Client
+	mobile bool
+	token  string
+}
+
+func newClient(t *testing.T, base string, mobile bool) *client {
+	jar, _ := cookiejar.New(nil)
+	return &client{t: t, base: base, http: &http.Client{Jar: jar}, mobile: mobile}
+}
+
+func (c *client) do(method, path string, body any) (int, []byte) {
+	c.t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, c.base+path, r)
+	req.Header.Set("Content-Type", "application/json")
+	if c.mobile {
+		req.Header.Set("X-Client", "mobile")
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	out, _ := io.ReadAll(res.Body)
+	return res.StatusCode, out
+}
+
+func (c *client) json(method, path string, body any, wantStatus int, dst any) {
+	c.t.Helper()
+	status, out := c.do(method, path, body)
+	if status != wantStatus {
+		c.t.Fatalf("%s %s: status %d, want %d: %s", method, path, status, wantStatus, out)
+	}
+	if dst != nil {
+		if err := json.Unmarshal(out, dst); err != nil {
+			c.t.Fatalf("%s %s: decode: %v: %s", method, path, err, out)
+		}
+	}
+}
+
+func errCode(t *testing.T, body []byte) string {
+	var e struct {
+		Error struct{ Code string } `json:"error"`
+	}
+	_ = json.Unmarshal(body, &e)
+	return e.Error.Code
+}
+
+type authResp struct {
+	User   user.User    `json:"user"`
+	Tokens *auth.Tokens `json:"tokens"`
+}
+
+const importText = "1. She ___ to school every day.\nA. go\n*B. goes\nC. going\nGiải thích: số ít → goes.\n\n2. I have lived here ___ 2019.\nA. for\n*B. since"
+
+func TestExamFlow(t *testing.T) {
+	a, srv := setup(t)
+	ctx := context.Background()
+
+	// Health.
+	var health map[string]string
+	newClient(t, srv.URL, false).json("GET", "/healthz", nil, 200, &health)
+	if health["status"] != "ok" {
+		t.Fatalf("health = %v", health)
+	}
+
+	// Seed is idempotent and refuses to run without a password.
+	if _, err := a.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var exams []map[string]any
+	newClient(t, srv.URL, false).json("GET", "/v1/exams", nil, 200, &exams)
+	if len(exams) != 4 {
+		t.Fatalf("want 4 sample exams after seeding twice, got %d", len(exams))
+	}
+	noPass := *a
+	noPass.Config.Seed.TeacherPassword = ""
+	if _, err := noPass.Seed(ctx); err == nil {
+		t.Fatal("seed must fail without SEED_TEACHER_PASSWORD")
+	}
+
+	// Teacher signs in as a mobile client.
+	teacher := newClient(t, srv.URL, true)
+	var tr authResp
+	teacher.json("POST", "/v1/auth/login", map[string]string{"email": "Teacher@Example.com", "password": "teacher-pass-123"}, 200, &tr)
+	if tr.Tokens == nil || tr.User.Role != "teacher" {
+		t.Fatalf("mobile login must return tokens: %+v", tr)
+	}
+	teacher.token = tr.Tokens.AccessToken
+
+	// Import: dry run, then real.
+	var preview struct {
+		Questions []any `json:"questions"`
+		Errors    []any `json:"errors"`
+	}
+	imp := map[string]any{"title": "Đề nhập thử", "skill": "Grammar", "level": "Cơ bản", "minutes": 5, "text": importText, "dry_run": true}
+	teacher.json("POST", "/v1/exams/import", imp, 200, &preview)
+	if len(preview.Questions) != 2 || len(preview.Errors) != 0 {
+		t.Fatalf("dry run = %+v", preview)
+	}
+	imp["dry_run"] = false
+	var created struct {
+		Exam struct {
+			ID       int64 `json:"id"`
+			Sections []struct {
+				Questions []struct {
+					ID      int64 `json:"id"`
+					Options []struct {
+						ID        int64 `json:"id"`
+						IsCorrect bool  `json:"is_correct"`
+					} `json:"options"`
+				} `json:"questions"`
+			} `json:"sections"`
+		} `json:"exam"`
+	}
+	teacher.json("POST", "/v1/exams/import", imp, 201, &created)
+	examID := created.Exam.ID
+	qs := created.Exam.Sections[0].Questions
+
+	// Student registers in the browser (cookies).
+	student := newClient(t, srv.URL, false)
+	var sr authResp
+	student.json("POST", "/v1/auth/register", map[string]string{"email": "hv1@example.com", "name": "Học viên 1", "password": "student-pass"}, 201, &sr)
+	if sr.Tokens != nil {
+		t.Fatal("browser clients must not receive tokens in the body")
+	}
+	student.json("GET", "/v1/me", nil, 200, nil)
+
+	// Authorization.
+	anon := newClient(t, srv.URL, false)
+	if s, b := anon.do("POST", "/v1/exams", map[string]any{}); s != 401 || errCode(t, b) != "unauthenticated" {
+		t.Fatalf("anonymous create: %d %s", s, b)
+	}
+	if s, b := student.do("POST", "/v1/exams", map[string]any{}); s != 403 || errCode(t, b) != "forbidden" {
+		t.Fatalf("student create: %d %s", s, b)
+	}
+	if s, _ := student.do("GET", fmt.Sprintf("/v1/manage/exams/%d", examID), nil); s != 403 {
+		t.Fatalf("student must not read answers via manage endpoint, got %d", s)
+	}
+	if s, _ := anon.do("POST", fmt.Sprintf("/v1/exams/%d/attempts", examID), nil); s != 401 {
+		t.Fatalf("anonymous attempt start: %d", s)
+	}
+
+	// The public exam never contains answers or explanations.
+	status, body := anon.do("GET", fmt.Sprintf("/v1/exams/%d", examID), nil)
+	if status != 200 {
+		t.Fatalf("public exam: %d %s", status, body)
+	}
+	for _, leak := range []string{"is_correct", "explanation", "số ít"} {
+		if bytes.Contains(body, []byte(leak)) {
+			t.Fatalf("public exam leaks %q: %s", leak, body)
+		}
+	}
+
+	// Attempt: q1 right, q2 wrong.
+	var att struct {
+		ID         int64     `json:"id"`
+		DeadlineAt time.Time `json:"deadline_at"`
+	}
+	student.json("POST", fmt.Sprintf("/v1/exams/%d/attempts", examID), nil, 201, &att)
+	if d := time.Until(att.DeadlineAt); d < 4*time.Minute || d > 6*time.Minute {
+		t.Fatalf("deadline should be ~5 minutes away, got %v", d)
+	}
+	correctOf := func(i int) int64 {
+		for _, o := range qs[i].Options {
+			if o.IsCorrect {
+				return o.ID
+			}
+		}
+		return 0
+	}
+	wrongOf := func(i int) int64 {
+		for _, o := range qs[i].Options {
+			if !o.IsCorrect {
+				return o.ID
+			}
+		}
+		return 0
+	}
+	answers := map[string]any{"answers": []map[string]int64{
+		{"question_id": qs[0].ID, "option_id": correctOf(0)},
+		{"question_id": qs[1].ID, "option_id": wrongOf(1)},
+	}}
+
+	other := newClient(t, srv.URL, false)
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "hv2@example.com", "name": "Học viên 2", "password": "student-pass"}, 201, nil)
+	if s, _ := other.do("POST", fmt.Sprintf("/v1/attempts/%d/submit", att.ID), answers); s != 404 {
+		t.Fatalf("another student submitting: %d, want 404", s)
+	}
+
+	var res struct {
+		Correct  int `json:"correct"`
+		Total    int `json:"total"`
+		Sections []struct {
+			Questions []struct {
+				IsCorrect   bool   `json:"is_correct"`
+				Explanation string `json:"explanation"`
+			} `json:"questions"`
+		} `json:"sections"`
+	}
+	student.json("POST", fmt.Sprintf("/v1/attempts/%d/submit", att.ID), answers, 200, &res)
+	if res.Correct != 1 || res.Total != 2 || !res.Sections[0].Questions[0].IsCorrect || res.Sections[0].Questions[0].Explanation == "" {
+		t.Fatalf("result = %+v", res)
+	}
+	if s, b := student.do("POST", fmt.Sprintf("/v1/attempts/%d/submit", att.ID), answers); s != 409 {
+		t.Fatalf("double submit: %d %s", s, b)
+	}
+	student.json("GET", fmt.Sprintf("/v1/attempts/%d", att.ID), nil, 200, nil)
+	if s, _ := other.do("GET", fmt.Sprintf("/v1/attempts/%d", att.ID), nil); s != 404 {
+		t.Fatalf("other student reading result: %d", s)
+	}
+	var mine []map[string]any
+	student.json("GET", "/v1/me/attempts", nil, 200, &mine)
+	if len(mine) != 1 {
+		t.Fatalf("history = %v", mine)
+	}
+
+	// Deadline enforcement (server clock, not the client).
+	var late struct{ ID int64 }
+	student.json("POST", fmt.Sprintf("/v1/exams/%d/attempts", examID), nil, 201, &late)
+	if _, err := a.Pool.Exec(ctx, "UPDATE attempts SET deadline_at = now() - interval '10 minutes' WHERE id = $1", late.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s, b := student.do("POST", fmt.Sprintf("/v1/attempts/%d/submit", late.ID), answers); s != 422 || errCode(t, b) != "time_expired" {
+		t.Fatalf("late submit: %d %s", s, b)
+	}
+
+	// Teacher edits and deletes; the attempt history survives deletion.
+	var full map[string]any
+	teacher.json("GET", fmt.Sprintf("/v1/manage/exams/%d", examID), nil, 200, &full)
+	upd := map[string]any{"title": "Đề đã sửa", "skill": "Reading", "level": "Trung cấp", "minutes": 7, "cover": "mint",
+		"sections": []any{map[string]any{"passage": "Read me", "questions": []any{map[string]any{
+			"prompt": "Q?", "explanation": "", "options": []any{
+				map[string]any{"content": "a", "is_correct": true}, map[string]any{"content": "b", "is_correct": false},
+			}}}}}}
+	teacher.json("PUT", fmt.Sprintf("/v1/exams/%d", examID), upd, 200, nil)
+	upd["minutes"] = 0
+	if s, b := teacher.do("PUT", fmt.Sprintf("/v1/exams/%d", examID), upd); s != 422 || errCode(t, b) != "validation_failed" {
+		t.Fatalf("invalid update: %d %s", s, b)
+	}
+	teacher.json("DELETE", fmt.Sprintf("/v1/exams/%d", examID), nil, 204, nil)
+	if s, _ := anon.do("GET", fmt.Sprintf("/v1/exams/%d", examID), nil); s != 404 {
+		t.Fatalf("deleted exam still visible: %d", s)
+	}
+	student.json("GET", "/v1/me/attempts", nil, 200, &mine)
+	if len(mine) != 1 {
+		t.Fatalf("history lost after exam deletion: %v", mine)
+	}
+}
+
+func TestRefreshRotation(t *testing.T) {
+	_, srv := setup(t)
+	c := newClient(t, srv.URL, true)
+	var r1 authResp
+	c.json("POST", "/v1/auth/register", map[string]string{"email": "rot@example.com", "name": "Rot Ation", "password": "password-1"}, 201, &r1)
+
+	var r2 authResp
+	c.json("POST", "/v1/auth/refresh", map[string]string{"refresh_token": r1.Tokens.RefreshToken}, 200, &r2)
+	if r2.Tokens.RefreshToken == r1.Tokens.RefreshToken {
+		t.Fatal("refresh must rotate the token")
+	}
+	// Reusing the old token is treated as theft: it fails and revokes the new one too.
+	if s, _ := c.do("POST", "/v1/auth/refresh", map[string]string{"refresh_token": r1.Tokens.RefreshToken}); s != 401 {
+		t.Fatalf("reused refresh token: %d", s)
+	}
+	if s, _ := c.do("POST", "/v1/auth/refresh", map[string]string{"refresh_token": r2.Tokens.RefreshToken}); s != 401 {
+		t.Fatalf("token issued before reuse must be revoked: %d", s)
+	}
+
+	// Browser flow: refresh and logout via cookies.
+	web := newClient(t, srv.URL, false)
+	web.json("POST", "/v1/auth/login", map[string]string{"email": "rot@example.com", "password": "password-1"}, 200, nil)
+	web.json("POST", "/v1/auth/refresh", nil, 200, nil)
+	web.json("GET", "/v1/me", nil, 200, nil)
+	web.json("POST", "/v1/auth/logout", nil, 204, nil)
+	if s, _ := web.do("GET", "/v1/me", nil); s != 401 {
+		t.Fatalf("after logout /v1/me = %d", s)
+	}
+	if s, b := web.do("POST", "/v1/auth/login", map[string]string{"email": "rot@example.com", "password": "wrong"}); s != 401 || errCode(t, b) != "unauthenticated" {
+		t.Fatalf("wrong password: %d %s", s, b)
+	}
+	if s, b := web.do("POST", "/v1/auth/register", map[string]string{"email": "ROT@example.com", "name": "Dup", "password": "password-1"}); s != 409 {
+		t.Fatalf("duplicate email (case-insensitive): %d %s", s, b)
+	}
+}
+
+func TestVocabAndLeads(t *testing.T) {
+	a, srv := setup(t)
+	if _, err := a.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	anon := newClient(t, srv.URL, false)
+	var sets []struct {
+		Slug  string `json:"slug"`
+		Words []struct {
+			ID int64 `json:"id"`
+		} `json:"words"`
+	}
+	anon.json("GET", "/v1/vocab-sets", nil, 200, &sets)
+	if len(sets) != 3 || len(sets[0].Words) != 8 {
+		t.Fatalf("vocab sets = %+v", sets)
+	}
+
+	c := newClient(t, srv.URL, false)
+	c.json("POST", "/v1/auth/register", map[string]string{"email": "vocab@example.com", "name": "Vocab", "password": "password-1"}, 201, nil)
+	ids := []int64{sets[0].Words[0].ID, sets[0].Words[1].ID, 999999}
+	var known struct {
+		WordIDs []int64 `json:"word_ids"`
+	}
+	c.json("PUT", "/v1/me/known-words", map[string]any{"word_ids": ids}, 200, &known)
+	if len(known.WordIDs) != 2 {
+		t.Fatalf("unknown ids must be dropped: %v", known.WordIDs)
+	}
+	c.json("PUT", "/v1/me/known-words", map[string]any{"word_ids": []int64{}}, 200, &known)
+	c.json("GET", "/v1/me/known-words", nil, 200, &known)
+	if len(known.WordIDs) != 0 {
+		t.Fatalf("known words not cleared: %v", known.WordIDs)
+	}
+
+	anon.json("POST", "/v1/leads", map[string]any{"name": "Phụ huynh A", "phone": "0901 234 567", "goal": "TOEIC 650", "consent": true}, 201, nil)
+	status, body := anon.do("POST", "/v1/leads", map[string]any{"name": "B", "phone": "abc", "consent": false})
+	if status != 422 {
+		t.Fatalf("invalid lead: %d %s", status, body)
+	}
+	for _, field := range []string{"name", "phone", "consent"} {
+		if !bytes.Contains(body, []byte(`"`+field+`"`)) {
+			t.Errorf("validation details missing %q: %s", field, body)
+		}
+	}
+	if s, _ := anon.do("POST", "/v1/leads", map[string]any{"name": "Ok", "phone": "0901234567", "consent": true, "unknown": 1}); s != 400 {
+		t.Fatalf("unknown fields must be rejected with 400, got %d", s)
+	}
+}

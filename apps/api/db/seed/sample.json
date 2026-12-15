@@ -1,0 +1,894 @@
+{
+  "_note": "Dữ liệu mẫu (sample data) ported from legacy-html/assets/js/data.js. Not real student or teacher content.",
+  "exams": [
+    {
+      "title": "Ngữ pháp nền tảng - Đề số 1",
+      "skill": "Grammar",
+      "level": "Cơ bản",
+      "minutes": 10,
+      "cover": "mint",
+      "sections": [
+        {
+          "passage": null,
+          "audio_url": null,
+          "questions": [
+            {
+              "prompt": "She ___ to school every day.",
+              "explanation": "Chủ ngữ số ít \"She\" ở thì hiện tại đơn → động từ thêm -es: goes.",
+              "options": [
+                {
+                  "content": "go",
+                  "is_correct": false
+                },
+                {
+                  "content": "goes",
+                  "is_correct": true
+                },
+                {
+                  "content": "going",
+                  "is_correct": false
+                },
+                {
+                  "content": "gone",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "They ___ watching TV when I called.",
+              "explanation": "Quá khứ tiếp diễn với chủ ngữ số nhiều \"They\" → were + V-ing.",
+              "options": [
+                {
+                  "content": "was",
+                  "is_correct": false
+                },
+                {
+                  "content": "were",
+                  "is_correct": true
+                },
+                {
+                  "content": "are",
+                  "is_correct": false
+                },
+                {
+                  "content": "is",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "I have lived here ___ 2019.",
+              "explanation": "\"since\" + mốc thời gian; \"for\" + khoảng thời gian.",
+              "options": [
+                {
+                  "content": "for",
+                  "is_correct": false
+                },
+                {
+                  "content": "since",
+                  "is_correct": true
+                },
+                {
+                  "content": "in",
+                  "is_correct": false
+                },
+                {
+                  "content": "from",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "This book is ___ than that one.",
+              "explanation": "So sánh hơn của tính từ dài: more + adj + than.",
+              "options": [
+                {
+                  "content": "interesting",
+                  "is_correct": false
+                },
+                {
+                  "content": "more interesting",
+                  "is_correct": true
+                },
+                {
+                  "content": "most interesting",
+                  "is_correct": false
+                },
+                {
+                  "content": "the more interesting",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "If it ___ tomorrow, we will stay at home.",
+              "explanation": "Câu điều kiện loại 1: If + hiện tại đơn, will + V.",
+              "options": [
+                {
+                  "content": "rains",
+                  "is_correct": true
+                },
+                {
+                  "content": "rained",
+                  "is_correct": false
+                },
+                {
+                  "content": "will rain",
+                  "is_correct": false
+                },
+                {
+                  "content": "raining",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "There isn't ___ milk left in the fridge.",
+              "explanation": "Câu phủ định với danh từ không đếm được dùng \"any\".",
+              "options": [
+                {
+                  "content": "some",
+                  "is_correct": false
+                },
+                {
+                  "content": "many",
+                  "is_correct": false
+                },
+                {
+                  "content": "any",
+                  "is_correct": true
+                },
+                {
+                  "content": "a few",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "He is good ___ playing the guitar.",
+              "explanation": "Cụm cố định: be good at + V-ing / N.",
+              "options": [
+                {
+                  "content": "in",
+                  "is_correct": false
+                },
+                {
+                  "content": "on",
+                  "is_correct": false
+                },
+                {
+                  "content": "at",
+                  "is_correct": true
+                },
+                {
+                  "content": "with",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "The letter ___ yesterday.",
+              "explanation": "Bị động thì quá khứ đơn: was/were + V3.",
+              "options": [
+                {
+                  "content": "sent",
+                  "is_correct": false
+                },
+                {
+                  "content": "was sent",
+                  "is_correct": true
+                },
+                {
+                  "content": "is sent",
+                  "is_correct": false
+                },
+                {
+                  "content": "has sent",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "I'm looking forward to ___ you soon.",
+              "explanation": "look forward to + V-ing (\"to\" ở đây là giới từ).",
+              "options": [
+                {
+                  "content": "see",
+                  "is_correct": false
+                },
+                {
+                  "content": "seeing",
+                  "is_correct": true
+                },
+                {
+                  "content": "saw",
+                  "is_correct": false
+                },
+                {
+                  "content": "to see",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Neither Tom nor his friends ___ coming.",
+              "explanation": "Neither…nor: động từ chia theo chủ ngữ gần nhất \"his friends\" → are.",
+              "options": [
+                {
+                  "content": "is",
+                  "is_correct": false
+                },
+                {
+                  "content": "are",
+                  "is_correct": true
+                },
+                {
+                  "content": "was",
+                  "is_correct": false
+                },
+                {
+                  "content": "be",
+                  "is_correct": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Đề trải nghiệm TOEIC Reading - Part 5",
+      "skill": "Reading",
+      "level": "Trung cấp",
+      "minutes": 8,
+      "cover": "blue",
+      "sections": [
+        {
+          "passage": null,
+          "audio_url": null,
+          "questions": [
+            {
+              "prompt": "All employees are required to submit their reports ___ Friday.",
+              "explanation": "\"by + thời điểm\" = hạn chót, không muộn hơn.",
+              "options": [
+                {
+                  "content": "by",
+                  "is_correct": true
+                },
+                {
+                  "content": "until",
+                  "is_correct": false
+                },
+                {
+                  "content": "since",
+                  "is_correct": false
+                },
+                {
+                  "content": "within",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "The new software will make data entry much more ___.",
+              "explanation": "Sau \"more\" (bổ nghĩa cho \"make … adj\") cần tính từ: efficient.",
+              "options": [
+                {
+                  "content": "efficiency",
+                  "is_correct": false
+                },
+                {
+                  "content": "efficient",
+                  "is_correct": true
+                },
+                {
+                  "content": "efficiently",
+                  "is_correct": false
+                },
+                {
+                  "content": "efficiencies",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Ms. Lee ___ the marketing team since last March.",
+              "explanation": "\"since last March\" → hiện tại hoàn thành.",
+              "options": [
+                {
+                  "content": "leads",
+                  "is_correct": false
+                },
+                {
+                  "content": "led",
+                  "is_correct": false
+                },
+                {
+                  "content": "has led",
+                  "is_correct": true
+                },
+                {
+                  "content": "is leading",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Please contact our customer service department ___ you have any questions.",
+              "explanation": "Mệnh đề điều kiện thông thường: if you have any questions.",
+              "options": [
+                {
+                  "content": "should",
+                  "is_correct": false
+                },
+                {
+                  "content": "unless",
+                  "is_correct": false
+                },
+                {
+                  "content": "if",
+                  "is_correct": true
+                },
+                {
+                  "content": "whether",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "The conference room is ___ for the board meeting this afternoon.",
+              "explanation": "Bị động be + V3: is reserved.",
+              "options": [
+                {
+                  "content": "reserved",
+                  "is_correct": true
+                },
+                {
+                  "content": "reserving",
+                  "is_correct": false
+                },
+                {
+                  "content": "reserve",
+                  "is_correct": false
+                },
+                {
+                  "content": "reservation",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Applicants must have ___ two years of experience in sales.",
+              "explanation": "\"at least\" = tối thiểu, hợp nghĩa yêu cầu tuyển dụng.",
+              "options": [
+                {
+                  "content": "at least",
+                  "is_correct": true
+                },
+                {
+                  "content": "at most",
+                  "is_correct": false
+                },
+                {
+                  "content": "less",
+                  "is_correct": false
+                },
+                {
+                  "content": "much",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "The manager asked the staff to work ___ to finish the project on time.",
+              "explanation": "Bổ nghĩa cho động từ \"work\" → trạng từ.",
+              "options": [
+                {
+                  "content": "collaborate",
+                  "is_correct": false
+                },
+                {
+                  "content": "collaborative",
+                  "is_correct": false
+                },
+                {
+                  "content": "collaboratively",
+                  "is_correct": true
+                },
+                {
+                  "content": "collaboration",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "___ the heavy rain, the outdoor event was not cancelled.",
+              "explanation": "Despite + danh từ/cụm danh từ; Although + mệnh đề.",
+              "options": [
+                {
+                  "content": "Although",
+                  "is_correct": false
+                },
+                {
+                  "content": "Despite",
+                  "is_correct": true
+                },
+                {
+                  "content": "Because of",
+                  "is_correct": false
+                },
+                {
+                  "content": "However",
+                  "is_correct": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Từ vựng chủ đề Công việc - Kiểm tra nhanh",
+      "skill": "Vocabulary",
+      "level": "Cơ bản",
+      "minutes": 5,
+      "cover": "peach",
+      "sections": [
+        {
+          "passage": null,
+          "audio_url": null,
+          "questions": [
+            {
+              "prompt": "\"Deadline\" nghĩa là gì?",
+              "explanation": "deadline (n): hạn chót.",
+              "options": [
+                {
+                  "content": "Hạn chót",
+                  "is_correct": true
+                },
+                {
+                  "content": "Cuộc họp",
+                  "is_correct": false
+                },
+                {
+                  "content": "Lương thưởng",
+                  "is_correct": false
+                },
+                {
+                  "content": "Nghỉ phép",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Từ nào nghĩa là \"đồng nghiệp\"?",
+              "explanation": "colleague (n): đồng nghiệp.",
+              "options": [
+                {
+                  "content": "Customer",
+                  "is_correct": false
+                },
+                {
+                  "content": "Colleague",
+                  "is_correct": true
+                },
+                {
+                  "content": "Supplier",
+                  "is_correct": false
+                },
+                {
+                  "content": "Manager",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "\"Promote\" trong \"She was promoted last year\" nghĩa là?",
+              "explanation": "be promoted: được thăng chức.",
+              "options": [
+                {
+                  "content": "Quảng cáo",
+                  "is_correct": false
+                },
+                {
+                  "content": "Thăng chức",
+                  "is_correct": true
+                },
+                {
+                  "content": "Sa thải",
+                  "is_correct": false
+                },
+                {
+                  "content": "Chuyển nhà",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Từ nào là \"đơn xin việc\"?",
+              "explanation": "application (n): đơn ứng tuyển.",
+              "options": [
+                {
+                  "content": "Application",
+                  "is_correct": true
+                },
+                {
+                  "content": "Invoice",
+                  "is_correct": false
+                },
+                {
+                  "content": "Contract",
+                  "is_correct": false
+                },
+                {
+                  "content": "Receipt",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "\"Salary\" nghĩa là?",
+              "explanation": "salary (n): lương (thường theo tháng/năm).",
+              "options": [
+                {
+                  "content": "Thuế",
+                  "is_correct": false
+                },
+                {
+                  "content": "Lương",
+                  "is_correct": true
+                },
+                {
+                  "content": "Hợp đồng",
+                  "is_correct": false
+                },
+                {
+                  "content": "Phúc lợi",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Từ nào nghĩa là \"cuộc phỏng vấn\"?",
+              "explanation": "interview (n): cuộc phỏng vấn.",
+              "options": [
+                {
+                  "content": "Interview",
+                  "is_correct": true
+                },
+                {
+                  "content": "Overview",
+                  "is_correct": false
+                },
+                {
+                  "content": "Review",
+                  "is_correct": false
+                },
+                {
+                  "content": "Preview",
+                  "is_correct": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Đọc hiểu đoạn ngắn - Đề số 1",
+      "skill": "Reading",
+      "level": "Cơ bản",
+      "minutes": 10,
+      "cover": "cream",
+      "sections": [
+        {
+          "passage": "Dear Mr. Brown,\n\nThank you for choosing Green Garden Hotel for your stay from June 10 to June 13. Your room is a double room with a city view. Breakfast is served from 6:30 to 9:30 a.m. in the restaurant on the second floor. Free parking is available for all guests. If you would like a late check-out, please let the front desk know one day in advance. A small fee may apply.\n\nWe look forward to welcoming you.\n\nBest regards,\nAnna Smith\nGuest Services",
+          "audio_url": null,
+          "questions": [
+            {
+              "prompt": "What is the purpose of the letter?",
+              "explanation": "Thư cảm ơn và xác nhận thông tin phòng đã đặt.",
+              "options": [
+                {
+                  "content": "To cancel a booking",
+                  "is_correct": false
+                },
+                {
+                  "content": "To confirm a hotel stay",
+                  "is_correct": true
+                },
+                {
+                  "content": "To advertise a restaurant",
+                  "is_correct": false
+                },
+                {
+                  "content": "To apply for a job",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "How many nights will Mr. Brown stay?",
+              "explanation": "Từ 10 đến 13 tháng 6 = 3 đêm.",
+              "options": [
+                {
+                  "content": "Two",
+                  "is_correct": false
+                },
+                {
+                  "content": "Three",
+                  "is_correct": true
+                },
+                {
+                  "content": "Four",
+                  "is_correct": false
+                },
+                {
+                  "content": "Ten",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "Where is breakfast served?",
+              "explanation": "\"in the restaurant on the second floor\".",
+              "options": [
+                {
+                  "content": "In the guest's room",
+                  "is_correct": false
+                },
+                {
+                  "content": "On the first floor",
+                  "is_correct": false
+                },
+                {
+                  "content": "On the second floor",
+                  "is_correct": true
+                },
+                {
+                  "content": "In the garden",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "What should guests do to get a late check-out?",
+              "explanation": "\"let the front desk know one day in advance\".",
+              "options": [
+                {
+                  "content": "Pay online",
+                  "is_correct": false
+                },
+                {
+                  "content": "Call Anna Smith",
+                  "is_correct": false
+                },
+                {
+                  "content": "Tell the front desk a day earlier",
+                  "is_correct": true
+                },
+                {
+                  "content": "Send an email",
+                  "is_correct": false
+                }
+              ]
+            },
+            {
+              "prompt": "What is said about parking?",
+              "explanation": "\"Free parking is available for all guests.\"",
+              "options": [
+                {
+                  "content": "It is free",
+                  "is_correct": true
+                },
+                {
+                  "content": "It costs a small fee",
+                  "is_correct": false
+                },
+                {
+                  "content": "It is not available",
+                  "is_correct": false
+                },
+                {
+                  "content": "It must be booked",
+                  "is_correct": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "vocab_sets": [
+    {
+      "slug": "work",
+      "title": "Công việc văn phòng",
+      "icon": "work",
+      "words": [
+        {
+          "word": "colleague",
+          "ipa": "/ˈkɒl.iːɡ/",
+          "part_of_speech": "n",
+          "meaning": "đồng nghiệp",
+          "example": "My colleagues are very friendly."
+        },
+        {
+          "word": "deadline",
+          "ipa": "/ˈded.laɪn/",
+          "part_of_speech": "n",
+          "meaning": "hạn chót",
+          "example": "The deadline for the report is Friday."
+        },
+        {
+          "word": "schedule",
+          "ipa": "/ˈʃedʒ.uːl/",
+          "part_of_speech": "n, v",
+          "meaning": "lịch trình; lên lịch",
+          "example": "Let's schedule a meeting for Monday."
+        },
+        {
+          "word": "promote",
+          "ipa": "/prəˈməʊt/",
+          "part_of_speech": "v",
+          "meaning": "thăng chức; quảng bá",
+          "example": "She was promoted to manager."
+        },
+        {
+          "word": "resign",
+          "ipa": "/rɪˈzaɪn/",
+          "part_of_speech": "v",
+          "meaning": "từ chức, nghỉ việc",
+          "example": "He resigned from his job last month."
+        },
+        {
+          "word": "salary",
+          "ipa": "/ˈsæl.ər.i/",
+          "part_of_speech": "n",
+          "meaning": "lương",
+          "example": "The salary is paid monthly."
+        },
+        {
+          "word": "attend",
+          "ipa": "/əˈtend/",
+          "part_of_speech": "v",
+          "meaning": "tham dự",
+          "example": "All staff must attend the training."
+        },
+        {
+          "word": "submit",
+          "ipa": "/səbˈmɪt/",
+          "part_of_speech": "v",
+          "meaning": "nộp",
+          "example": "Please submit your application online."
+        }
+      ]
+    },
+    {
+      "slug": "travel",
+      "title": "Du lịch",
+      "icon": "travel",
+      "words": [
+        {
+          "word": "itinerary",
+          "ipa": "/aɪˈtɪn.ər.ər.i/",
+          "part_of_speech": "n",
+          "meaning": "lịch trình chuyến đi",
+          "example": "Our itinerary includes three cities."
+        },
+        {
+          "word": "luggage",
+          "ipa": "/ˈlʌɡ.ɪdʒ/",
+          "part_of_speech": "n",
+          "meaning": "hành lý",
+          "example": "Don't leave your luggage unattended."
+        },
+        {
+          "word": "destination",
+          "ipa": "/ˌdes.tɪˈneɪ.ʃən/",
+          "part_of_speech": "n",
+          "meaning": "điểm đến",
+          "example": "Da Nang is a popular destination."
+        },
+        {
+          "word": "reservation",
+          "ipa": "/ˌrez.əˈveɪ.ʃən/",
+          "part_of_speech": "n",
+          "meaning": "sự đặt chỗ",
+          "example": "I have a reservation for two nights."
+        },
+        {
+          "word": "departure",
+          "ipa": "/dɪˈpɑː.tʃər/",
+          "part_of_speech": "n",
+          "meaning": "sự khởi hành",
+          "example": "The departure time is 7 a.m."
+        },
+        {
+          "word": "souvenir",
+          "ipa": "/ˌsuː.vənˈɪər/",
+          "part_of_speech": "n",
+          "meaning": "quà lưu niệm",
+          "example": "I bought a souvenir for my mom."
+        },
+        {
+          "word": "sightseeing",
+          "ipa": "/ˈsaɪtˌsiː.ɪŋ/",
+          "part_of_speech": "n",
+          "meaning": "tham quan",
+          "example": "We went sightseeing in Hoi An."
+        },
+        {
+          "word": "passport",
+          "ipa": "/ˈpɑːs.pɔːt/",
+          "part_of_speech": "n",
+          "meaning": "hộ chiếu",
+          "example": "Remember to bring your passport."
+        }
+      ]
+    },
+    {
+      "slug": "family",
+      "title": "Gia đình & cuộc sống",
+      "icon": "family",
+      "words": [
+        {
+          "word": "sibling",
+          "ipa": "/ˈsɪb.lɪŋ/",
+          "part_of_speech": "n",
+          "meaning": "anh chị em ruột",
+          "example": "I have two siblings."
+        },
+        {
+          "word": "relative",
+          "ipa": "/ˈrel.ə.tɪv/",
+          "part_of_speech": "n",
+          "meaning": "họ hàng",
+          "example": "We visit our relatives at Tet."
+        },
+        {
+          "word": "raise",
+          "ipa": "/reɪz/",
+          "part_of_speech": "v",
+          "meaning": "nuôi nấng",
+          "example": "She was raised by her grandparents."
+        },
+        {
+          "word": "household",
+          "ipa": "/ˈhaʊs.həʊld/",
+          "part_of_speech": "n",
+          "meaning": "hộ gia đình",
+          "example": "Household chores are shared."
+        },
+        {
+          "word": "chore",
+          "ipa": "/tʃɔːr/",
+          "part_of_speech": "n",
+          "meaning": "việc nhà",
+          "example": "Washing dishes is my daily chore."
+        },
+        {
+          "word": "neighbor",
+          "ipa": "/ˈneɪ.bər/",
+          "part_of_speech": "n",
+          "meaning": "hàng xóm",
+          "example": "Our neighbors are very kind."
+        },
+        {
+          "word": "grocery",
+          "ipa": "/ˈɡrəʊ.sər.i/",
+          "part_of_speech": "n",
+          "meaning": "thực phẩm, tạp hóa",
+          "example": "I do the grocery shopping on Sundays."
+        },
+        {
+          "word": "get along",
+          "ipa": "/ɡet əˈlɒŋ/",
+          "part_of_speech": "phr v",
+          "meaning": "hòa hợp",
+          "example": "I get along well with my sister."
+        }
+      ]
+    }
+  ]
+}

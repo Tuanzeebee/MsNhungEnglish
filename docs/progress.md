@@ -5,7 +5,7 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] Phase 0 — Khảo sát & cài môi trường
 - [x] Phase 1 — Khung monorepo
 - [x] Phase 2 — Cấu hình Claude Code (CLAUDE.md, settings, hooks, skills, subagents)
-- [ ] Phase 3 — Backend Go (apps/api)
+- [x] Phase 3 — Backend Go (apps/api)
 - [ ] Phase 4 — Docker
 - [ ] Phase 5 — Web Next.js (apps/web)
 - [ ] Phase 6 — Mobile Expo (apps/mobile)

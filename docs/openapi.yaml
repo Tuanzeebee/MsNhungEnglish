@@ -1,5 +1,865 @@
 openapi: 3.1.0
 info:
   title: Ms.Nhung English API
-  version: 0.1.0
-paths: {}
+  version: 1.0.0
+  description: |
+    API cho website và app Ms.Nhung English.
+
+    **Xác thực:** web dùng cookie httpOnly (`access_token`, `refresh_token`) do `/v1/auth/*` đặt.
+    App mobile gửi header `X-Client: mobile` để nhận token trong body, rồi gửi `Authorization: Bearer <access_token>`.
+
+    **Lỗi:** mọi lỗi có dạng `{"error": {"code": "...", "message": "...", "details": {...}}}`.
+    `message` là tiếng Việt, hiển thị trực tiếp cho người dùng.
+servers:
+  - url: http://localhost:8080
+    description: Dev (trực tiếp)
+  - url: /api
+    description: Web (qua rewrite của Next.js)
+tags:
+  - name: system
+  - name: auth
+  - name: exams
+  - name: attempts
+  - name: vocab
+  - name: leads
+  - name: uploads
+
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: health
+      summary: Kiểm tra API và database
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: Database không phản hồi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Đăng ký tài khoản học viên
+      security: []
+      parameters: [{ $ref: '#/components/parameters/XClient' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Đã tạo tài khoản và đăng nhập
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Đăng nhập bằng email + mật khẩu
+      security: []
+      parameters: [{ $ref: '#/components/parameters/XClient' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: Đổi refresh token lấy cặp token mới (xoay vòng)
+      description: Web gửi cookie `refresh_token`; mobile gửi body. Refresh token cũ bị thu hồi. Dùng lại token đã thu hồi sẽ thu hồi mọi phiên của tài khoản.
+      security: []
+      parameters: [{ $ref: '#/components/parameters/XClient' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Cặp token mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Đăng xuất (thu hồi refresh token, xóa cookie)
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: 'Đã đăng xuất' }
+
+  /v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Người dùng hiện tại
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/attempts:
+    get:
+      tags: [attempts]
+      operationId: listMyAttempts
+      summary: Lịch sử làm bài (50 bài gần nhất đã nộp)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AttemptSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/known-words:
+    get:
+      tags: [vocab]
+      operationId: getKnownWords
+      summary: Các từ học viên đã đánh dấu thuộc
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownWords' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    put:
+      tags: [vocab]
+      operationId: putKnownWords
+      summary: Thay toàn bộ danh sách từ đã thuộc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KnownWords' }
+      responses:
+        '200':
+          description: Danh sách sau khi lưu (id không tồn tại bị bỏ qua)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownWords' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/exams:
+    get:
+      tags: [exams]
+      operationId: listExams
+      summary: Danh sách đề (giáo viên thấy cả đề chưa đăng)
+      security: [{}, { bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ExamSummary' }
+    post:
+      tags: [exams]
+      operationId: createExam
+      summary: Tạo đề (giáo viên)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExamInput' }
+      responses:
+        '201':
+          description: Đề vừa tạo (có đáp án)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FullExam' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/exams/import:
+    post:
+      tags: [exams]
+      operationId: importExam
+      summary: Nhập đề từ văn bản (định dạng cô Nhung dán từ Word)
+      description: |
+        Mỗi câu cách nhau 1 dòng trống; `*` trước đáp án đúng; dòng `Giải thích:` không bắt buộc.
+        `dry_run: true` chỉ trả về câu hỏi đã đọc được và lỗi, không lưu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRequest' }
+      responses:
+        '200':
+          description: Kết quả đọc thử (dry_run)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResponse' }
+        '201':
+          description: Đã tạo đề
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/exams/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [exams]
+      operationId: getExam
+      summary: Đề thi cho học viên (KHÔNG có đáp án và giải thích)
+      security: [{}, { bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicExam' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [exams]
+      operationId: updateExam
+      summary: Sửa đề (thay toàn bộ nội dung)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExamInput' }
+      responses:
+        '200':
+          description: Đề sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FullExam' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [exams]
+      operationId: deleteExam
+      summary: Xóa đề (xóa mềm, giữ lịch sử làm bài)
+      responses:
+        '204': { description: 'Đã xóa' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/manage/exams/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [exams]
+      operationId: getExamFull
+      summary: Đề đầy đủ có đáp án (giáo viên, để sửa)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FullExam' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/exams/{id}/attempts:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [attempts]
+      operationId: startAttempt
+      summary: Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp)
+      responses:
+        '201':
+          description: Lượt làm bài mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attempt' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/attempts/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [attempts]
+      operationId: getAttemptResult
+      summary: Kết quả + giải thích của một bài đã nộp
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttemptResult' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/attempts/{id}/submit:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [attempts]
+      operationId: submitAttempt
+      summary: Nộp bài — chấm ở server
+      description: Từ chối nếu quá hạn nộp + 2 phút (lỗi `time_expired`). Câu bỏ trống tính là sai.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitRequest' }
+      responses:
+        '200':
+          description: Kết quả + giải thích
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttemptResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/vocab-sets:
+    get:
+      tags: [vocab]
+      operationId: listVocabSets
+      summary: Các bộ từ vựng kèm danh sách từ
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VocabSet' }
+
+  /v1/leads:
+    post:
+      tags: [leads]
+      operationId: createLead
+      summary: Đăng ký kiểm tra trình độ miễn phí
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadInput' }
+      responses:
+        '201':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/uploads/presign:
+    post:
+      tags: [uploads]
+      operationId: presignUpload
+      summary: Lấy URL tải lên audio/ảnh (giáo viên)
+      description: Client gửi `PUT upload_url` với đúng `Content-Type`, sau đó dùng `public_url` trong đề.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PresignRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresignResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    XClient:
+      name: X-Client
+      in: header
+      required: false
+      description: Gửi `mobile` để nhận token trong body thay vì cookie.
+      schema: { type: string, enum: [mobile] }
+
+  responses:
+    BadRequest:
+      description: JSON sai định dạng
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthenticated:
+      description: Chưa đăng nhập / token hết hạn / sai mật khẩu
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Không đủ quyền
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Không tìm thấy
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Xung đột trạng thái (email đã có, bài đã nộp…)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationFailed:
+      description: Dữ liệu không hợp lệ (`validation_failed`) hoặc hết giờ (`time_expired`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [bad_request, unauthenticated, forbidden, not_found, conflict, validation_failed, time_expired, method_not_allowed, internal]
+            message: { type: string }
+            details:
+              type: object
+              additionalProperties: { type: string }
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+
+    Role:
+      type: string
+      enum: [admin, teacher, student]
+
+    User:
+      type: object
+      required: [id, email, name, role, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        created_at: { type: string, format: date-time }
+
+    Tokens:
+      type: object
+      required: [access_token, access_expires_at, refresh_token, refresh_expires_at]
+      properties:
+        access_token: { type: string }
+        access_expires_at: { type: string, format: date-time }
+        refresh_token: { type: string }
+        refresh_expires_at: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens:
+          $ref: '#/components/schemas/Tokens'
+          description: 'Chỉ có khi gửi header X-Client: mobile.'
+
+    RegisterRequest:
+      type: object
+      required: [email, name, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string }
+        password: { type: string }
+
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        refresh_token: { type: string }
+
+    Skill:
+      type: string
+      enum: [Grammar, Vocabulary, Reading, Listening, Writing]
+    Level:
+      type: string
+      enum: [Cơ bản, Trung cấp, Nâng cao]
+    Cover:
+      type: string
+      enum: [mint, blue, peach, cream]
+
+    ExamSummary:
+      type: object
+      required: [id, title, skill, level, minutes, cover, published, is_sample, question_count, attempt_count, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer }
+        cover: { $ref: '#/components/schemas/Cover' }
+        published: { type: boolean }
+        is_sample: { type: boolean, description: 'Đề mẫu (dữ liệu mẫu, không phải đề thật)' }
+        question_count: { type: integer }
+        attempt_count: { type: integer, description: 'Số lượt đã nộp bài (số thật từ database)' }
+        created_at: { type: string, format: date-time }
+
+    PublicExam:
+      allOf:
+        - $ref: '#/components/schemas/ExamSummary'
+        - type: object
+          required: [sections]
+          properties:
+            sections:
+              type: array
+              items: { $ref: '#/components/schemas/PublicSection' }
+    PublicSection:
+      type: object
+      required: [id, passage, audio_url, questions]
+      properties:
+        id: { type: integer, format: int64 }
+        passage: { type: [string, 'null'] }
+        audio_url: { type: [string, 'null'] }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/PublicQuestion' }
+    PublicQuestion:
+      type: object
+      required: [id, position, prompt, options]
+      properties:
+        id: { type: integer, format: int64 }
+        position: { type: integer }
+        prompt: { type: string }
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/PublicOption' }
+    PublicOption:
+      type: object
+      required: [id, content]
+      properties:
+        id: { type: integer, format: int64 }
+        content: { type: string }
+
+    FullExam:
+      allOf:
+        - $ref: '#/components/schemas/ExamSummary'
+        - type: object
+          required: [sections]
+          properties:
+            sections:
+              type: array
+              items: { $ref: '#/components/schemas/FullSection' }
+    FullSection:
+      type: object
+      required: [id, passage, audio_url, questions]
+      properties:
+        id: { type: integer, format: int64 }
+        passage: { type: [string, 'null'] }
+        audio_url: { type: [string, 'null'] }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/FullQuestion' }
+    FullQuestion:
+      type: object
+      required: [id, position, prompt, explanation, options]
+      properties:
+        id: { type: integer, format: int64 }
+        position: { type: integer }
+        prompt: { type: string }
+        explanation: { type: string }
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/FullOption' }
+    FullOption:
+      type: object
+      required: [id, content, is_correct]
+      properties:
+        id: { type: integer, format: int64 }
+        content: { type: string }
+        is_correct: { type: boolean }
+
+    ExamInput:
+      type: object
+      required: [title, skill, level, minutes, sections]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer, minimum: 1, maximum: 300 }
+        cover: { $ref: '#/components/schemas/Cover' }
+        published: { type: boolean, default: true }
+        sections:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SectionInput' }
+    SectionInput:
+      type: object
+      required: [questions]
+      additionalProperties: false
+      properties:
+        passage: { type: [string, 'null'] }
+        audio_url: { type: [string, 'null'] }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/QuestionInput' }
+    QuestionInput:
+      type: object
+      required: [prompt, explanation, options]
+      additionalProperties: false
+      properties:
+        prompt: { type: string }
+        explanation: { type: string }
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items: { $ref: '#/components/schemas/OptionInput' }
+    OptionInput:
+      type: object
+      required: [content, is_correct]
+      additionalProperties: false
+      properties:
+        content: { type: string }
+        is_correct: { type: boolean }
+
+    ImportRequest:
+      type: object
+      required: [title, skill, level, minutes, text]
+      additionalProperties: false
+      properties:
+        title: { type: string }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer }
+        cover: { $ref: '#/components/schemas/Cover' }
+        passage: { type: [string, 'null'] }
+        published: { type: boolean }
+        text: { type: string, description: 'Văn bản dán từ Word' }
+        dry_run: { type: boolean, default: false }
+    ParseError:
+      type: object
+      required: [block, message]
+      properties:
+        block: { type: integer, description: 'Số thứ tự khối câu hỏi (bắt đầu từ 1)' }
+        message: { type: string }
+    ImportResponse:
+      type: object
+      required: [questions, errors]
+      properties:
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/QuestionInput' }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/ParseError' }
+        exam: { $ref: '#/components/schemas/FullExam' }
+
+    Attempt:
+      type: object
+      required: [id, exam_id, started_at, deadline_at]
+      properties:
+        id: { type: integer, format: int64 }
+        exam_id: { type: integer, format: int64 }
+        started_at: { type: string, format: date-time }
+        deadline_at: { type: string, format: date-time }
+    SubmitRequest:
+      type: object
+      required: [answers]
+      additionalProperties: false
+      properties:
+        answers:
+          type: array
+          items: { $ref: '#/components/schemas/Answer' }
+    Answer:
+      type: object
+      required: [question_id, option_id]
+      additionalProperties: false
+      properties:
+        question_id: { type: integer, format: int64 }
+        option_id: { type: integer, format: int64 }
+    AttemptSummary:
+      type: object
+      required: [id, exam_id, exam_title, correct, total, started_at, submitted_at, duration_seconds]
+      properties:
+        id: { type: integer, format: int64 }
+        exam_id: { type: integer, format: int64 }
+        exam_title: { type: string }
+        correct: { type: integer }
+        total: { type: integer }
+        started_at: { type: string, format: date-time }
+        submitted_at: { type: string, format: date-time }
+        duration_seconds: { type: integer }
+    AttemptResult:
+      allOf:
+        - $ref: '#/components/schemas/AttemptSummary'
+        - type: object
+          required: [sections]
+          properties:
+            sections:
+              type: array
+              items: { $ref: '#/components/schemas/ReviewSection' }
+    ReviewSection:
+      type: object
+      required: [passage, audio_url, questions]
+      properties:
+        passage: { type: [string, 'null'] }
+        audio_url: { type: [string, 'null'] }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewQuestion' }
+    ReviewQuestion:
+      type: object
+      required: [id, position, prompt, explanation, chosen_option_id, correct_option_id, is_correct, options]
+      properties:
+        id: { type: integer, format: int64 }
+        position: { type: integer }
+        prompt: { type: string }
+        explanation: { type: string }
+        chosen_option_id: { type: [integer, 'null'], format: int64 }
+        correct_option_id: { type: integer, format: int64 }
+        is_correct: { type: boolean }
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/FullOption' }
+
+    VocabSet:
+      type: object
+      required: [id, slug, title, icon, is_sample, words]
+      properties:
+        id: { type: integer, format: int64 }
+        slug: { type: string }
+        title: { type: string }
+        icon: { type: string, description: 'Khóa icon (work, travel, family, ...)' }
+        is_sample: { type: boolean }
+        words:
+          type: array
+          items: { $ref: '#/components/schemas/VocabWord' }
+    VocabWord:
+      type: object
+      required: [id, word, ipa, part_of_speech, meaning, example]
+      properties:
+        id: { type: integer, format: int64 }
+        word: { type: string }
+        ipa: { type: string }
+        part_of_speech: { type: string }
+        meaning: { type: string }
+        example: { type: string }
+    KnownWords:
+      type: object
+      required: [word_ids]
+      additionalProperties: false
+      properties:
+        word_ids:
+          type: array
+          maxItems: 5000
+          items: { type: integer, format: int64 }
+
+    LeadInput:
+      type: object
+      required: [name, phone, consent]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        phone: { type: string, pattern: '^\+?[0-9 ]{9,15}$' }
+        email: { type: [string, 'null'], format: email }
+        goal: { type: [string, 'null'], maxLength: 300 }
+        exam_id: { type: [integer, 'null'], format: int64 }
+        consent: { type: boolean, description: 'Phải là true (đồng ý Chính sách bảo mật)' }
+    LeadCreated:
+      type: object
+      required: [id, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+
+    PresignRequest:
+      type: object
+      required: [content_type]
+      additionalProperties: false
+      properties:
+        content_type:
+          type: string
+          enum: [audio/mpeg, audio/mp4, audio/wav, image/jpeg, image/png, image/webp]
+    PresignResponse:
+      type: object
+      required: [upload_url, public_url, key, expires_at]
+      properties:
+        upload_url: { type: string }
+        public_url: { type: string }
+        key: { type: string }
+        expires_at: { type: string, format: date-time }

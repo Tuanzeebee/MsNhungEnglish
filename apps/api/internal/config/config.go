@@ -1,0 +1,116 @@
+// Package config reads settings from environment variables, with defaults for local dev.
+package config
+
+import (
+	"errors"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Env          string
+	Port         string
+	DatabaseURL  string
+	JWTSecret    []byte
+	AccessTTL    time.Duration
+	RefreshTTL   time.Duration
+	CORSOrigins  []string
+	CookieSecure bool
+	S3           S3
+	SMTP         SMTP
+	Seed         Seed
+}
+
+type S3 struct {
+	Endpoint, AccessKey, SecretKey, Bucket, PublicURL string
+	UseSSL                                            bool
+}
+
+type SMTP struct {
+	Host, Port, From, LeadNotifyTo string
+}
+
+type Seed struct {
+	TeacherEmail, TeacherName, TeacherPassword string
+}
+
+func (c Config) IsProduction() bool { return c.Env == "production" }
+
+func Load() (Config, error) {
+	c := Config{
+		Env:          env("APP_ENV", "development"),
+		Port:         env("API_PORT", "8080"),
+		DatabaseURL:  os.Getenv("DATABASE_URL"),
+		JWTSecret:    []byte(os.Getenv("JWT_SECRET")),
+		AccessTTL:    duration("ACCESS_TOKEN_TTL", 15*time.Minute),
+		RefreshTTL:   duration("REFRESH_TOKEN_TTL", 30*24*time.Hour),
+		CORSOrigins:  list(env("CORS_ORIGINS", "http://localhost:3000,http://localhost:8081")),
+		CookieSecure: boolean("COOKIE_SECURE", false),
+		S3: S3{
+			Endpoint:  env("S3_ENDPOINT", "localhost:9000"),
+			AccessKey: os.Getenv("S3_ACCESS_KEY"),
+			SecretKey: os.Getenv("S3_SECRET_KEY"),
+			Bucket:    env("S3_BUCKET", "msnhung"),
+			PublicURL: env("S3_PUBLIC_URL", "http://localhost:9000/msnhung"),
+			UseSSL:    boolean("S3_USE_SSL", false),
+		},
+		SMTP: SMTP{
+			Host:         os.Getenv("SMTP_HOST"),
+			Port:         env("SMTP_PORT", "1025"),
+			From:         env("MAIL_FROM", "no-reply@msnhungenglish.vn"),
+			LeadNotifyTo: os.Getenv("LEAD_NOTIFY_EMAIL"),
+		},
+		Seed: Seed{
+			TeacherEmail:    env("SEED_TEACHER_EMAIL", "co.nhung@example.com"),
+			TeacherName:     env("SEED_TEACHER_NAME", "Cô Nhung"),
+			TeacherPassword: os.Getenv("SEED_TEACHER_PASSWORD"),
+		},
+	}
+
+	if c.DatabaseURL == "" {
+		return c, errors.New("DATABASE_URL is required")
+	}
+	if len(c.JWTSecret) < 32 {
+		if c.IsProduction() {
+			return c, errors.New("JWT_SECRET must be at least 32 characters in production")
+		}
+		c.JWTSecret = []byte("dev-only-insecure-jwt-secret-000000000000")
+	}
+	if c.IsProduction() {
+		c.CookieSecure = true
+	}
+	return c, nil
+}
+
+func env(key, def string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+func duration(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(key)); err == nil && d > 0 {
+		return d
+	}
+	return def
+}
+
+func boolean(key string, def bool) bool {
+	if b, err := strconv.ParseBool(os.Getenv(key)); err == nil {
+		return b
+	}
+	return def
+}
+
+func list(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}

@@ -1,0 +1,179 @@
+package exam
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"msnhung/api/internal/store"
+)
+
+var ErrNotFound = errors.New("exam not found")
+
+type Service struct {
+	pool *pgxpool.Pool
+	q    *store.Queries
+}
+
+func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }
+
+// List returns published exams; staff also see unpublished ones.
+func (s *Service) List(ctx context.Context, includeUnpublished bool) ([]Summary, error) {
+	rows, err := s.q.ListExams(ctx, includeUnpublished)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Summary{
+			ID: r.ID, Title: r.Title, Skill: r.Skill, Level: r.Level, Minutes: r.Minutes, Cover: r.Cover,
+			Published: r.Published, IsSample: r.IsSample, QuestionCount: r.QuestionCount,
+			AttemptCount: r.AttemptCount, CreatedAt: r.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
+// Get loads an exam with every section, question and option (including answers).
+// Callers decide what to expose: use FullExam.Public() for students.
+func (s *Service) Get(ctx context.Context, id int64) (FullExam, error) {
+	e, err := s.q.GetExam(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return FullExam{}, ErrNotFound
+	}
+	if err != nil {
+		return FullExam{}, err
+	}
+	sections, err := s.q.ListSectionsByExam(ctx, id)
+	if err != nil {
+		return FullExam{}, err
+	}
+	questions, err := s.q.ListQuestionsByExam(ctx, id)
+	if err != nil {
+		return FullExam{}, err
+	}
+	options, err := s.q.ListOptionsByExam(ctx, id)
+	if err != nil {
+		return FullExam{}, err
+	}
+
+	optsByQ := map[int64][]FullOption{}
+	for _, o := range options {
+		optsByQ[o.QuestionID] = append(optsByQ[o.QuestionID], FullOption{ID: o.ID, Content: o.Content, IsCorrect: o.IsCorrect})
+	}
+	qsBySection := map[int64][]FullQuestion{}
+	for _, q := range questions {
+		opts := optsByQ[q.ID]
+		if opts == nil {
+			opts = []FullOption{}
+		}
+		qsBySection[q.SectionID] = append(qsBySection[q.SectionID], FullQuestion{
+			ID: q.ID, Position: q.Position, Prompt: q.Prompt, Explanation: q.Explanation, Options: opts,
+		})
+	}
+	full := FullExam{
+		Summary: Summary{
+			ID: e.ID, Title: e.Title, Skill: e.Skill, Level: e.Level, Minutes: e.Minutes, Cover: e.Cover,
+			Published: e.Published, IsSample: e.IsSample, QuestionCount: e.QuestionCount,
+			AttemptCount: e.AttemptCount, CreatedAt: e.CreatedAt,
+		},
+		Sections: make([]FullSection, 0, len(sections)),
+	}
+	for _, sec := range sections {
+		qs := qsBySection[sec.ID]
+		if qs == nil {
+			qs = []FullQuestion{}
+		}
+		full.Sections = append(full.Sections, FullSection{ID: sec.ID, Passage: sec.Passage, AudioURL: sec.AudioUrl, Questions: qs})
+	}
+	return full, nil
+}
+
+// Create stores a validated exam. createdBy is nil for seed/CLI imports.
+func (s *Service) Create(ctx context.Context, in Input, createdBy *int64, sample bool) (int64, error) {
+	var id int64
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		var err error
+		id, err = q.CreateExam(ctx, store.CreateExamParams{
+			Title: in.Title, Skill: in.Skill, Level: in.Level, Minutes: in.Minutes, Cover: in.Cover,
+			Published: published(in), IsSample: sample, CreatedBy: createdBy,
+		})
+		if err != nil {
+			return err
+		}
+		return insertContent(ctx, q, id, in)
+	})
+	return id, err
+}
+
+// Update replaces an exam's fields and all of its content.
+func (s *Service) Update(ctx context.Context, id int64, in Input) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		n, err := q.UpdateExam(ctx, store.UpdateExamParams{
+			ID: id, Title: in.Title, Skill: in.Skill, Level: in.Level, Minutes: in.Minutes, Cover: in.Cover, Published: published(in),
+		})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+		// ponytail: replacing questions cascades away per-question answers of past attempts
+		// (scores on the attempt row are kept). Version exams if teachers need old reviews.
+		if err := q.DeleteExamSections(ctx, id); err != nil {
+			return err
+		}
+		return insertContent(ctx, q, id, in)
+	})
+}
+
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	n, err := s.q.SoftDeleteExam(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SampleTitles lists titles of seeded sample exams (for idempotent seeding).
+func (s *Service) SampleTitles(ctx context.Context) ([]string, error) {
+	return s.q.ListSampleExamTitles(ctx)
+}
+
+func insertContent(ctx context.Context, q *store.Queries, examID int64, in Input) error {
+	pos := int32(0)
+	for si, sec := range in.Sections {
+		sectionID, err := q.CreateSection(ctx, store.CreateSectionParams{
+			ExamID: examID, Position: int32(si + 1), Passage: sec.Passage, AudioUrl: sec.AudioURL,
+		})
+		if err != nil {
+			return err
+		}
+		for _, qu := range sec.Questions {
+			pos++
+			questionID, err := q.CreateQuestion(ctx, store.CreateQuestionParams{
+				ExamID: examID, SectionID: sectionID, Position: pos, Prompt: qu.Prompt, Explanation: qu.Explanation,
+			})
+			if err != nil {
+				return err
+			}
+			for oi, o := range qu.Options {
+				if err := q.CreateOption(ctx, store.CreateOptionParams{
+					QuestionID: questionID, Position: int32(oi + 1), Content: o.Content, IsCorrect: o.IsCorrect,
+				}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func published(in Input) bool { return in.Published == nil || *in.Published }

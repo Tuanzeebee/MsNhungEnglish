@@ -16,7 +16,7 @@ Work through the steps in order. Skip a step only if it truly doesn't apply, suc
 3. **Generate:** run `make sqlc`. This writes `internal/store/*.go` (never edit those by hand).
 4. **Service:** add a method in `internal/<domain>/service.go`. Put business rules here, return domain errors (`ErrNotFound`, `ErrForbidden`…), and use `pgx.BeginFunc` + `store.New(tx)` for multi-statement writes.
 5. **Handler:** add a method in `internal/<domain>/handler.go`. Decode with `httpx.Decode`, validate (`httpx.ValidationError` with a field→message map in Vietnamese), call the service, then answer with `httpx.JSON` / `httpx.Error`. Map domain errors to the statuses in `apps/api/CLAUDE.md`.
-6. **Route:** mount it in `internal/app/router.go` under `/v1`. Wrap it with `auth.Require("teacher","admin")` when only staff may call it.
+6. **Route:** mount it in `internal/app/app.go` (`App.Router`) under `/v1`. Wrap it with `auth.Require("teacher","admin")` when only staff may call it.
 7. **Test:** add a table-driven unit test for the pure logic and an integration case in `internal/app/app_test.go` (real Postgres) for the HTTP flow, including auth failures (401/403).
 8. **Contract:** document the path, parameters, request/response schemas and error responses in `docs/openapi.yaml`. Reuse `components/schemas` and `components/responses`.
 9. **Client:** run `make api-client` and fix any TypeScript errors in apps/web and apps/mobile (`pnpm --filter web typecheck`).
