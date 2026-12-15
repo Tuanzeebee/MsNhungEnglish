@@ -97,3 +97,9 @@ build-api:
 
 build-web:
 	docker build -f infra/docker/web.Dockerfile -t msnhung-web:local .
+
+# ---------- Content ----------
+.PHONY: import-exam
+import-exam: ## Import an exam from the teacher's text format: make import-exam f=de.txt title="..." skill=Grammar level="Cơ bản" minutes=10
+	@[ -n "$(f)" ] && [ -n "$(title)" ] || (echo 'Usage: make import-exam f=path/to/de.txt title="Tên đề" [skill=Grammar] [level="Cơ bản"] [minutes=10]'; exit 1)
+	cd $(API_DIR) && go run ./cmd/api import-exam -title "$(title)" -skill "$(or $(skill),Grammar)" -level "$(or $(level),Cơ bản)" -minutes "$(or $(minutes),10)" "$(abspath $(f))"
