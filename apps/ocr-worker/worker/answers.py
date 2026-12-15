@@ -54,9 +54,11 @@ def answers_from_marks(lines):
 
 
 def merge_answers(key, red, numbers):
-    """Both sources agree, or only one has it → accepted (one source is flagged). On disagreement
-    the answer-key grid wins and the question is flagged. Flags carry the question number."""
+    """Both sources agree, or only one has it → accepted (one source is flagged, unless the key grid
+    is complete: all 200 cells read with no conflicting re-read). On disagreement the answer-key grid
+    wins and the question is flagged. Flags carry the question number."""
     answers, flags = {}, []
+    key_complete = all(n in key for n in range(1, 201))
     for n in numbers:
         k, r = key.get(n), red.get(n)
         if k and r:
@@ -65,7 +67,8 @@ def merge_answers(key, red, numbers):
                 flags.append({"number": n, "kind": "answer_mismatch", "message": f"Đáp án lệch: bảng đáp án {k}, lời giải {r}. Đang dùng {k}."})
         elif k or r:
             answers[n] = k or r
-            flags.append({"number": n, "kind": "low_conf", "message": "Đáp án chỉ có 1 nguồn"})
+            if not (k and key_complete):
+                flags.append({"number": n, "kind": "low_conf", "message": "Đáp án chỉ có 1 nguồn"})
         else:
             flags.append({"number": n, "kind": "answer_missing", "message": "Không tìm thấy đáp án"})
     return answers, flags

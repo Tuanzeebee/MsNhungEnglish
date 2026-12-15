@@ -39,3 +39,16 @@ def test_answers_from_red_and_bold():
         ln("(A) Every", 640), ln("(B) All", 680, ink=0.11), ln("(C) Each", 720), ln("(D) Any", 760),
     ]
     assert answers_from_marks(lines) == {32: "B", 101: "B"}
+
+
+def test_complete_key_grid_needs_no_second_source():
+    key = {n: "A" for n in range(1, 201)}
+    answers, flags = merge_answers(key, {5: "B"}, [4, 5])
+    assert answers == {4: "A", 5: "A"}
+    assert [(f["number"], f["kind"]) for f in flags] == [(5, "answer_mismatch")]
+
+
+def test_incomplete_key_grid_still_flags_single_source():
+    key = {n: "A" for n in range(1, 200)}  # 200 is missing
+    _, flags = merge_answers(key, {}, [4])
+    assert [(f["number"], f["kind"]) for f in flags] == [(4, "low_conf")]

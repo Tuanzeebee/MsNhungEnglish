@@ -46,14 +46,20 @@ def run(test_no, book_title, files, read, store, audio_url, progress=lambda pct:
         progress(min(99, done[0] * 100 // total))
 
     stats = Stats()
-    # 1. Answer-key grids (both tables of a page are read apart: left and right half).
+    # 1. Answer-key grids (both tables of a page are read apart: left and right half). A cell read
+    # twice with different letters is dropped, so the grid no longer counts as complete.
+    key_conflicts = set()
     for f in files.get("key_listening", []) + files.get("key_reading", []):
         for img in pages.render_pages(blobs[id(f)], f["path"], dpi=KEY_DPI):
             w = img.shape[1]
             for half in (img[:, : w // 2], img[:, w // 2 :]):
                 for n, letter in parse_key_grid(ocr.ocr_text(np.ascontiguousarray(half))).get(test_no, {}).items():
+                    if stats.key.get(n, letter) != letter:
+                        key_conflicts.add(n)
                     stats.key.setdefault(n, letter)
             tick()
+    for n in key_conflicts:
+        stats.key.pop(n, None)
 
     # 2. Second source: red/bold options in transcripts and solutions (file names are unreliable).
     transcript_lines, transcript_width, conflicts = [], 0, set()
