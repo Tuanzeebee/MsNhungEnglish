@@ -17,7 +17,7 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
 - [x] A3 — ocr-worker + hàng đợi + tải cả thư mục + phân loại file
 - [ ] A4 — Dây chuyền OCR + đáp án 2 nguồn + script accuracy (code xong; chưa đạt ngưỡng ≥95% câu không cờ — chờ quyết định)
-- [ ] A5 — Mốc audio (whisper)
+- [x] A5 — Mốc audio (whisper): Test 3 thật tìm được 53/54 mốc; nhóm thiếu mốc bị gắn cờ
 - [ ] A6 — Màn hình duyệt + Tạo đề + Đăng tất cả đề sạch
 - [ ] A7 — Gemini: sửa chỗ nghi ngờ + dịch lời giải
 

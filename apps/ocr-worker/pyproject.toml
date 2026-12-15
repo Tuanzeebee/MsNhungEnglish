@@ -11,6 +11,9 @@ dependencies = [
   "pytesseract>=0.3.13",
   "opencv-python-headless>=4.10",
   "numpy>=2",
+  # audio marks (audio.py only)
+  "faster-whisper>=1.1",
+  "av>=11,<19",  # av 19 dropped open(metadata_errors=) that faster-whisper 1.2 passes
 ]
 
 [project.optional-dependencies]

@@ -85,7 +85,8 @@ def process_book(conn, book):
 
 
 def process_draft(conn, job):
-    from worker import pipeline  # heavy imports (OpenCV, PyMuPDF) only where OCR runs
+    from worker import pipeline  # heavy imports (OpenCV, PyMuPDF, whisper) only where OCR runs
+    from worker.audio import transcribe_words
 
     if job["status"] == "gemini_running":
         raise NotImplementedError("Gemini arrives in A7")
@@ -104,6 +105,7 @@ def process_draft(conn, job):
         store=store,
         audio_url=s3.public_url(audio[0]["key"]) if audio else None,
         progress=lambda pct: db.heartbeat(conn, job["id"], pct),
+        transcribe=transcribe_words,
     )
     db.finish_draft(conn, job["id"], draft, flags, [])
 

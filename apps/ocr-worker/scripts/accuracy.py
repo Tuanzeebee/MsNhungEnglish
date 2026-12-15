@@ -1,8 +1,9 @@
 """Runs the OCR pipeline on a local book folder (no database, no S3) and prints per-test accuracy.
 
-    python -m scripts.accuracy /book [test numbers...] [--out DIR]
+    python -m scripts.accuracy /book [test numbers...] [--out DIR] [--audio]
 
---out writes each test's draft JSON and crops there, for a look by hand. Run it on the real ETS
+--out writes each test's draft JSON and crops there, for a look by hand. --audio also transcribes the
+test audio with whisper (several minutes per test) and reports the audio marks found. Run it on the real ETS
 folder on a dev machine only; never commit its output (copyrighted material)."""
 
 import collections
@@ -22,7 +23,11 @@ def flagged_paths(flags):
 
 
 def main(argv):
-    out = None
+    out, transcribe = None, None
+    if "--audio" in argv:
+        from worker.audio import transcribe_words as transcribe
+
+        argv = [a for a in argv if a != "--audio"]
     if "--out" in argv:
         i = argv.index("--out")
         out = argv[i + 1]
@@ -57,7 +62,7 @@ def main(argv):
             return name, f"local://{name}"
 
         t0 = time.time()
-        draft, flags, stats = run(test_no, title, mine, read, store, audio_url=None)
+        draft, flags, stats = run(test_no, title, mine, read, store, audio_url=None, transcribe=transcribe)
         sections = draft["exam"]["sections"]
         paths = [(f"sections[{si}]", f"sections[{si}].questions[{qi}]") for si, s in enumerate(sections) for qi in range(len(s["questions"]))]
         bad = flagged_paths(flags)
@@ -71,6 +76,9 @@ def main(argv):
         print(f"  answers key/marks: {len(stats.key)} / {len(stats.marks)}; both {len(both)}, agree {agree}"
               + (f" = {100 * agree / len(both):.1f}%" if both else ""))
         print(f"  flags by kind    : {dict(sorted(kinds.items()))}")
+        if transcribe:
+            groups = sum(1 for s in sections if s.get("part") and s["part"] <= 4)
+            print(f"  audio marks      : {stats.marks_found}/{groups} listening groups")
         if out:
             with open(os.path.join(out, f"test{test_no}", "draft.json"), "w", encoding="utf-8") as fh:
                 json.dump({"draft": draft, "flags": flags, "key": stats.key, "marks": stats.marks}, fh, ensure_ascii=False, indent=1)
