@@ -10,3 +10,21 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] Phase 5 — Web Next.js (apps/web)
 - [x] Phase 6 — Mobile Expo (apps/mobile) — typecheck, expo-doctor, bundle Android OK; chưa chạy trên máy thật/emulator
 - [x] Phase 7 — Chất lượng & CI (lefthook, GitHub Actions, README, review)
+
+## Tính năng mới — Nhập đề ETS (spec: docs/superpowers/specs/2026-12-15-ets-import-design.md)
+
+- [ ] A1 — Migration + API: visibility, trường TOEIC, chế độ làm bài (exam/practice)
+- [ ] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
+- [ ] A3 — ocr-worker + hàng đợi + tải cả thư mục + phân loại file
+- [ ] A4 — Dây chuyền OCR + đáp án 2 nguồn + script accuracy
+- [ ] A5 — Mốc audio (whisper)
+- [ ] A6 — Màn hình duyệt + Tạo đề + Đăng tất cả đề sạch
+- [ ] A7 — Gemini: sửa chỗ nghi ngờ + dịch lời giải
+
+## Backlog — rà lại và làm sau
+
+- [ ] Quy đổi điểm TOEIC (5–990) theo bảng trong sách; tạm thời chỉ hiện số câu đúng (không bịa số liệu)
+- [ ] App mobile: giao diện đề TOEIC (2 chế độ, audio, ảnh) — làm sau khi web ổn
+- [ ] Chặn tua audio chế độ Thi thật: hiện chỉ chặn ở giao diện, chấp nhận vì là luyện thi
+- [ ] Phần C — Lớp học + kiểm tra từ vựng theo buổi (spec riêng)
+- [ ] Phần B — Từ vựng từ PDF + kiểm tra cuối buổi + bảng xếp hạng tuần (spec riêng)

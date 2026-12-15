@@ -40,3 +40,7 @@ Thumbs.db
 
 # Claude Code (personal settings)
 .claude/settings.local.json
+
+# Copyrighted source materials (exam books, vocab PDFs) — never commit
+/*ETS*/
+/*.pdf
