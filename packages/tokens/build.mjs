@@ -12,6 +12,7 @@ const lines = [
     .map(([k, v]) => `  --color-brand-${k}: ${v};`),
   ...Object.entries(t.colors.tint).map(([k, v]) => `  --color-tint-${k}: ${v};`),
   `  --color-body: ${t.colors.body};`,
+  `  --color-danger: ${t.colors.danger};`,
   ...Object.entries(t.skillBand).map(([k, v]) => `  --color-skill-${k.toLowerCase()}: ${v};`),
   `  --container-site: ${t.maxWidthSite};`,
   '}',
