@@ -76,13 +76,16 @@ func (h *Handler) Get(ctx context.Context, key string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// PublicURL is the URL the browser loads key from.
+func (h *Handler) PublicURL(key string) string { return h.publicURL + "/" + key }
+
 // Put stores data under key and returns its public URL.
 func (h *Handler) Put(ctx context.Context, key string, data []byte, contentType string) (string, error) {
 	_, err := h.internal.PutObject(ctx, h.bucket, key, bytes.NewReader(data), int64(len(data)), minio.PutObjectOptions{ContentType: contentType})
 	if err != nil {
 		return "", err
 	}
-	return h.publicURL + "/" + key, nil
+	return h.PublicURL(key), nil
 }
 
 type presignRequest struct {

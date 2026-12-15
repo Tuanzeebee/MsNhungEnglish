@@ -83,7 +83,7 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
                 flag(path, "low_conf", f"Câu {q.number}: chữ OCR chưa rõ, cô xem lại với ảnh gốc.")
             if q.lines and page_keys.get(q.lines[0].page):
                 page, box = _question_box(q)
-                sources.append({"section": si, "question": qi, "image": None, "kind": "question", "page_key": page_keys[page], "box": box})
+                sources.append({"section": si, "question": qi, "image": None, "kind": "question", "page_key": page_keys[page], "box": box, "number": q.number})
         sections.append(section)
 
     for f in answer_flags:
@@ -106,4 +106,4 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
         "audio_url": audio_url,
         "sections": sections,
     }
-    return {"exam": exam, "sources": sources}, flags
+    return {"exam": exam, "sources": sources, "pages": [page_keys[p] for p in sorted(page_keys)]}, flags

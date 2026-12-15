@@ -34,7 +34,8 @@ def test_build_draft_validates_shape():
     assert sum(o["is_correct"] for o in exam["sections"][1]["questions"][0]["options"]) == 1
     assert {f["kind"] for f in flags} == {"missing_question"} and len(flags) == 198
     assert {"section": 0, "question": None, "image": 0, "kind": "photo", "page_key": "imports/b/pages/0.jpg", "box": [10, 10, 200, 150]} in draft["sources"]
-    assert any(s["kind"] == "question" and s["section"] == 1 and s["question"] == 0 for s in draft["sources"])
+    assert any(s["kind"] == "question" and s["section"] == 1 and s["question"] == 0 and s["number"] == 101 for s in draft["sources"])
+    assert draft["pages"] == ["imports/b/pages/0.jpg"]  # every page, so a missing photo can be cut from any
 
 
 def test_build_draft_flags_missing_photo_and_more():

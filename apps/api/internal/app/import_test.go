@@ -197,3 +197,42 @@ func TestImportPublish(t *testing.T) {
 		t.Fatalf("flagged publish created exam %d", full.ID)
 	}
 }
+
+func TestImportDraftGuards(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	book := createBook(t, teacher)
+	draft := `{"exam":{"title":"T","sections":[{"part":1,"image_urls":["x"],"questions":[]}]},` +
+		`"sources":[{"section":0,"question":null,"image":0,"kind":"photo","page_key":"uploads/2026/12/a.jpg","box":[0,0,10,10]}]}`
+
+	// The worker will overwrite a queued draft, so the teacher's edit is refused until it is ready.
+	for _, status := range []string{"queued", "gemini_queued"} {
+		d := insertDraft(t, a, book.ID, 4, status, draft, "[]")
+		path := fmt.Sprintf("/v1/import-drafts/%d", d)
+		if s, _ := teacher.do("PUT", path, map[string]any{"draft": map[string]any{"exam": map[string]any{}}, "flags": []any{}}); s != 409 {
+			t.Fatalf("save while %s: %d, want 409", status, s)
+		}
+		if _, err := a.Pool.Exec(context.Background(), `DELETE FROM import_drafts WHERE id = $1`, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	d := insertDraft(t, a, book.ID, 4, "ready", draft, "[]")
+	var got struct {
+		PageBaseURL   string `json:"page_base_url"`
+		GeminiEnabled *bool  `json:"gemini_enabled"`
+	}
+	teacher.json("GET", fmt.Sprintf("/v1/import-drafts/%d", d), nil, 200, &got)
+	if !strings.HasSuffix(got.PageBaseURL, "/") || got.GeminiEnabled == nil || *got.GeminiEnabled {
+		t.Fatalf("draft page_base_url/gemini_enabled: %+v", got)
+	}
+	recrop := fmt.Sprintf("/v1/import-drafts/%d/recrop", d)
+	for name, body := range map[string]map[string]any{
+		"index out of range":    {"source_index": 5, "box": []int{0, 0, 10, 10}},
+		"page outside imports/": {"source_index": 0, "box": []int{0, 0, 10, 10}},
+	} {
+		if s, out := teacher.do("POST", recrop, body); s != 422 || !strings.Contains(string(out), "source_index") {
+			t.Fatalf("recrop %s: %d %s, want 422 on source_index", name, s, out)
+		}
+	}
+}

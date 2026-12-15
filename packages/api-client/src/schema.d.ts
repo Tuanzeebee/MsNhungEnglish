@@ -894,6 +894,8 @@ export interface components {
             image?: number | null;
             /** @enum {string} */
             kind: "photo" | "passage" | "question";
+            /** @description Số câu in trên đề (chỉ với kind = question) */
+            number?: number;
             /** @description Ảnh trang JPEG 200 dpi trên S3 */
             page_key: string;
             box: number[];
@@ -901,12 +903,18 @@ export interface components {
         ImportDraftContent: {
             exam: components["schemas"]["ExamInput"];
             sources: components["schemas"]["ImportSource"][];
+            /** @description S3 key của mọi ảnh trang đề, theo thứ tự (để cắt ảnh còn thiếu) */
+            pages?: string[];
         };
         ImportDraft: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
             book_id: number;
+            /** @description page_base_url + sources[].page_key = URL ảnh trang gốc */
+            page_base_url: string;
+            /** @description false: ẩn các nút AI */
+            gemini_enabled: boolean;
             test_no: number;
             status: components["schemas"]["ImportDraftStatus"];
             draft: components["schemas"]["ImportDraftContent"] | null;

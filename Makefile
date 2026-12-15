@@ -81,8 +81,9 @@ worker-accuracy: ## OCR accuracy on a local ETS folder: make worker-accuracy d="
 	@[ -n "$(d)" ] || (echo 'Usage: make worker-accuracy d="<thư mục sách>" [t="3 10"]'; exit 1)
 	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -v "$(d):/book:ro" ocr-worker python -m scripts.accuracy /book $(t)
 
-test-web: ## Web typecheck
+test-web: ## Web typecheck + self-checks of pure helpers
 	pnpm --filter web typecheck
+	node --no-warnings "apps/web/app/quan-tri/nhap-de/ban-nhap/[id]/review.check.ts"
 
 test-mobile: ## Mobile typecheck
 	pnpm --filter mobile typecheck

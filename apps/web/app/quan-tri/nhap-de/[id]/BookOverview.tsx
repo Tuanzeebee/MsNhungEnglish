@@ -177,11 +177,20 @@ export function BookOverview({ id }: { id: number }) {
                           Xem đề
                         </Link>
                       )}
+                      {(d.status === 'ready' || d.status === 'failed') && (
+                        <Link
+                          href={`/quan-tri/nhap-de/ban-nhap/${d.id}`}
+                          className={`${btn} inline-flex items-center ${d.flag_count > 0 ? 'bg-brand text-white' : 'bg-brand-soft text-brand'}`}
+                        >
+                          Duyệt
+                        </Link>
+                      )}
                       {d.status === 'ready' && (
                         <button
                           type="button"
                           onClick={() => act(d, 'publish')}
-                          disabled={busyId !== null}
+                          disabled={busyId !== null || d.flag_count > 0}
+                          title={d.flag_count > 0 ? 'Còn chỗ cần xem: bấm Duyệt trước' : undefined}
                           className={`${btn} bg-brand text-white`}
                         >
                           Đăng

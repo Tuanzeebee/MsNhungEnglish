@@ -243,7 +243,7 @@ func (q *Queries) RetryImportDraft(ctx context.Context, id int64) (int64, error)
 
 const saveImportDraft = `-- name: SaveImportDraft :execrows
 UPDATE import_drafts SET draft = $1, flags = $2, updated_at = now()
-WHERE id = $3 AND status NOT IN ('running', 'gemini_running', 'published')
+WHERE id = $3 AND status IN ('ready', 'failed')
 `
 
 type SaveImportDraftParams struct {
@@ -262,7 +262,7 @@ func (q *Queries) SaveImportDraft(ctx context.Context, arg SaveImportDraftParams
 
 const setImportDraftContent = `-- name: SetImportDraftContent :execrows
 UPDATE import_drafts SET draft = $1, updated_at = now()
-WHERE id = $2 AND status NOT IN ('running', 'gemini_running', 'published')
+WHERE id = $2 AND status IN ('ready', 'failed')
 `
 
 type SetImportDraftContentParams struct {

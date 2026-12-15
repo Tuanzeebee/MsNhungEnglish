@@ -1304,6 +1304,7 @@ components:
             description: 'Chỉ số trong image_urls của nhóm câu (ảnh/bài đọc)',
           }
         kind: { type: string, enum: [photo, passage, question] }
+        number: { type: integer, description: 'Số câu in trên đề (chỉ với kind = question)' }
         page_key: { type: string, description: 'Ảnh trang JPEG 200 dpi trên S3' }
         box: { type: array, items: { type: integer }, minItems: 4, maxItems: 4 }
     ImportDraftContent:
@@ -1312,12 +1313,32 @@ components:
       properties:
         exam: { $ref: '#/components/schemas/ExamInput' }
         sources: { type: array, items: { $ref: '#/components/schemas/ImportSource' } }
+        pages:
+          type: array
+          description: 'S3 key của mọi ảnh trang đề, theo thứ tự (để cắt ảnh còn thiếu)'
+          items: { type: string }
     ImportDraft:
       type: object
-      required: [id, book_id, test_no, status, draft, flags, notes, error, exam_id]
+      required:
+        [
+          id,
+          book_id,
+          test_no,
+          status,
+          draft,
+          flags,
+          notes,
+          error,
+          exam_id,
+          page_base_url,
+          gemini_enabled,
+        ]
       properties:
         id: { type: integer, format: int64 }
         book_id: { type: integer, format: int64 }
+        page_base_url:
+          { type: string, description: 'page_base_url + sources[].page_key = URL ảnh trang gốc' }
+        gemini_enabled: { type: boolean, description: 'false: ẩn các nút AI' }
         test_no: { type: integer }
         status: { $ref: '#/components/schemas/ImportDraftStatus' }
         draft:

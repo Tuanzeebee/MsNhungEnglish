@@ -23,11 +23,11 @@ SELECT * FROM import_drafts WHERE id = $1;
 
 -- name: SaveImportDraft :execrows
 UPDATE import_drafts SET draft = @draft, flags = @flags, updated_at = now()
-WHERE id = @id AND status NOT IN ('running', 'gemini_running', 'published');
+WHERE id = @id AND status IN ('ready', 'failed');
 
 -- name: SetImportDraftContent :execrows
 UPDATE import_drafts SET draft = @draft, updated_at = now()
-WHERE id = @id AND status NOT IN ('running', 'gemini_running', 'published');
+WHERE id = @id AND status IN ('ready', 'failed');
 
 -- name: RetryImportDraft :execrows
 UPDATE import_drafts SET status = 'queued', progress = 0, error = NULL, gemini_action = NULL,

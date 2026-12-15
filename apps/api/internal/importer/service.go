@@ -79,6 +79,9 @@ type Draft struct {
 	Notes  json.RawMessage `json:"notes"`
 	Error  *string         `json:"error"`
 	ExamID *int64          `json:"exam_id"`
+	// PageBaseURL + sources[].page_key is the page image URL (review screen).
+	PageBaseURL   string `json:"page_base_url"`
+	GeminiEnabled bool   `json:"gemini_enabled"`
 }
 
 type Service struct {
@@ -164,7 +167,12 @@ func (s *Service) GetDraft(ctx context.Context, id int64) (Draft, error) {
 	if err != nil {
 		return Draft{}, notFound(err)
 	}
-	return Draft{ID: d.ID, BookID: d.BookID, TestNo: d.TestNo, Status: d.Status, Draft: d.Draft, Flags: d.Flags, Notes: d.Notes, Error: d.Error, ExamID: d.ExamID}, nil
+	base := ""
+	if s.files != nil {
+		base = s.files.PublicURL("")
+	}
+	return Draft{ID: d.ID, BookID: d.BookID, TestNo: d.TestNo, Status: d.Status, Draft: d.Draft, Flags: d.Flags, Notes: d.Notes,
+		Error: d.Error, ExamID: d.ExamID, PageBaseURL: base, GeminiEnabled: s.GeminiEnabled}, nil
 }
 
 // Save stores the teacher's edits (draft + remaining flags).
@@ -332,7 +340,8 @@ func (s *Service) Recrop(ctx context.Context, id int64, index int, box [4]int) (
 	return s.after(ctx, id, n, err)
 }
 
-// setImageURL writes url into exam.sections[src.section].image_urls[src.image], when both exist.
+// setImageURL writes url into exam.sections[src.section].image_urls[src.image], when both exist;
+// image == len(image_urls) appends (a photo the worker could not cut, added on the review screen).
 func setImageURL(doc, src map[string]any, url string) {
 	si, ok1 := asIndex(src["section"])
 	ii, ok2 := asIndex(src["image"])
@@ -342,11 +351,16 @@ func setImageURL(doc, src map[string]any, url string) {
 		return
 	}
 	sec, _ := sections[si].(map[string]any)
-	urls, _ := sec["image_urls"].([]any)
-	if sec == nil || ii >= len(urls) {
+	if sec == nil {
 		return
 	}
-	urls[ii] = url
+	urls, _ := sec["image_urls"].([]any)
+	switch {
+	case ii < len(urls):
+		urls[ii] = url
+	case ii == len(urls):
+		sec["image_urls"] = append(urls, url)
+	}
 }
 
 func asIndex(v any) (int, bool) {
