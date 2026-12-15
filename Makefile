@@ -68,7 +68,7 @@ api-client: ## Generate the TS API client from docs/openapi.yaml
 	pnpm --filter @msnhung/api-client generate
 
 # ---------- Quality ----------
-.PHONY: test test-api test-worker test-web test-mobile lint fmt hooks-test mobile
+.PHONY: test test-api test-worker worker-accuracy test-web test-mobile lint fmt hooks-test mobile
 test: test-api test-worker test-web test-mobile hooks-test ## Run all tests
 
 test-api: ## Go tests (integration tests need the dev postgres: make dev)
@@ -76,6 +76,10 @@ test-api: ## Go tests (integration tests need the dev postgres: make dev)
 
 test-worker: ## OCR worker tests (queue tests use the msnhung_test schema that test-api migrates)
 	$(COMPOSE) run --rm --no-deps ocr-worker pytest -q
+
+worker-accuracy: ## OCR accuracy on a local ETS folder: make worker-accuracy d="D:/path/Đề ETS 2023" [t="3 10"]
+	@[ -n "$(d)" ] || (echo 'Usage: make worker-accuracy d="<thư mục sách>" [t="3 10"]'; exit 1)
+	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -v "$(d):/book:ro" ocr-worker python -m scripts.accuracy /book $(t)
 
 test-web: ## Web typecheck
 	pnpm --filter web typecheck

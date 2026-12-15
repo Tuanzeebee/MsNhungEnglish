@@ -26,10 +26,14 @@ def get(key):
     return _client().get_object(Bucket=_bucket(), Key=key)["Body"].read()
 
 
+def public_url(key):
+    return os.environ.get("S3_PUBLIC_URL", "http://localhost:9000/msnhung").rstrip("/") + "/" + key
+
+
 def put(key, data, content_type):
     """Uploads data and returns its public URL (S3_PUBLIC_URL + key)."""
     _client().put_object(Bucket=_bucket(), Key=key, Body=data, ContentType=content_type)
-    return os.environ.get("S3_PUBLIC_URL", "http://localhost:9000/msnhung").rstrip("/") + "/" + key
+    return public_url(key)
 
 
 def sha256(key):

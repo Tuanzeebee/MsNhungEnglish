@@ -77,22 +77,22 @@ def test_claim_book(conn):
 
 
 def test_run_once_flags_missing_files(conn):
+    """A test with no files of its own still becomes a ready draft that lists what is missing."""
     from psycopg.types.json import Jsonb
 
     from worker import main
 
-    files = [
-        {"path": "Test 3/ĐỀ.pdf", "key": "uploads/a.pdf", "size": 1, "kind": "exam_pdf", "test_no": 3},
-        {"path": "Test 1/ĐÁP ÁN LISTENING.pdf", "key": "uploads/b.pdf", "size": 1, "kind": "key_listening", "test_no": 0},
-    ]
+    files = [{"path": "Test 5/ĐỀ.pdf", "key": "uploads/a.pdf", "size": 1, "kind": "exam_pdf", "test_no": 5}]
     book = conn.execute(
         "INSERT INTO import_books (title, status, files) VALUES ('[Dữ liệu mẫu]', 'ready', %s) RETURNING id", (Jsonb(files),)
     ).fetchone()[0]
     d = conn.execute("INSERT INTO import_drafts (book_id, test_no) VALUES (%s, 3) RETURNING id", (book,)).fetchone()[0]
     assert main.run_once(conn) is True
-    status, flags = conn.execute("SELECT status, flags FROM import_drafts WHERE id = %s", (d,)).fetchone()
+    status, flags, draft = conn.execute("SELECT status, flags, draft FROM import_drafts WHERE id = %s", (d,)).fetchone()
     assert status == "ready"
-    assert sorted(f["message"] for f in flags) == ["Thiếu file audio (.mp3).", "Thiếu đáp án Reading."]
+    assert sorted(f["message"] for f in flags if f["kind"] == "missing_file")[:2] == ["Thiếu file audio (.mp3).", "Thiếu file đề (ĐỀ.pdf)."]
+    assert sum(f["kind"] == "missing_question" for f in flags) == 200
+    assert draft["exam"]["title"] == "[Dữ liệu mẫu] – Test 3" and draft["exam"]["sections"] == []
     assert main.run_once(conn) is False
 
 

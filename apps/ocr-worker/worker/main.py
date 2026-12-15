@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import os
+import secrets
 import tempfile
 import time
 import traceback
@@ -15,14 +16,6 @@ from worker.classify import classify, fold, is_junk, kind_of
 
 log = logging.getLogger("ocr-worker")
 
-# Files each test needs; shared answer keys live under test_no 0 ("chung cho cả sách").
-REQUIRED = {
-    "exam_pdf": "Thiếu file đề (ĐỀ.pdf).",
-    "audio": "Thiếu file audio (.mp3).",
-    "key_listening": "Thiếu đáp án Listening.",
-    "key_reading": "Thiếu đáp án Reading.",
-}
-
 
 def files_for(book, test_no):
     """{kind: [file, ...]} for one test, shared (test_no 0) files included."""
@@ -31,10 +24,6 @@ def files_for(book, test_no):
         if f.get("kind") and f.get("test_no") in (0, test_no):
             out.setdefault(f["kind"], []).append(f)
     return out
-
-
-def missing_file_flags(files):
-    return [{"path": "", "kind": "missing_file", "message": msg} for kind, msg in REQUIRED.items() if kind not in files]
 
 
 CONTENT_TYPES = {"pdf": "application/pdf", "mp3": "audio/mpeg", "m4a": "audio/mp4", "wav": "audio/wav", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
@@ -96,10 +85,27 @@ def process_book(conn, book):
 
 
 def process_draft(conn, job):
+    from worker import pipeline  # heavy imports (OpenCV, PyMuPDF) only where OCR runs
+
+    if job["status"] == "gemini_running":
+        raise NotImplementedError("Gemini arrives in A7")
     book = db.get_book(conn, job["book_id"])
     files = files_for(book, job["test_no"])
-    # The OCR pipeline (A4) builds the exam; until then a draft only reports missing files.
-    db.finish_draft(conn, job["id"], None, missing_file_flags(files), [])
+    prefix = f"imports/{book['id']}-{secrets.token_hex(6)}"
+
+    def store(name, data):
+        key = f"{prefix}/{name}"
+        return key, s3.put(key, data, "image/jpeg")
+
+    audio = files.get("audio")
+    draft, flags, _ = pipeline.run(
+        job["test_no"], book["title"], files,
+        read=lambda f: s3.get(f["key"]),
+        store=store,
+        audio_url=s3.public_url(audio[0]["key"]) if audio else None,
+        progress=lambda pct: db.heartbeat(conn, job["id"], pct),
+    )
+    db.finish_draft(conn, job["id"], draft, flags, [])
 
 
 def run_once(conn):

@@ -6,6 +6,11 @@ requires-python = ">=3.12"
 dependencies = [
   "psycopg[binary]>=3.2",
   "boto3>=1.35",
+  # OCR pipeline (pages/ocr/crops only; the pure modules never import these)
+  "pymupdf>=1.24",
+  "pytesseract>=0.3.13",
+  "opencv-python-headless>=4.10",
+  "numpy>=2",
 ]
 
 [project.optional-dependencies]

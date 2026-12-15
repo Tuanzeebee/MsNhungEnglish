@@ -63,3 +63,13 @@ ocr-worker:
 ```
 
 OCR một sách 10 test tốn nhiều CPU. Worker xử lý từng Test một, nên máy chủ 2 vCPU vẫn chạy được, chỉ chậm hơn.
+
+## Đo độ chính xác OCR trên máy dev
+
+```bash
+make worker-accuracy d="D:/đường/dẫn/Đề ETS 2023" t="3 10"
+```
+
+Script chạy dây chuyền OCR trên thư mục sách ở máy (không cần DB/S3) và in cho từng Test: số câu tách được, tỉ lệ câu không bị gắn cờ, số đáp án từ bảng đáp án / từ chữ đỏ-đậm và tỉ lệ khớp, các loại cờ. Thêm `--out <thư mục>` (chạy tay `python -m scripts.accuracy`) để lưu ảnh cắt và draft.json xem bằng mắt. Không commit kết quả: đó là nội dung có bản quyền.
+
+Cách đọc đề: Part 1 không có chữ trong đề, nên 6 ảnh ở các trang giữa "PART 1" và "PART 2" (theo thứ tự đọc) là câu 1–6. Tên file lời giải trong sách hay ghi sai, nên worker quét mọi file transcript/lời giải để tìm đáp án in đỏ hoặc in đậm, không dựa vào tên file.

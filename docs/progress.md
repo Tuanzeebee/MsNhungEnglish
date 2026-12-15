@@ -16,7 +16,7 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] A1 — Migration + API: visibility, trường TOEIC, chế độ làm bài (exam/practice)
 - [x] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
 - [x] A3 — ocr-worker + hàng đợi + tải cả thư mục + phân loại file
-- [ ] A4 — Dây chuyền OCR + đáp án 2 nguồn + script accuracy
+- [x] A4 — Dây chuyền OCR + đáp án 2 nguồn + script accuracy
 - [ ] A5 — Mốc audio (whisper)
 - [ ] A6 — Màn hình duyệt + Tạo đề + Đăng tất cả đề sạch
 - [ ] A7 — Gemini: sửa chỗ nghi ngờ + dịch lời giải
