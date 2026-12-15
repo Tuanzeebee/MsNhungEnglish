@@ -17,7 +17,7 @@ internal/exam          Exam CRUD, public (answer-free) views, text import parser
 internal/attempt       Start/submit attempts, server-side grading, history
 internal/vocab         Vocabulary sets, known words
 internal/lead          Placement-test lead form (+ email notification)
-internal/storage       S3/MinIO presigned uploads
+internal/storage       S3 presigned uploads (SeaweedFS in dev, S3/R2 in prod)
 ```
 Larger domains (`auth`, `exam`, `attempt`) split `service.go` (business logic over `*store.Queries`, which is the repository layer) from `handler.go` (decode → validate → call service → encode). Small ones (`user`, `vocab`, `lead`, `storage`) keep both in one file until they grow. `App.Router()` in `internal/app/app.go` mounts every route.
 

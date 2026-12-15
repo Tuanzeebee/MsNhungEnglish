@@ -25,7 +25,7 @@ make help       # xem tất cả lệnh
 | Website | http://localhost:3000 |
 | API | http://localhost:8080/healthz |
 | Mailpit (xem email gửi đi) | http://localhost:8025 |
-| MinIO console | http://localhost:9001 |
+| S3 dev (SeaweedFS) | http://localhost:9000 · UI http://localhost:9333 |
 
 ## Cấu trúc
 ```

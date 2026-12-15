@@ -19,12 +19,12 @@ docs/               openapi.yaml (API contract) · architecture.md · decisions/
 infra/docker        Dockerfiles + postgres init
 legacy-html/        Approved HTML design. Read-only source of truth for UI
 ```
-Infra: PostgreSQL, MinIO (S3-compatible, dev), Mailpit (dev SMTP), Docker Compose, GitHub Actions.
+Infra: PostgreSQL, S3-compatible storage (SeaweedFS in dev because MinIO images are gone, see ADR 0002; S3/R2 in prod), Mailpit (dev SMTP), Docker Compose, GitHub Actions.
 
 ## Commands (run from repo root; `make help` lists all)
 | Command | What it does |
 |---|---|
-| `make dev` | Create `.env` if missing, start postgres/minio/mailpit/api/web, run migrations |
+| `make dev` | Create `.env` if missing, start postgres/s3/mailpit/api/web, run migrations |
 | `make down` / `make logs s=api` / `make ps` | Stop, tail logs, and show status of the stack |
 | `make migrate` / `make migrate-down` / `make migrate-status` | goose migrations, run inside the `api` container |
 | `make seed` | Load sample exams/vocab and the teacher account (needs `SEED_TEACHER_PASSWORD` in `.env`) |

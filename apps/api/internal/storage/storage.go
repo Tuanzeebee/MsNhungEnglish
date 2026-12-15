@@ -1,4 +1,4 @@
-// Package storage issues presigned upload URLs for exam audio and images (MinIO in dev, S3/R2 later).
+// Package storage issues presigned upload URLs for exam audio and images (any S3-compatible store: SeaweedFS in dev, S3/R2 in production).
 package storage
 
 import (
@@ -34,7 +34,7 @@ type Handler struct {
 }
 
 // NewHandler builds the client without contacting the server (region is fixed, so presigning
-// never needs a network round trip). The bucket itself is created by the minio-init container.
+// never needs a network round trip). The bucket itself is created by the dev s3 container (infra/docker/s3/entrypoint.sh).
 func NewHandler(cfg config.S3) (*Handler, error) {
 	c, err := minio.New(cfg.Endpoint, &minio.Options{
 		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),

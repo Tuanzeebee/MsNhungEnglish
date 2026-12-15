@@ -24,14 +24,14 @@ help: ## List available commands
 
 # ---------- Dev environment ----------
 .PHONY: dev down logs ps migrate migrate-down migrate-status seed reset-db
-dev: .env ## Start the full dev stack (postgres, minio, mailpit, api, web) and run migrations
+dev: .env ## Start the full dev stack (postgres, s3, mailpit, api, web) and run migrations
 	$(COMPOSE) up -d --build --wait
 	$(MAKE) migrate
 	@echo ""
 	@echo "  Web      http://localhost:$${WEB_PORT:-3000}"
 	@echo "  API      http://localhost:$${API_PORT:-8080}/healthz"
 	@echo "  Mailpit  http://localhost:8025"
-	@echo "  MinIO    http://localhost:9001"
+	@echo "  S3 (SeaweedFS) http://localhost:9000  · UI http://localhost:9333"
 
 down: ## Stop the dev stack (keeps data)
 	$(COMPOSE) down

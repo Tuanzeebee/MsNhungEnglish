@@ -16,5 +16,5 @@ disable-model-invocation: true
    | Web | http://localhost:3000 |
    | API | http://localhost:8080/healthz |
    | Mailpit | http://localhost:8025 |
-   | MinIO console | http://localhost:9001 |
+   | S3 (SeaweedFS) | http://localhost:9000 · UI http://localhost:9333 |
 6. If a service is unhealthy, show `make logs s=<service>` (last 50 lines) and diagnose before retrying.

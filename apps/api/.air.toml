@@ -1,0 +1,19 @@
+# Hot reload for the dev container (make dev). Polling: file events from Windows/macOS
+# bind mounts don't reliably reach Linux containers.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/api ./cmd/api"
+  entrypoint = ["./tmp/api", "serve"]
+  include_ext = ["go", "sql", "json"]
+  exclude_dir = ["tmp", "internal/store/testdata"]
+  exclude_regex = ['_test[.]go$']
+  poll = true
+  poll_interval = 1000
+  delay = 500
+  kill_delay = "2s"
+  send_interrupt = true
+
+[log]
+  time = false

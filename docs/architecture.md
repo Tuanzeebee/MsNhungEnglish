@@ -3,10 +3,11 @@
 ## Tổng quan
 ```
  Trình duyệt ──► Next.js (apps/web) ──/api/* (rewrite)──► Go API (apps/api) ──► PostgreSQL
- App Expo ───────────────────────────── HTTPS + Bearer ──►        │           └► MinIO/S3 (audio, ảnh)
+ App Expo ───────────────────────────── HTTPS + Bearer ──►        │           └► S3 (audio, ảnh)
                                                                    └► SMTP (Mailpit khi dev)
 ```
 - **Web** gọi API qua rewrite `/api/*` của Next.js nên cookie đăng nhập (httpOnly) là cookie cùng site. Trang công khai render phía server (SEO); server component gọi thẳng `API_INTERNAL_URL` và chuyển tiếp cookie.
+- **Lưu file:** chuẩn S3. Dev dùng SeaweedFS (MinIO đã ngừng phát hành image, xem ADR 0002), production dùng S3/R2. Upload bằng presigned URL: client `PUT` thẳng lên S3.
 - **Mobile** gọi thẳng API, gửi `Authorization: Bearer <access token>`, lưu refresh token trong SecureStore.
 - **Hợp đồng API** là `docs/openapi.yaml`. `make api-client` sinh kiểu TypeScript vào `packages/api-client`, dùng chung cho web và mobile. Một test Go kiểm tra mọi route trong router đều có trong OpenAPI và ngược lại.
 

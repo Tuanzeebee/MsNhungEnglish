@@ -3,6 +3,7 @@
 //	api                 start the HTTP server (same as "api serve")
 //	api migrate up|down|status|reset
 //	api seed            load sample data + teacher account
+//	api healthcheck     exit 0 if the local server answers /healthz (container health checks)
 //	api import-exam -title "..." [-skill Grammar] [-level "Cơ bản"] [-minutes 10] file.txt
 package main
 
@@ -34,6 +35,9 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) > 0 && args[0] == "healthcheck" {
+		return healthcheck() // used by the distroless image, which has no shell or curl
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -98,6 +102,23 @@ func serve(ctx context.Context, a *app.App) error {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	return nil
+}
+
+func healthcheck() error {
+	port := os.Getenv("API_PORT")
+	if port == "" {
+		port = "8080"
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	res, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return err
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz returned %d", res.StatusCode)
 	}
 	return nil
 }
