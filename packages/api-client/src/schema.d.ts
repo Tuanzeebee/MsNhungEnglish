@@ -340,6 +340,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách sách đề đã tải lên (giáo viên) */
+        get: operations["listImports"];
+        put?: never;
+        /** Tạo một lượt nhập sách (sau khi đã tải mọi file lên S3) */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Một sách đề kèm trạng thái từng test */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/publish-clean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đăng mọi bản nháp đã sẵn sàng và không còn chỗ cần xem */
+        post: operations["publishCleanDrafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Bản nháp đề của một test (có đáp án) */
+        get: operations["getImportDraft"];
+        /** Lưu chỉnh sửa của giáo viên */
+        put: operations["saveImportDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chạy lại OCR cho test này */
+        post: operations["retryImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/gemini": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nhờ Gemini sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có GEMINI_API_KEY) */
+        post: operations["geminiImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/recrop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cắt lại một vùng ảnh từ ảnh trang gốc */
+        post: operations["recropImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đăng bản nháp thành đề thi (kiểm tra như khi tạo đề) */
+        post: operations["publishImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -653,7 +805,7 @@ export interface components {
         };
         PresignRequest: {
             /** @enum {string} */
-            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp";
+            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip";
         };
         PresignResponse: {
             upload_url: string;
@@ -661,6 +813,112 @@ export interface components {
             key: string;
             /** Format: date-time */
             expires_at: string;
+        };
+        ImportFile: {
+            /** @description Đường dẫn trong thư mục đã chọn */
+            path: string;
+            /** @description Khóa S3 (uploads/...); rỗng với file không tải lên */
+            key: string;
+            /** Format: int64 */
+            size: number;
+            /** @description Do worker điền */
+            sha256?: string;
+            /** @description Do worker điền: exam_pdf, key_listening, key_reading, transcript, solution_lc, solution_rc, audio */
+            kind?: string;
+            /** @description Do worker điền (0 = dùng chung cả sách) */
+            test_no?: number;
+        };
+        ImportCreate: {
+            title: string;
+            /** @default false */
+            auto_gemini: boolean;
+            files: {
+                path: string;
+                key: string;
+                /** Format: int64 */
+                size: number;
+            }[];
+        };
+        /** @enum {string} */
+        ImportStatus: "queued" | "running" | "ready" | "failed";
+        /** @enum {string} */
+        ImportDraftStatus: "queued" | "running" | "ready" | "failed" | "gemini_queued" | "gemini_running" | "published";
+        ImportBook: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            status: components["schemas"]["ImportStatus"];
+            auto_gemini: boolean;
+            files: components["schemas"]["ImportFile"][];
+            /** @description Đường dẫn file không phân loại được */
+            unrecognized: string[];
+            error: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Chỉ có ở GET /v1/imports/{id} */
+            drafts?: components["schemas"]["ImportDraftSummary"][];
+        };
+        ImportList: {
+            /** @description false khi chưa có GEMINI_API_KEY: ẩn mọi nút AI */
+            gemini_enabled: boolean;
+            books: components["schemas"]["ImportBook"][];
+        };
+        ImportDraftSummary: {
+            /** Format: int64 */
+            id: number;
+            test_no: number;
+            status: components["schemas"]["ImportDraftStatus"];
+            /** @description 0–100 */
+            progress: number;
+            /** @description Số chỗ cần giáo viên xem */
+            flag_count: number;
+            error: string | null;
+            /** Format: int64 */
+            exam_id: number | null;
+        };
+        ImportFlag: {
+            /** @description Ví dụ sections[3].questions[1] */
+            path: string;
+            /** @enum {string} */
+            kind: "low_conf" | "answer_mismatch" | "answer_missing" | "missing_question" | "option_count" | "missing_photo" | "missing_audio_mark" | "missing_file";
+            message: string;
+        };
+        ImportNote: {
+            path: string;
+            text: string;
+        };
+        ImportSource: {
+            section: number;
+            question: number | null;
+            /** @description Chỉ số trong image_urls của nhóm câu (ảnh/bài đọc) */
+            image?: number | null;
+            /** @enum {string} */
+            kind: "photo" | "passage" | "question";
+            /** @description Ảnh trang JPEG 200 dpi trên S3 */
+            page_key: string;
+            box: number[];
+        };
+        ImportDraftContent: {
+            exam: components["schemas"]["ExamInput"];
+            sources: components["schemas"]["ImportSource"][];
+        };
+        ImportDraft: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            book_id: number;
+            test_no: number;
+            status: components["schemas"]["ImportDraftStatus"];
+            draft: components["schemas"]["ImportDraftContent"] | null;
+            flags: components["schemas"]["ImportFlag"][];
+            notes: components["schemas"]["ImportNote"][];
+            error: string | null;
+            /** Format: int64 */
+            exam_id: number | null;
+        };
+        ImportDraftSave: {
+            draft: components["schemas"]["ImportDraftContent"];
+            flags: components["schemas"]["ImportFlag"][];
         };
     };
     responses: {
@@ -1312,6 +1570,285 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Đã xếp hàng cho ocr-worker */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    publishCleanDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Id các bản nháp đã đăng */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        published: number[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDraftSave"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    retryImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    geminiImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "fix" | "translate";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    recropImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source_index: number;
+                    /** @description [x, y, w, h] theo pixel của ảnh trang */
+                    box: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    publishImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đề đã tạo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExam"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };

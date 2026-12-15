@@ -68,11 +68,14 @@ api-client: ## Generate the TS API client from docs/openapi.yaml
 	pnpm --filter @msnhung/api-client generate
 
 # ---------- Quality ----------
-.PHONY: test test-api test-web test-mobile lint fmt hooks-test mobile
-test: test-api test-web test-mobile hooks-test ## Run all tests
+.PHONY: test test-api test-worker test-web test-mobile lint fmt hooks-test mobile
+test: test-api test-worker test-web test-mobile hooks-test ## Run all tests
 
 test-api: ## Go tests (integration tests need the dev postgres: make dev)
 	cd $(API_DIR) && go test ./...
+
+test-worker: ## OCR worker tests (queue tests use the msnhung_test schema that test-api migrates)
+	$(COMPOSE) run --rm --no-deps ocr-worker pytest -q
 
 test-web: ## Web typecheck
 	pnpm --filter web typecheck
@@ -95,14 +98,17 @@ hooks-test: ## Test the Claude Code hook scripts
 	node .claude/hooks/test/run.mjs
 
 # ---------- Build ----------
-.PHONY: build build-api build-web
-build: build-api build-web ## Build production Docker images
+.PHONY: build build-api build-web build-worker
+build: build-api build-web build-worker ## Build production Docker images
 
 build-api:
 	docker build -f infra/docker/api.Dockerfile -t msnhung-api:local .
 
 build-web:
 	docker build -f infra/docker/web.Dockerfile -t msnhung-web:local .
+
+build-worker:
+	docker build -f infra/docker/ocr-worker.Dockerfile -t msnhung-ocr-worker:local .
 
 # ---------- Content ----------
 .PHONY: import-exam

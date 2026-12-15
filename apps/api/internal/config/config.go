@@ -21,11 +21,17 @@ type Config struct {
 	S3           S3
 	SMTP         SMTP
 	Seed         Seed
+	// GeminiEnabled: GEMINI_API_KEY is set. Only the ocr-worker calls Gemini; the API just shows or
+	// hides the AI buttons.
+	GeminiEnabled bool
 }
 
 type S3 struct {
 	Endpoint, AccessKey, SecretKey, Bucket, PublicURL string
-	UseSSL                                            bool
+	// InternalEndpoint is how the API itself reaches S3 (Get/Put); defaults to Endpoint. In dev the
+	// browser-facing Endpoint (localhost:9000) is not reachable from inside the api container.
+	InternalEndpoint string
+	UseSSL           bool
 }
 
 type SMTP struct {
@@ -56,6 +62,7 @@ func Load() (Config, error) {
 			PublicURL: env("S3_PUBLIC_URL", "http://localhost:9000/msnhung"),
 			UseSSL:    boolean("S3_USE_SSL", false),
 		},
+		GeminiEnabled: os.Getenv("GEMINI_API_KEY") != "",
 		SMTP: SMTP{
 			Host:         os.Getenv("SMTP_HOST"),
 			Port:         env("SMTP_PORT", "1025"),
@@ -68,6 +75,8 @@ func Load() (Config, error) {
 			TeacherPassword: os.Getenv("SEED_TEACHER_PASSWORD"),
 		},
 	}
+
+	c.S3.InternalEndpoint = env("S3_INTERNAL_ENDPOINT", c.S3.Endpoint)
 
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")

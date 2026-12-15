@@ -1,0 +1,199 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// teacherClient seeds the teacher account and returns a signed-in browser client.
+func teacherClient(t *testing.T, a *App, base string) *client {
+	t.Helper()
+	if _, err := a.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(t, base, false)
+	c.json("POST", "/v1/auth/login", map[string]string{"email": "teacher@example.com", "password": "teacher-pass-123"}, 200, nil)
+	return c
+}
+
+type importBook struct {
+	ID     int64
+	Status string
+	Drafts []struct {
+		ID        int64
+		TestNo    int    `json:"test_no"`
+		Status    string `json:"status"`
+		FlagCount int    `json:"flag_count"`
+		ExamID    *int64 `json:"exam_id"`
+	}
+}
+
+func createBook(t *testing.T, c *client) importBook {
+	t.Helper()
+	var b importBook
+	c.json("POST", "/v1/imports", map[string]any{
+		"title": "[Dữ liệu mẫu] ETS 2023", "auto_gemini": false,
+		"files": []map[string]any{{"path": "Đề ETS 2023/Test 3/ĐỀ.pdf", "key": "uploads/2026/12/abc.pdf", "size": 10}},
+	}, 201, &b)
+	return b
+}
+
+func insertDraft(t *testing.T, a *App, bookID int64, testNo int, status, draft, flags string) int64 {
+	t.Helper()
+	var id int64
+	err := a.Pool.QueryRow(context.Background(),
+		`INSERT INTO import_drafts (book_id, test_no, status, draft, flags) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		bookID, testNo, status, draft, flags).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func TestImportAPI(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+
+	guest := newClient(t, srv.URL, false)
+	if s, _ := guest.do("GET", "/v1/imports", nil); s != 401 {
+		t.Fatalf("guest: %d, want 401", s)
+	}
+	student := newClient(t, srv.URL, false)
+	student.json("POST", "/v1/auth/register", map[string]string{"email": "hv@example.com", "name": "HV", "password": "student-pass"}, 201, nil)
+	if s, _ := student.do("GET", "/v1/imports", nil); s != 403 {
+		t.Fatalf("student: %d, want 403", s)
+	}
+	if s, _ := student.do("GET", "/v1/import-drafts/1", nil); s != 403 {
+		t.Fatalf("student draft: %d, want 403", s)
+	}
+
+	book := createBook(t, teacher)
+	if book.Status != "queued" {
+		t.Fatalf("new book status %q", book.Status)
+	}
+	if s, _ := teacher.do("POST", "/v1/imports", map[string]any{
+		"title": "x", "files": []map[string]any{{"path": "a.pdf", "key": "../etc/passwd", "size": 1}},
+	}); s != 422 {
+		t.Fatalf("bad key: %d, want 422", s)
+	}
+
+	var list struct {
+		GeminiEnabled bool `json:"gemini_enabled"`
+		Books         []importBook
+	}
+	teacher.json("GET", "/v1/imports", nil, 200, &list)
+	if list.GeminiEnabled || len(list.Books) != 1 {
+		t.Fatalf("list: %+v", list)
+	}
+
+	d := insertDraft(t, a, book.ID, 3, "ready", `{"exam":{"title":"T"},"sources":[]}`, `[{"path":"sections[0]","kind":"low_conf","message":"x"}]`)
+	teacher.json("GET", fmt.Sprintf("/v1/imports/%d", book.ID), nil, 200, &book)
+	if len(book.Drafts) != 1 || book.Drafts[0].TestNo != 3 || book.Drafts[0].FlagCount != 1 {
+		t.Fatalf("book drafts: %+v", book.Drafts)
+	}
+	draftPath := fmt.Sprintf("/v1/import-drafts/%d", d)
+	var got struct {
+		Draft json.RawMessage
+		Flags []map[string]string
+	}
+	teacher.json("GET", draftPath, nil, 200, &got)
+	if !strings.Contains(string(got.Draft), `"title"`) || len(got.Flags) != 1 {
+		t.Fatalf("draft: %s %+v", got.Draft, got.Flags)
+	}
+
+	// No GEMINI_API_KEY → the AI action is refused.
+	if s, out := teacher.do("POST", draftPath+"/gemini", map[string]string{"action": "fix"}); s != 409 {
+		t.Fatalf("gemini without key: %d %s, want 409", s, out)
+	}
+
+	// Saving clears the flags the teacher resolved.
+	teacher.json("PUT", draftPath, map[string]any{"draft": map[string]any{"exam": map[string]any{"title": "T2"}, "sources": []any{}}, "flags": []any{}}, 200, &got)
+	if len(got.Flags) != 0 || !strings.Contains(string(got.Draft), "T2") {
+		t.Fatalf("after save: %s %+v", got.Draft, got.Flags)
+	}
+
+	// A draft the worker is busy with cannot be edited or re-queued.
+	if _, err := a.Pool.Exec(context.Background(), `UPDATE import_drafts SET status = 'running' WHERE id = $1`, d); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := teacher.do("PUT", draftPath, map[string]any{"draft": map[string]any{"exam": map[string]any{}}, "flags": []any{}}); s != 409 {
+		t.Fatalf("save while running: %d, want 409", s)
+	}
+	if s, _ := teacher.do("POST", draftPath+"/retry", nil); s != 409 {
+		t.Fatalf("retry while running: %d, want 409", s)
+	}
+	if _, err := a.Pool.Exec(context.Background(), `UPDATE import_drafts SET status = 'failed' WHERE id = $1`, d); err != nil {
+		t.Fatal(err)
+	}
+	var retried struct{ Status string }
+	teacher.json("POST", draftPath+"/retry", nil, 200, &retried)
+	if retried.Status != "queued" {
+		t.Fatalf("retry status %q", retried.Status)
+	}
+	if s, _ := teacher.do("GET", "/v1/import-drafts/999999", nil); s != 404 {
+		t.Fatalf("missing draft: %d, want 404", s)
+	}
+}
+
+func TestImportPublish(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	book := createBook(t, teacher)
+
+	examJSON := func(correct bool) string {
+		e := map[string]any{"exam": map[string]any{
+			"title": "[Dữ liệu mẫu] ETS 2023 – Test 1", "skill": "TOEIC", "level": "Trung cấp", "minutes": 120,
+			"cover": "blue", "visibility": "members",
+			"sections": []map[string]any{
+				{"part": 1, "questions": []map[string]any{{"prompt": "", "options": []map[string]any{
+					{"content": "A", "is_correct": correct}, {"content": "B"}, {"content": "C"}, {"content": "D"}}}}},
+				{"part": 5, "questions": []map[string]any{{"prompt": "She ___ to work.", "options": []map[string]any{
+					{"content": "go"}, {"content": "goes", "is_correct": true}}}}},
+			},
+		}, "sources": []any{}}
+		b, _ := json.Marshal(e)
+		return string(b)
+	}
+	good := insertDraft(t, a, book.ID, 1, "ready", examJSON(true), "[]")
+	bad := insertDraft(t, a, book.ID, 2, "ready", examJSON(false), "[]")
+	flagged := insertDraft(t, a, book.ID, 3, "ready", examJSON(true), `[{"path":"sections[0]","kind":"low_conf","message":"x"}]`)
+
+	s, out := teacher.do("POST", fmt.Sprintf("/v1/import-drafts/%d/publish", bad), nil)
+	if s != 422 || !strings.Contains(string(out), "cần đúng 1 đáp án đúng.") {
+		t.Fatalf("publish bad: %d %s", s, out)
+	}
+
+	var clean struct{ Published []int64 }
+	teacher.json("POST", fmt.Sprintf("/v1/imports/%d/publish-clean", book.ID), nil, 200, &clean)
+	if len(clean.Published) != 1 || clean.Published[0] != good {
+		t.Fatalf("publish-clean: %+v (good=%d flagged=%d)", clean.Published, good, flagged)
+	}
+	teacher.json("GET", fmt.Sprintf("/v1/imports/%d", book.ID), nil, 200, &book)
+	var examID int64
+	for _, d := range book.Drafts {
+		if d.ID == good {
+			if d.Status != "published" || d.ExamID == nil {
+				t.Fatalf("good draft after publish: %+v", d)
+			}
+			examID = *d.ExamID
+		}
+	}
+	var exam struct{ Visibility string }
+	teacher.json("GET", fmt.Sprintf("/v1/manage/exams/%d", examID), nil, 200, &exam)
+	if exam.Visibility != "members" {
+		t.Fatalf("published exam visibility %q", exam.Visibility)
+	}
+
+	if s, _ := teacher.do("POST", fmt.Sprintf("/v1/import-drafts/%d/publish", good), nil); s != 409 {
+		t.Fatalf("re-publish: %d, want 409", s)
+	}
+	// The teacher reviewed the flagged draft and publishes it explicitly.
+	var full struct{ ID int64 }
+	teacher.json("POST", fmt.Sprintf("/v1/import-drafts/%d/publish", flagged), nil, 201, &full)
+	if full.ID == 0 || full.ID == examID {
+		t.Fatalf("flagged publish created exam %d", full.ID)
+	}
+}

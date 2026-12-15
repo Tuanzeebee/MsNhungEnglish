@@ -49,6 +49,21 @@ jobs:
       - name: Test (unit + integration + route/OpenAPI match)
         run: go test -race ./...
 
+  worker:
+    name: OCR worker (Python)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ocr-worker
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install pytest 'psycopg[binary]'
+      # Queue tests need TEST_DATABASE_URL and skip here; the pure modules (classify, parse, …) run.
+      - run: pytest -q
+
   web:
     name: Web + mobile (TypeScript)
     runs-on: ubuntu-latest

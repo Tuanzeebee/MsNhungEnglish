@@ -54,6 +54,7 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-msnhung}:${POSTGRES_PASSWORD:-msnhung-dev}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
       SMTP_HOST: mailpit
+      S3_INTERNAL_ENDPOINT: s3:8333
       SMTP_PORT: '1025'
       API_PORT: '8080'
     ports:
@@ -75,6 +76,25 @@ services:
       timeout: 3s
       retries: 10
       start_period: 180s
+
+  # Imports scanned ETS books (OCR). Polls the import_* tables; see docs/ocr-worker.md.
+  ocr-worker:
+    build:
+      context: .
+      dockerfile: infra/docker/ocr-worker.Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-msnhung}:${POSTGRES_PASSWORD:-msnhung-dev}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
+      TEST_DATABASE_URL: postgres://${POSTGRES_USER:-msnhung}:${POSTGRES_PASSWORD:-msnhung-dev}@postgres:5432/msnhung_test?sslmode=disable
+      S3_ENDPOINT: s3:8333
+      PYTHONUNBUFFERED: '1'
+    volumes:
+      - ./apps/ocr-worker:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
 
   web:
     build:

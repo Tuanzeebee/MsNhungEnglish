@@ -23,6 +23,7 @@ import (
 	"msnhung/api/internal/config"
 	"msnhung/api/internal/exam"
 	"msnhung/api/internal/httpx"
+	"msnhung/api/internal/importer"
 	"msnhung/api/internal/lead"
 	"msnhung/api/internal/storage"
 	"msnhung/api/internal/store"
@@ -68,6 +69,7 @@ func (a *App) Router() (http.Handler, error) {
 	authH := auth.NewHandler(a.Auth, a.Config.CookieSecure)
 	examH := exam.NewHandler(a.Exams)
 	attemptH := attempt.NewHandler(a.Attempts)
+	importH := importer.NewHandler(importer.NewService(a.Pool, a.Exams, uploads, a.Config.GeminiEnabled), a.Exams)
 	leadH := lead.NewHandler(store.New(a.Pool), a.Config.SMTP)
 	staff := auth.Require(user.RoleTeacher, user.RoleAdmin)
 	signedIn := auth.Require()
@@ -120,6 +122,17 @@ func (a *App) Router() (http.Handler, error) {
 			r.Delete("/exams/{id}", examH.Delete)
 			r.Get("/manage/exams/{id}", examH.GetFull)
 			r.Post("/uploads/presign", uploads.Presign)
+
+			r.Get("/imports", importH.List)
+			r.Post("/imports", importH.Create)
+			r.Get("/imports/{id}", importH.Get)
+			r.Post("/imports/{id}/publish-clean", importH.PublishClean)
+			r.Get("/import-drafts/{id}", importH.GetDraft)
+			r.Put("/import-drafts/{id}", importH.SaveDraft)
+			r.Post("/import-drafts/{id}/retry", importH.Retry)
+			r.Post("/import-drafts/{id}/gemini", importH.Gemini)
+			r.Post("/import-drafts/{id}/recrop", importH.Recrop)
+			r.Post("/import-drafts/{id}/publish", importH.Publish)
 		})
 	})
 

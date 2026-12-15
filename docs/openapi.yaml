@@ -23,6 +23,8 @@ tags:
   - name: vocab
   - name: leads
   - name: uploads
+  - name: imports
+    description: Nhập sách đề ETS (giáo viên). ocr-worker xử lý nền, xem docs/ocr-worker.md.
 
 security:
   - bearerAuth: []
@@ -428,6 +430,200 @@ paths:
               schema: { $ref: '#/components/schemas/PresignResponse' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/imports:
+    get:
+      tags: [imports]
+      operationId: listImports
+      summary: Danh sách sách đề đã tải lên (giáo viên)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [imports]
+      operationId: createImport
+      summary: Tạo một lượt nhập sách (sau khi đã tải mọi file lên S3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportCreate' }
+      responses:
+        '201':
+          description: Đã xếp hàng cho ocr-worker
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportBook' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/imports/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [imports]
+      operationId: getImport
+      summary: Một sách đề kèm trạng thái từng test
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportBook' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/imports/{id}/publish-clean:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: publishCleanDrafts
+      summary: Đăng mọi bản nháp đã sẵn sàng và không còn chỗ cần xem
+      responses:
+        '200':
+          description: Id các bản nháp đã đăng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [published]
+                properties:
+                  published: { type: array, items: { type: integer, format: int64 } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/import-drafts/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [imports]
+      operationId: getImportDraft
+      summary: Bản nháp đề của một test (có đáp án)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [imports]
+      operationId: saveImportDraft
+      summary: Lưu chỉnh sửa của giáo viên
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportDraftSave' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/import-drafts/{id}/retry:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: retryImportDraft
+      summary: Chạy lại OCR cho test này
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/import-drafts/{id}/gemini:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: geminiImportDraft
+      summary: Nhờ Gemini sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có GEMINI_API_KEY)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [fix, translate] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/import-drafts/{id}/recrop:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: recropImportDraft
+      summary: Cắt lại một vùng ảnh từ ảnh trang gốc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_index, box]
+              additionalProperties: false
+              properties:
+                source_index: { type: integer, minimum: 0 }
+                box:
+                  type: array
+                  description: '[x, y, w, h] theo pixel của ảnh trang'
+                  minItems: 4
+                  maxItems: 4
+                  items: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/import-drafts/{id}/publish:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: publishImportDraft
+      summary: Đăng bản nháp thành đề thi (kiểm tra như khi tạo đề)
+      responses:
+        '201':
+          description: Đề đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FullExam' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
 components:
@@ -977,7 +1173,17 @@ components:
       properties:
         content_type:
           type: string
-          enum: [audio/mpeg, audio/mp4, audio/wav, image/jpeg, image/png, image/webp]
+          enum:
+            [
+              audio/mpeg,
+              audio/mp4,
+              audio/wav,
+              image/jpeg,
+              image/png,
+              image/webp,
+              application/pdf,
+              application/zip,
+            ]
     PresignResponse:
       type: object
       required: [upload_url, public_url, key, expires_at]
@@ -986,3 +1192,146 @@ components:
         public_url: { type: string }
         key: { type: string }
         expires_at: { type: string, format: date-time }
+
+    ImportFile:
+      type: object
+      required: [path, key, size]
+      properties:
+        path: { type: string, description: 'Đường dẫn trong thư mục đã chọn' }
+        key: { type: string, description: 'Khóa S3 (uploads/...); rỗng với file không tải lên' }
+        size: { type: integer, format: int64 }
+        sha256: { type: string, description: 'Do worker điền' }
+        kind:
+          type: string
+          description: 'Do worker điền: exam_pdf, key_listening, key_reading, transcript, solution_lc, solution_rc, audio'
+        test_no: { type: integer, description: 'Do worker điền (0 = dùng chung cả sách)' }
+    ImportCreate:
+      type: object
+      required: [title, files]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        auto_gemini: { type: boolean, default: false }
+        files:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            type: object
+            required: [path, key, size]
+            additionalProperties: false
+            properties:
+              path: { type: string }
+              key: { type: string }
+              size: { type: integer, format: int64 }
+    ImportStatus:
+      type: string
+      enum: [queued, running, ready, failed]
+    ImportDraftStatus:
+      type: string
+      enum: [queued, running, ready, failed, gemini_queued, gemini_running, published]
+    ImportBook:
+      type: object
+      required: [id, title, status, auto_gemini, files, unrecognized, error, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/ImportStatus' }
+        auto_gemini: { type: boolean }
+        files: { type: array, items: { $ref: '#/components/schemas/ImportFile' } }
+        unrecognized:
+          type: array
+          description: 'Đường dẫn file không phân loại được'
+          items: { type: string }
+        error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        drafts:
+          type: array
+          description: 'Chỉ có ở GET /v1/imports/{id}'
+          items: { $ref: '#/components/schemas/ImportDraftSummary' }
+    ImportList:
+      type: object
+      required: [gemini_enabled, books]
+      properties:
+        gemini_enabled:
+          { type: boolean, description: 'false khi chưa có GEMINI_API_KEY: ẩn mọi nút AI' }
+        books: { type: array, items: { $ref: '#/components/schemas/ImportBook' } }
+    ImportDraftSummary:
+      type: object
+      required: [id, test_no, status, progress, flag_count, error, exam_id]
+      properties:
+        id: { type: integer, format: int64 }
+        test_no: { type: integer }
+        status: { $ref: '#/components/schemas/ImportDraftStatus' }
+        progress: { type: integer, description: '0–100' }
+        flag_count: { type: integer, description: 'Số chỗ cần giáo viên xem' }
+        error: { type: [string, 'null'] }
+        exam_id: { type: [integer, 'null'], format: int64 }
+    ImportFlag:
+      type: object
+      required: [path, kind, message]
+      properties:
+        path: { type: string, description: 'Ví dụ sections[3].questions[1]' }
+        kind:
+          type: string
+          enum:
+            [
+              low_conf,
+              answer_mismatch,
+              answer_missing,
+              missing_question,
+              option_count,
+              missing_photo,
+              missing_audio_mark,
+              missing_file,
+            ]
+        message: { type: string }
+    ImportNote:
+      type: object
+      required: [path, text]
+      properties:
+        path: { type: string }
+        text: { type: string }
+    ImportSource:
+      type: object
+      required: [section, question, kind, page_key, box]
+      properties:
+        section: { type: integer }
+        question: { type: [integer, 'null'] }
+        image:
+          {
+            type: [integer, 'null'],
+            description: 'Chỉ số trong image_urls của nhóm câu (ảnh/bài đọc)',
+          }
+        kind: { type: string, enum: [photo, passage, question] }
+        page_key: { type: string, description: 'Ảnh trang JPEG 200 dpi trên S3' }
+        box: { type: array, items: { type: integer }, minItems: 4, maxItems: 4 }
+    ImportDraftContent:
+      type: object
+      required: [exam, sources]
+      properties:
+        exam: { $ref: '#/components/schemas/ExamInput' }
+        sources: { type: array, items: { $ref: '#/components/schemas/ImportSource' } }
+    ImportDraft:
+      type: object
+      required: [id, book_id, test_no, status, draft, flags, notes, error, exam_id]
+      properties:
+        id: { type: integer, format: int64 }
+        book_id: { type: integer, format: int64 }
+        test_no: { type: integer }
+        status: { $ref: '#/components/schemas/ImportDraftStatus' }
+        draft:
+          oneOf:
+            - $ref: '#/components/schemas/ImportDraftContent'
+            - type: 'null'
+        flags: { type: array, items: { $ref: '#/components/schemas/ImportFlag' } }
+        notes: { type: array, items: { $ref: '#/components/schemas/ImportNote' } }
+        error: { type: [string, 'null'] }
+        exam_id: { type: [integer, 'null'], format: int64 }
+    ImportDraftSave:
+      type: object
+      required: [draft, flags]
+      additionalProperties: false
+      properties:
+        draft: { $ref: '#/components/schemas/ImportDraftContent' }
+        flags: { type: array, items: { $ref: '#/components/schemas/ImportFlag' } }

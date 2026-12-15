@@ -67,6 +67,35 @@ type ExamSection struct {
 	Transcript   string
 }
 
+type ImportBook struct {
+	ID           int64
+	Title        string
+	Status       string
+	AutoGemini   bool
+	Files        []byte
+	Unrecognized []byte
+	Error        *string
+	CreatedBy    *int64
+	CreatedAt    time.Time
+	HeartbeatAt  *time.Time
+}
+
+type ImportDraft struct {
+	ID           int64
+	BookID       int64
+	TestNo       int32
+	Status       string
+	GeminiAction *string
+	Progress     int32
+	Draft        []byte
+	Flags        []byte
+	Notes        []byte
+	Error        *string
+	HeartbeatAt  *time.Time
+	ExamID       *int64
+	UpdatedAt    time.Time
+}
+
 type Lead struct {
 	ID        int64
 	Name      string

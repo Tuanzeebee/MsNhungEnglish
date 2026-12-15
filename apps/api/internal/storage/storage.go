@@ -2,6 +2,8 @@
 package storage
 
 import (
+	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -25,10 +27,14 @@ var allowedTypes = map[string]string{
 	"image/jpeg": ".jpg",
 	"image/png":  ".png",
 	"image/webp": ".webp",
+	// ETS book import (/quan-tri/nhap-de): scanned PDFs and zipped folders.
+	"application/pdf": ".pdf",
+	"application/zip": ".zip",
 }
 
 type Handler struct {
-	client    *minio.Client
+	client    *minio.Client // signs browser URLs (Endpoint)
+	internal  *minio.Client // server-side Get/Put (InternalEndpoint)
 	bucket    string
 	publicURL string
 }
@@ -36,15 +42,47 @@ type Handler struct {
 // NewHandler builds the client without contacting the server (region is fixed, so presigning
 // never needs a network round trip). The bucket itself is created by the dev s3 container (infra/docker/s3/entrypoint.sh).
 func NewHandler(cfg config.S3) (*Handler, error) {
-	c, err := minio.New(cfg.Endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: cfg.UseSSL,
-		Region: "us-east-1",
-	})
+	newClient := func(endpoint string) (*minio.Client, error) {
+		return minio.New(endpoint, &minio.Options{
+			Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
+			Secure: cfg.UseSSL,
+			Region: "us-east-1",
+		})
+	}
+	c, err := newClient(cfg.Endpoint)
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{client: c, bucket: cfg.Bucket, publicURL: strings.TrimSuffix(cfg.PublicURL, "/")}, nil
+	internal := c
+	if cfg.InternalEndpoint != "" && cfg.InternalEndpoint != cfg.Endpoint {
+		if internal, err = newClient(cfg.InternalEndpoint); err != nil {
+			return nil, err
+		}
+	}
+	return &Handler{client: c, internal: internal, bucket: cfg.Bucket, publicURL: strings.TrimSuffix(cfg.PublicURL, "/")}, nil
+}
+
+// Get reads a whole object (page images for re-cropping, a few MB at most).
+func (h *Handler) Get(ctx context.Context, key string) ([]byte, error) {
+	obj, err := h.internal.GetObject(ctx, h.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = obj.Close() }()
+	var buf bytes.Buffer
+	if _, err := buf.ReadFrom(obj); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// Put stores data under key and returns its public URL.
+func (h *Handler) Put(ctx context.Context, key string, data []byte, contentType string) (string, error) {
+	_, err := h.internal.PutObject(ctx, h.bucket, key, bytes.NewReader(data), int64(len(data)), minio.PutObjectOptions{ContentType: contentType})
+	if err != nil {
+		return "", err
+	}
+	return h.publicURL + "/" + key, nil
 }
 
 type presignRequest struct {
@@ -66,7 +104,7 @@ func (h *Handler) Presign(w http.ResponseWriter, r *http.Request) {
 	}
 	ext, ok := allowedTypes[req.ContentType]
 	if !ok {
-		httpx.ValidationError(w, map[string]string{"content_type": "Chỉ nhận audio (mp3, m4a, wav) hoặc ảnh (jpg, png, webp)."})
+		httpx.ValidationError(w, map[string]string{"content_type": "Chỉ nhận audio (mp3, m4a, wav), ảnh (jpg, png, webp), PDF hoặc file .zip."})
 		return
 	}
 	b := make([]byte, 12)
