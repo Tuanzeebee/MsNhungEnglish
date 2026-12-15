@@ -65,8 +65,27 @@ def test_finish_and_fail(conn):
     db.finish_draft(conn, d, {"exam": {}}, [{"path": "", "kind": "missing_file", "message": "x"}], [])
     row = conn.execute("SELECT status, progress, draft, flags FROM import_drafts WHERE id = %s", (d,)).fetchone()
     assert row[0] == "ready" and row[1] == 100 and row[2] == {"exam": {}} and row[3][0]["kind"] == "missing_file"
-    db.fail_draft(conn, d, "Lỗi thử")
-    assert conn.execute("SELECT status, error FROM import_drafts WHERE id = %s", (d,)).fetchone() == ("failed", "Lỗi thử")
+    d2 = make_draft(conn, 2)
+    db.claim_draft(conn)
+    db.fail_draft(conn, d2, "Lỗi thử")
+    assert conn.execute("SELECT status, error FROM import_drafts WHERE id = %s", (d2,)).fetchone() == ("failed", "Lỗi thử")
+
+
+def test_a_worker_that_lost_its_job_writes_nothing(conn):
+    """Worker A hangs past the stale limit, B reclaims and finishes, the teacher publishes: A's late
+    writes must not reset the published draft."""
+    d = make_draft(conn, 1)
+    db.claim_draft(conn)
+    conn.execute("UPDATE import_drafts SET status = 'published', draft = '{\"teacher\": true}' WHERE id = %s", (d,))
+    with pytest.raises(db.JobLost):
+        db.heartbeat(conn, d, 50)
+    db.finish_draft(conn, d, {"exam": {}}, [], [])
+    db.fail_draft(conn, d, "late")
+    assert conn.execute("SELECT status, draft, error FROM import_drafts WHERE id = %s", (d,)).fetchone() == (
+        "published",
+        {"teacher": True},
+        None,
+    )
 
 
 def test_claim_book(conn):

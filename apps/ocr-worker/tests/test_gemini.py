@@ -48,7 +48,7 @@ def draft_with_flagged_question():
         "exam": {"sections": [{"part": 5, "questions": [q("She ___ to work.", ["go", "goes", "gone", "going"], 1)]}]},
         "sources": [{"section": 0, "question": 0, "image": None, "kind": "question", "page_key": "imports/p.jpg", "box": [0, 0, 9, 9]}],
     }
-    flags = [{"path": "sections[0].questions[0]", "kind": "low_conf", "message": "x"}]
+    flags = [{"path": "sections[0].questions[0]", "kind": "low_conf", "message": "Câu 101: chữ OCR chưa rõ, cô xem lại với ảnh gốc."}]
     return draft, flags
 
 
@@ -64,14 +64,44 @@ def test_fix_keeps_flag_on_error():
     assert notes == [{"path": "sections[0].questions[0]", "text": "Gemini chưa kiểm tra được"}]
 
 
-def test_fix_applies_and_clears_flag():
-    draft, flags = draft_with_flagged_question()
+def fix_with(reply, flags=None):
+    draft, default = draft_with_flagged_question()
+    flags = default if flags is None else flags
     notes = []
-    fixed = {"prompt": "She ___ to work every day.", "options": ["go", "goes", "gone", "going"], "answer": "B"}
-    gemini.run_fix(draft, flags, notes, crop=lambda key, box: b"jpg", call=lambda parts, schema: fixed)
+    gemini.run_fix(draft, flags, notes, crop=lambda key, box: b"jpg", call=lambda parts, schema: reply)
+    return draft["exam"]["sections"][0]["questions"][0], flags, notes
+
+
+def test_fix_clears_the_ocr_flag_when_gemini_confirms():
+    question, flags, notes = fix_with({"prompt": "She ___ to work.", "options": ["go", "goes", "gone", "going"], "answer": "B"})
     assert flags == []
-    assert draft["exam"]["sections"][0]["questions"][0]["prompt"] == "She ___ to work every day."
+    assert notes[0]["text"] == "Gemini đã kiểm tra: không thấy lỗi"
+
+
+def test_fix_applies_a_text_change_but_keeps_the_flag_for_the_teacher():
+    question, flags, notes = fix_with({"prompt": "She ___ to work every day.", "options": ["go", "goes", "gone", "going"], "answer": "B"})
+    assert question["prompt"] == "She ___ to work every day."
+    assert len(flags) == 1
     assert notes[0]["text"].startswith("Gemini đã sửa:")
+
+
+def test_fix_never_changes_the_answer_or_clears_answer_flags():
+    answer_flags = [
+        {"path": "sections[0].questions[0]", "kind": "answer_mismatch", "message": "Câu 101: bảng đáp án ghi B, lời giải ghi C."},
+        {"path": "sections[0].questions[0]", "kind": "low_conf", "message": "Đáp án chỉ có 1 nguồn"},
+        {"path": "sections[0].questions[0]", "kind": "low_conf", "message": "Câu 101: số câu trên đề đọc không rõ, máy đoán là câu 101. Cô kiểm tra số câu và đáp án."},
+    ]
+    question, flags, notes = fix_with({"prompt": "She ___ to work.", "options": ["go", "goes", "gone", "going"], "answer": "C"}, list(answer_flags))
+    assert [o["is_correct"] for o in question["options"]] == [False, True, False, False]
+    assert flags == answer_flags
+    assert "Gemini nghĩ đáp án là C" in notes[0]["text"]
+
+
+def test_fix_rejects_a_reply_with_the_wrong_number_of_options():
+    question, flags, notes = fix_with({"prompt": "She ___ to work.", "options": ["go", "goes", "gone"], "answer": "B"})
+    assert len(question["options"]) == 4
+    assert len(flags) == 1
+    assert notes == [{"path": "sections[0].questions[0]", "text": "Gemini chưa kiểm tra được"}]
 
 
 def test_translate_writes_explanations():

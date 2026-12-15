@@ -69,8 +69,9 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
             else:
                 prompt = q.prompt or (f"Chọn đáp án cho chỗ trống số {q.number}." if g.part == 6 else "")
                 contents = q.options
-                if len(contents) != 4:
-                    flag(path, "option_count", f"Câu {q.number}: tách được {len(contents)} lựa chọn, cần 4.")
+                if len(contents) != 4 or "" in contents:
+                    found = sum(bool(c) for c in contents)
+                    flag(path, "option_count", f"Câu {q.number}: tách được {found} lựa chọn, cần 4.")
             answer = answers.get(q.number)
             section["questions"].append({
                 "prompt": prompt,

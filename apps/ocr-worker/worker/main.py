@@ -154,6 +154,8 @@ def run_once(conn):
     if job:
         try:
             process_draft(conn, job)
+        except db.JobLost:
+            log.info("draft %s is no longer running here (reclaimed, retried or published): dropped", job["id"])
         except Exception:
             log.error("draft %s failed:\n%s", job["id"], traceback.format_exc())
             db.fail_draft(conn, job["id"], "Xử lý đề bị lỗi. Bấm Chạy lại; nếu vẫn lỗi, báo cho kỹ thuật.")

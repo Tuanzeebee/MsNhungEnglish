@@ -67,3 +67,11 @@ def test_build_draft_flags_guessed_number():
     g = Group(part=5, first=101, last=101, header="", passage_lines=[], questions=[q])
     _, flags = build_draft(3, "[Dữ liệu mẫu]", [g], {101: "A"}, {}, {}, None, [], [], {})
     assert any(f["path"] == "sections[0].questions[0]" and f["kind"] == "low_conf" and "đoán" in f["message"] for f in flags)
+
+
+def test_build_draft_flags_an_empty_option_slot():
+    gs = groups()
+    gs[1].questions[0] = q(101, "She ___ to work.", ["", "goes", "going", "gone"])
+    draft, flags = build_draft(3, "B", gs, {101: "B"}, {}, {}, None, [], [], {})
+    assert [o["is_correct"] for o in draft["exam"]["sections"][1]["questions"][0]["options"]] == [False, True, False, False]
+    assert any(f["kind"] == "option_count" and "3 lựa chọn" in f["message"] for f in flags)

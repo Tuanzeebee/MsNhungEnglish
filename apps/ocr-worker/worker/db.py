@@ -4,6 +4,14 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 STALE = "interval '10 minutes'"  # a running job without a heartbeat this long is reclaimed
+# Writes after a claim only touch a draft that is still running, so a worker that hung past STALE cannot
+# overwrite the teacher's edits or un-publish a draft. ponytail: a second worker that reclaimed the same
+# still-running draft can still race it; add a claim token if more than one worker replica ever runs.
+RUNNING = "status IN ('running', 'gemini_running')"
+
+
+class JobLost(Exception):
+    """The draft is no longer running (reclaimed, retried or published): stop working on it."""
 
 
 def _claim(conn, sql):
@@ -35,19 +43,21 @@ def claim_draft(conn):
 
 
 def heartbeat(conn, draft_id, progress):
-    conn.execute("UPDATE import_drafts SET heartbeat_at = now(), progress = %s WHERE id = %s", (progress, draft_id))
+    cur = conn.execute(f"UPDATE import_drafts SET heartbeat_at = now(), progress = %s WHERE id = %s AND {RUNNING}", (progress, draft_id))
+    if cur.rowcount == 0:
+        raise JobLost(draft_id)
 
 
 def finish_draft(conn, draft_id, draft, flags, notes):
     conn.execute(
         """UPDATE import_drafts SET status = 'ready', progress = 100, error = NULL, gemini_action = NULL,
-             draft = %s, flags = %s, notes = %s, updated_at = now() WHERE id = %s""",
+             draft = %s, flags = %s, notes = %s, updated_at = now() WHERE id = %s AND """ + RUNNING,
         (Jsonb(draft) if draft is not None else None, Jsonb(flags), Jsonb(notes), draft_id),
     )
 
 
 def fail_draft(conn, draft_id, message):
-    conn.execute("UPDATE import_drafts SET status = 'failed', error = %s, updated_at = now() WHERE id = %s", (message, draft_id))
+    conn.execute(f"UPDATE import_drafts SET status = 'failed', error = %s, updated_at = now() WHERE id = %s AND {RUNNING}", (message, draft_id))
 
 
 def get_book(conn, book_id):

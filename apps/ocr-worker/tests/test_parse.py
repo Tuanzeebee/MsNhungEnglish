@@ -217,3 +217,17 @@ def test_parse_two_misread_hundreds_in_a_row_confirm_each_other():
     lines += question(155, 100, 1100)
     got = {q.number: q.guessed for g in parse_questions(lines, W) for q in g.questions}
     assert got == {150: False, 151: False, 152: False, 153: False, 154: False, 155: False}
+
+
+def test_parse_keeps_each_option_in_its_letter_slot():
+    """OCR missed the "(A)" line: the key letter must still point at the right text."""
+    lines = [
+        L("101. She ------- to work by train.", 100, 300),
+        L("(B) goes", 150, 340),
+        L("(C) going", 150, 375),
+        L("(D) gone", 150, 410),
+        L("102. The report ------- on Friday.", 100, 500),
+        *options(150, 540, ["was sent", "sending", "sends", "to send"]),
+    ]
+    q = parse_questions(lines, W)[0].questions[0]
+    assert q.options == ["", "goes", "going", "gone"]

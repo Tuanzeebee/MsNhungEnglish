@@ -88,6 +88,6 @@ Một Test audio ~45 phút mất khoảng 5–15 phút CPU tuỳ máy.
 
 Đặt `GEMINI_API_KEY` (và tuỳ chọn `GEMINI_MODEL`, mặc định `gemini-2.5-flash`) trong `.env` của API và worker. Không có khóa thì mọi nút AI bị ẩn.
 
-- **Gemini kiểm tra**: với mỗi câu có cờ OCR/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ OCR hiện tại; Gemini trả lại câu đã sửa. Thành công thì cờ của câu được gỡ và có ghi chú "Gemini đã sửa: …" để cô xem lại; lỗi thì giữ cờ và ghi "Gemini chưa kiểm tra được".
+- **Gemini kiểm tra**: với mỗi câu có cờ OCR/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ OCR hiện tại. Chữ Gemini sửa được áp vào câu, kèm ghi chú "Gemini đã sửa: …", nhưng cờ vẫn giữ để cô xem lại. Gemini không bao giờ đổi đáp án (ảnh không có audio/đoạn văn); nếu Gemini nghĩ khác thì ghi chú "Gemini nghĩ đáp án là X". Chỉ khi Gemini không sửa gì và đồng ý đáp án thì cờ "chữ OCR chưa rõ"/số lựa chọn mới được gỡ; cờ về đáp án luôn giữ. Gemini trả sai số lựa chọn hoặc lỗi mạng thì giữ nguyên câu và ghi "Gemini chưa kiểm tra được".
 - **Dịch lời giải**: với từng nhóm câu, Gemini viết lời giải tiếng Việt (dựa trên transcript hoặc đoạn văn và đáp án đúng) vào ô lời giải, ghi chú "Đã dịch bằng Gemini — cần duyệt".
 - Tick "tự chạy Gemini" khi tải sách thì bước kiểm tra chạy ngay sau OCR.

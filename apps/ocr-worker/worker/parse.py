@@ -162,11 +162,22 @@ class _Builder:
         self.lines.append(line)
         self.open = (kind, x, line)
 
+    def _slots(self):
+        """Texts in their letter's slot ("" where OCR missed a letter), so the key letter points at the
+        right text. Letters out of order (OCR noise) keep the reading order."""
+        idx = ["ABCD".find(letter) for letter, _ in self.options]
+        if any(i < 0 for i in idx) or idx != sorted(set(idx)):
+            return [t for _, t in self.options]
+        slots = [""] * (idx[-1] + 1 if idx else 0)
+        for i, (_, t) in zip(idx, self.options):
+            slots[i] = t
+        return slots
+
     def build(self):
         return ParsedQuestion(
             number=self.number,
             prompt=" ".join(self.prompt).strip(),
-            options=[t for _, t in self.options],
+            options=self._slots(),
             min_conf=min(x.conf for x in self.lines),
             lines=self.lines,
             guessed=self.guessed,

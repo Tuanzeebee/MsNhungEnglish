@@ -12,7 +12,8 @@ import httpx
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 RETRY_WAITS = (2, 8)  # seconds before the 2nd and 3rd attempt (429 / 5xx only)
-FIX_KINDS = {"low_conf", "answer_mismatch", "answer_missing", "option_count"}
+FIX_KINDS = {"low_conf", "answer_mismatch", "answer_missing", "option_count"}  # questions shown to Gemini
+OCR_TEXT_FLAG = "chữ OCR chưa rõ"  # the only low_conf message Gemini may clear (draft.py)
 LETTERS = "ABCD"
 
 FIX_SCHEMA = {
@@ -27,8 +28,8 @@ FIX_SCHEMA = {
 FIX_PROMPT = (
     "The image is one question from a TOEIC test book. The JSON is the same question read by OCR and may "
     "contain OCR mistakes. Correct the prompt and the options so they match the image exactly; do not "
-    "rephrase anything. Keep the option order. 'answer' is the letter of the correct option: keep the "
-    "current one unless it is clearly wrong or missing.\n"
+    "rephrase anything. Keep the option order and return every option of the image. 'answer' is the "
+    "letter you think is correct.\n"
 )
 TRANSLATE_SCHEMA = {
     "type": "object",
@@ -83,8 +84,10 @@ def diff_note(old, new):
     return "Gemini đã sửa: " + ", ".join(changes[:3]) if changes else None
 
 
-def fix_question(image_jpeg, question, call=call_gemini):
-    """(corrected question, note or None). The explanation is kept."""
+def fix_question(image_jpeg, question, call=call_gemini, n_options=4):
+    """(question with Gemini's text, note or None, Gemini's answer letter). The answer and the explanation
+    are kept: the crop has no audio or passage, so Gemini's letter is only reported. A reply without
+    exactly n_options options raises."""
     current = {"prompt": question["prompt"], "options": [o["content"] for o in question["options"]], "answer": _answer(question)}
     out = call(
         [
@@ -93,15 +96,14 @@ def fix_question(image_jpeg, question, call=call_gemini):
         ],
         FIX_SCHEMA,
     )
-    options = [str(o) for o in out["options"]][:4] or current["options"]
+    if len(out["options"]) != n_options:
+        raise ValueError(f"Gemini returned {len(out['options'])} options, expected {n_options}")
     new = {
         **question,
         "prompt": str(out["prompt"]),
-        "options": [{"content": c, "is_correct": LETTERS[i] == out.get("answer")} for i, c in enumerate(options)],
+        "options": [{"content": str(c), "is_correct": LETTERS[i] == current["answer"]} for i, c in enumerate(out["options"])],
     }
-    if not any(o["is_correct"] for o in new["options"]):  # Gemini named no valid option: keep the old answer
-        new["options"] = [{**o, "is_correct": LETTERS[i] == current["answer"]} for i, o in enumerate(new["options"])]
-    return new, diff_note(question, new)
+    return new, diff_note(question, new), out.get("answer")
 
 
 def _indexes(path):
@@ -109,8 +111,9 @@ def _indexes(path):
 
 
 def run_fix(draft, flags, notes, crop, call=call_gemini, tick=lambda: None):
-    """Asks Gemini about every question with a fixable flag. Success: the question is replaced, its flags
-    are cleared and a note says what changed. Failure: flags stay, note "Gemini chưa kiểm tra được".
+    """Asks Gemini about every flagged question. Gemini's text corrections are applied and noted; flags
+    stay for the teacher. Only when Gemini changes nothing and agrees with the answer are the OCR-text
+    and option-count flags cleared; answer flags never are. Failure: note "Gemini chưa kiểm tra được".
     crop(page_key, box) -> JPEG bytes of the question's area on the page scan."""
     sections = draft["exam"]["sections"]
     src = {(s["section"], s["question"]): s for s in draft.get("sources", []) if s.get("kind") == "question"}
@@ -121,15 +124,25 @@ def run_fix(draft, flags, notes, crop, call=call_gemini, tick=lambda: None):
         if not s or si >= len(sections) or qi >= len(sections[si]["questions"]):
             continue  # no scan of this question (Part 1-2): nothing to show Gemini
         try:
-            new, note = fix_question(crop(s["page_key"], s["box"]), sections[si]["questions"][qi], call)
+            n = 3 if sections[si].get("part") == 2 else 4
+            new, note, letter = fix_question(crop(s["page_key"], s["box"]), sections[si]["questions"][qi], call, n)
         except Exception:
             notes.append({"path": path, "text": "Gemini chưa kiểm tra được"})
             continue
         finally:
             tick()
         sections[si]["questions"][qi] = new
-        flags[:] = [f for f in flags if not (f["path"] == path and f["kind"] in FIX_KINDS)]
-        notes.append({"path": path, "text": note or "Gemini đã kiểm tra: không thấy lỗi"})
+        agrees = letter == _answer(new)
+        if note is None and agrees:
+            flags[:] = [f for f in flags if not (f["path"] == path and _text_flag(f))]
+        text = note or "Gemini đã kiểm tra: không thấy lỗi"
+        if not agrees:
+            text = (note + "; " if note else "") + f"Gemini nghĩ đáp án là {letter or '?'}, cô kiểm tra lại"
+        notes.append({"path": path, "text": text})
+
+
+def _text_flag(f):
+    return f["kind"] == "option_count" or (f["kind"] == "low_conf" and OCR_TEXT_FLAG in f["message"])
 
 
 def translate_group(context, questions, call=call_gemini):
