@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Làm bài thi - Ms.Nhung English</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tw-config.js"></script>
+  <link rel="stylesheet" href="assets/css/site.css" />
+</head>
+<body class="bg-brand-soft antialiased min-h-screen flex flex-col">
+  <!-- Thanh trên gọn khi làm bài -->
+  <header class="sticky top-0 z-40 bg-white shadow-[0_1px_3px_rgba(0,0,0,.08)]">
+    <div class="mx-auto max-w-site px-4 h-14 flex items-center gap-4">
+      <a href="phong-thi.html" class="text-brand-ink font-bold text-[14px] inline-flex items-center gap-1 shrink-0">‹ <span class="hidden sm:inline">Phòng thi</span></a>
+      <p id="examTitle" class="flex-1 text-center font-extrabold text-brand-ink truncate"></p>
+      <div id="timerBox" class="hidden items-center gap-2 shrink-0">
+        <span class="inline-flex items-center gap-1.5 bg-brand-sky text-brand font-extrabold rounded-md px-3 h-9 tabular-nums">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>
+          <span id="timer">00:00</span>
+        </span>
+        <button id="submitTop" class="h-9 px-4 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">Nộp bài</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 px-4 py-8">
+    <!-- 1. Màn hình bắt đầu -->
+    <section id="intro" class="mx-auto max-w-[640px] bg-white rounded-2xl shadow-sm overflow-hidden text-center">
+      <div class="relative h-[170px]"><img id="introImg" alt="" class="w-full h-full object-cover" /><div class="absolute inset-0 bg-gradient-to-t from-white via-white/10 to-transparent"></div></div>
+      <div class="px-6 pb-8 sm:px-10 sm:pb-10 -mt-6 relative">
+      <span class="inline-block bg-brand-sky text-brand text-[12px] font-bold rounded px-2 py-1" id="introSkill"></span>
+      <h1 id="introTitle" class="mt-3 text-[26px] sm:text-[30px] font-extrabold text-brand-ink leading-tight"></h1>
+      <div class="mt-6 grid grid-cols-3 gap-3 text-brand-ink">
+        <div class="rounded-xl bg-brand-soft p-4"><p class="text-[24px] font-extrabold text-brand" id="introQ"></p><p class="text-[13px]">câu hỏi</p></div>
+        <div class="rounded-xl bg-brand-soft p-4"><p class="text-[24px] font-extrabold text-brand" id="introM"></p><p class="text-[13px]">phút</p></div>
+        <div class="rounded-xl bg-brand-soft p-4"><p class="text-[24px] font-extrabold text-brand" id="introL"></p><p class="text-[13px]">trình độ</p></div>
+      </div>
+      <ul class="mt-6 text-left text-[14px] text-body space-y-2 bg-gray-50 rounded-xl p-4">
+        <li>• Đồng hồ bắt đầu chạy khi bấm <b>Bắt đầu làm bài</b>, hết giờ bài sẽ tự nộp.</li>
+        <li>• Có thể chuyển qua lại giữa các câu và <b>đánh dấu</b> câu chưa chắc để xem lại.</li>
+        <li>• Nộp bài xong sẽ có điểm ngay và giải thích chi tiết từng câu.</li>
+      </ul>
+      <button id="startBtn" class="mt-8 h-12 px-8 rounded-md bg-brand text-white font-extrabold hover:bg-brand-dark">Bắt đầu làm bài</button>
+      </div>
+    </section>
+
+    <!-- 2. Màn hình làm bài -->
+    <section id="exam" class="hidden mx-auto max-w-site grid lg:grid-cols-[1fr_280px] gap-6 items-start">
+      <div class="space-y-5">
+        <div id="passageBox" class="hidden bg-white rounded-2xl p-6 shadow-sm">
+          <p class="text-[13px] font-bold text-brand uppercase mb-3">Đọc đoạn văn sau</p>
+          <div id="passage" class="whitespace-pre-line text-[15px] leading-7 text-brand-ink"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div class="flex items-center justify-between">
+            <p class="text-[14px] font-bold text-brand">Câu <span id="qNo"></span>/<span id="qTotal"></span></p>
+            <button id="flagBtn" class="text-[13px] font-bold rounded-md px-3 py-1.5 border"><span class="inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>Đánh dấu</span></button>
+          </div>
+          <h2 id="qText" class="mt-4 text-[20px] font-bold text-brand-ink leading-snug"></h2>
+          <div id="opts" class="mt-6 space-y-3"></div>
+          <div class="mt-8 flex justify-between">
+            <button id="prevBtn" class="h-10 px-5 rounded-md border border-brand text-brand font-bold text-[14px] disabled:opacity-40">‹ Câu trước</button>
+            <button id="nextBtn" class="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">Câu tiếp ›</button>
+          </div>
+        </div>
+      </div>
+      <aside class="bg-white rounded-2xl p-5 shadow-sm lg:sticky lg:top-20">
+        <p class="font-extrabold text-brand-ink">Danh sách câu hỏi</p>
+        <p class="text-[13px] text-body mt-1">Đã làm <b id="doneCount">0</b>/<span id="doneTotal"></span></p>
+        <div id="navGrid" class="mt-4 grid grid-cols-6 lg:grid-cols-5 gap-2"></div>
+        <div class="mt-4 flex flex-wrap gap-3 text-[12px] text-body">
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-brand"></span>Đã làm</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded border border-gray-300"></span>Chưa làm</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-400"></span>Đánh dấu</span>
+        </div>
+        <button id="submitSide" class="mt-5 w-full h-10 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">Nộp bài</button>
+      </aside>
+    </section>
+
+    <!-- 3. Kết quả -->
+    <section id="result" class="hidden mx-auto max-w-[860px] space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-10 flex flex-col sm:flex-row items-center gap-8">
+        <div class="relative w-40 h-40 shrink-0">
+          <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#E2F1FF" stroke-width="12"/>
+            <circle id="ring" cx="60" cy="60" r="52" fill="none" stroke="#0E4D8C" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" style="transition: stroke-dashoffset 1s"/>
+          </svg>
+          <div class="absolute inset-0 grid place-items-center text-center"><div><p id="scoreBig" class="text-[34px] font-black text-brand leading-none"></p><p class="text-[12px] text-body mt-1">câu đúng</p></div></div>
+        </div>
+        <div class="flex-1 text-center sm:text-left">
+          <p id="verdict" class="text-[26px] font-extrabold text-brand-ink"></p>
+          <p id="verdictSub" class="mt-2 text-body text-[15px]"></p>
+          <div class="mt-4 flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-1 text-[14px] text-brand-ink">
+            <span class="inline-flex items-center gap-1.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>Thời gian: <b id="usedTime"></b></span><span class="inline-flex items-center gap-1.5 text-green-700"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Đúng: <b id="cCount"></b></span><span class="inline-flex items-center gap-1.5 text-red-600"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>Sai/bỏ trống: <b id="wCount"></b></span>
+          </div>
+          <div class="mt-6 flex flex-wrap justify-center sm:justify-start gap-3">
+            <button onclick="location.reload()" class="h-10 px-5 rounded-md border border-brand text-brand font-bold text-[14px]">Làm lại</button>
+            <a href="phong-thi.html" class="h-10 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]">Làm đề khác</a>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+        <h3 class="text-[20px] font-extrabold text-brand-ink">Xem lại bài làm & giải thích</h3>
+        <div id="review" class="mt-5 space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- Không tìm thấy đề -->
+    <section id="notFound" class="hidden mx-auto max-w-[520px] bg-white rounded-2xl p-10 text-center">
+      <div class="mx-auto w-14 h-14 rounded-full bg-brand-sky text-brand grid place-items-center"><svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div><p class="mt-4 font-bold text-brand-ink">Không tìm thấy đề thi.</p>
+      <a href="phong-thi.html" class="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]">Về phòng thi</a>
+    </section>
+  </main>
+
+  <!-- Hộp xác nhận nộp bài -->
+  <div id="modal" class="hidden fixed inset-0 z-50 bg-black/40 grid place-items-center px-4">
+    <div class="bg-white rounded-2xl p-6 max-w-[380px] w-full text-center">
+      <div class="mx-auto w-14 h-14 rounded-full bg-brand-sky text-brand grid place-items-center"><svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div>
+      <p class="mt-3 text-[18px] font-extrabold text-brand-ink">Nộp bài ngay?</p>
+      <p id="modalMsg" class="mt-2 text-[14px] text-body"></p>
+      <div class="mt-6 flex gap-3">
+        <button id="cancelBtn" class="flex-1 h-10 rounded-md border border-brand text-brand font-bold text-[14px]">Làm tiếp</button>
+        <button id="confirmBtn" class="flex-1 h-10 rounded-md bg-brand text-white font-bold text-[14px]">Nộp bài</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/data.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const id = new URLSearchParams(location.search).get('id') || DEFAULT_EXAMS[0].id;
+    const exam = Store.getExam(id);
+    const L = ['A', 'B', 'C', 'D', 'E', 'F'];
+    let cur = 0, answers = [], flags = [], left = 0, used = 0, tick = null, done = false;
+
+    if (!exam) {
+      $('intro').classList.add('hidden'); $('notFound').classList.remove('hidden');
+    } else {
+      document.title = exam.title + ' - Ms.Nhung English';
+      $('examTitle').textContent = exam.title;
+      $('introTitle').textContent = exam.title;
+      $('introSkill').textContent = exam.skill;
+      $('introQ').textContent = exam.questions.length;
+      $('introM').textContent = exam.minutes;
+      $('introL').textContent = exam.level || '—';
+      $('introImg').src = img(exam.img || COVER_IMG[exam.cover] || 'manHeadphones', 1000);
+      answers = Array(exam.questions.length).fill(null);
+      flags = Array(exam.questions.length).fill(false);
+      left = exam.minutes * 60;
+    }
+
+    const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+
+    $('startBtn').onclick = () => {
+      $('intro').classList.add('hidden');
+      $('exam').classList.remove('hidden');
+      $('timerBox').classList.replace('hidden', 'flex');
+      if (exam.passage) { $('passageBox').classList.remove('hidden'); $('passage').textContent = exam.passage; }
+      $('qTotal').textContent = $('doneTotal').textContent = exam.questions.length;
+      $('timer').textContent = fmt(left);
+      tick = setInterval(() => {
+        left--; used++;
+        $('timer').textContent = fmt(Math.max(left, 0));
+        if (left <= 60) $('timer').parentElement.classList.add('!bg-red-50', '!text-red-600');
+        if (left <= 0) submit();
+      }, 1000);
+      show(0);
+    };
+
+    function show(i) {
+      cur = i;
+      const q = exam.questions[i];
+      $('qNo').textContent = i + 1;
+      $('qText').textContent = q.q;
+      $('opts').innerHTML = q.options.map((o, k) => {
+        const on = answers[i] === k;
+        return `<button data-k="${k}" class="opt w-full text-left flex items-center gap-3 rounded-xl border-2 px-4 py-3 transition ${on ? 'border-brand bg-brand-soft' : 'border-gray-200 hover:border-brand/50'}">
+          <span class="w-8 h-8 shrink-0 rounded-full grid place-items-center font-extrabold text-[14px] ${on ? 'bg-brand text-white' : 'bg-gray-100 text-brand-ink'}">${L[k]}</span>
+          <span class="text-[16px] text-brand-ink font-semibold">${escapeHtml(o)}</span></button>`;
+      }).join('');
+      document.querySelectorAll('.opt').forEach(b => b.onclick = () => { answers[cur] = +b.dataset.k; show(cur); });
+      $('prevBtn').disabled = i === 0;
+      $('nextBtn').textContent = i === exam.questions.length - 1 ? 'Nộp bài' : 'Câu tiếp ›';
+      $('flagBtn').className = 'text-[13px] font-bold rounded-md px-3 py-1.5 border ' + (flags[i] ? 'bg-amber-400 border-amber-400 text-white' : 'border-gray-300 text-body');
+      renderNav();
+    }
+
+    function renderNav() {
+      $('navGrid').innerHTML = exam.questions.map((_, i) => {
+        const cls = flags[i] ? 'bg-amber-400 text-white border-amber-400' : answers[i] !== null ? 'bg-brand text-white border-brand' : 'border-gray-300 text-brand-ink';
+        return `<button data-i="${i}" class="nav h-9 rounded-md border text-[13px] font-bold ${cls} ${i === cur ? 'ring-2 ring-offset-1 ring-brand' : ''}">${i + 1}</button>`;
+      }).join('');
+      document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(+b.dataset.i));
+      $('doneCount').textContent = answers.filter(a => a !== null).length;
+    }
+
+    $('prevBtn').onclick = () => cur > 0 && show(cur - 1);
+    $('nextBtn').onclick = () => cur < exam.questions.length - 1 ? show(cur + 1) : askSubmit();
+    $('flagBtn').onclick = () => { flags[cur] = !flags[cur]; show(cur); };
+    $('submitTop').onclick = $('submitSide').onclick = askSubmit;
+    $('cancelBtn').onclick = () => $('modal').classList.add('hidden');
+    $('confirmBtn').onclick = () => { $('modal').classList.add('hidden'); submit(); };
+
+    function askSubmit() {
+      const blank = answers.filter(a => a === null).length;
+      $('modalMsg').textContent = blank ? `Bạn còn ${blank} câu chưa làm. Câu bỏ trống sẽ tính là sai.` : 'Bạn đã làm hết các câu. Còn ' + fmt(left) + ' thời gian.';
+      $('modal').classList.remove('hidden');
+    }
+
+    function submit() {
+      if (done) return; done = true;
+      clearInterval(tick);
+      const total = exam.questions.length;
+      const correct = exam.questions.filter((q, i) => answers[i] === q.answer).length;
+      Store.addResult({ examId: exam.id, title: exam.title, correct, total, seconds: used, at: Date.now() });
+
+      $('exam').classList.add('hidden'); $('timerBox').classList.replace('flex', 'hidden');
+      $('result').classList.remove('hidden');
+      window.scrollTo(0, 0);
+      const pct = correct / total;
+      $('scoreBig').textContent = `${correct}/${total}`;
+      requestAnimationFrame(() => $('ring').style.strokeDashoffset = 326.7 * (1 - pct));
+      $('verdict').textContent = pct >= .8 ? 'Xuất sắc!' : pct >= .6 ? 'Làm tốt lắm!' : pct >= .4 ? 'Cố lên nhé!' : 'Cần ôn thêm';
+      $('verdictSub').textContent = pct >= .8 ? 'Bạn nắm rất chắc phần này. Thử đề khó hơn nhé!' : 'Xem lại giải thích bên dưới, ghi chú những câu sai và làm lại sau 1-2 ngày.';
+      $('usedTime').textContent = `${Math.floor(used / 60)} phút ${used % 60} giây`;
+      $('cCount').textContent = correct; $('wCount').textContent = total - correct;
+
+      $('review').innerHTML = exam.questions.map((q, i) => {
+        const a = answers[i], ok = a === q.answer;
+        return `<div class="rounded-xl border ${ok ? 'border-green-200' : 'border-red-200'} p-5">
+          <div class="flex items-start gap-3">
+            <span class="shrink-0 w-7 h-7 rounded-full grid place-items-center text-[13px] font-extrabold text-white ${ok ? 'bg-green-500' : 'bg-red-500'}">${i + 1}</span>
+            <p class="font-bold text-brand-ink text-[16px]">${escapeHtml(q.q)}</p>
+          </div>
+          <div class="mt-3 grid sm:grid-cols-2 gap-2 pl-10">
+            ${q.options.map((o, k) => {
+              const c = k === q.answer ? 'bg-green-50 border-green-400 text-green-800' : k === a ? 'bg-red-50 border-red-400 text-red-700 line-through' : 'border-gray-200 text-body';
+              return `<span class="rounded-lg border px-3 py-2 text-[14px] font-semibold ${c}">${L[k]}. ${escapeHtml(o)}</span>`;
+            }).join('')}
+          </div>
+          ${a === null ? '<p class="pl-10 mt-2 text-[13px] text-red-600 font-semibold">Bỏ trống</p>' : ''}
+          ${q.explain ? `<p class="mt-3 ml-10 text-[14px] bg-brand-soft rounded-lg p-3 text-brand-ink"><b>Giải thích:</b> ${escapeHtml(q.explain)}</p>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    // Cảnh báo khi đóng tab giữa chừng
+    window.addEventListener('beforeunload', e => { if (tick && !done) { e.preventDefault(); e.returnValue = ''; } });
+  </script>
+</body>
+</html>

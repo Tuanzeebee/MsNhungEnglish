@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ms.Nhung English - Học tiếng Anh & luyện thi trực tuyến</title>
+  <meta name="description" content="Ms.Nhung English - nền tảng học tiếng Anh, luyện đề và học từ vựng trực tuyến." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tw-config.js"></script>
+  <link rel="stylesheet" href="assets/css/site.css" />
+</head>
+<body class="bg-white antialiased">
+  <div id="site-header"></div>
+
+  <main>
+    <!-- ================= HERO / BANNER ================= -->
+    <section class="relative overflow-hidden bg-gradient-to-br from-[#2B7BE0] via-[#1C66C9] to-[#0E4D8C]">
+      <!-- họa tiết trang trí -->
+      <div class="absolute left-6 top-6 grid grid-cols-4 gap-1.5 opacity-60" aria-hidden="true">
+        <span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+        <span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+        <span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+      </div>
+      <div class="absolute right-8 bottom-8 grid grid-cols-4 gap-1.5 opacity-60" aria-hidden="true">
+        <span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+        <span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span><span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+      </div>
+      <svg class="absolute -left-20 top-10 w-[520px] opacity-20" viewBox="0 0 400 200" fill="none" aria-hidden="true"><path d="M0 150C80 40 160 200 240 90S380 20 400 60" stroke="#fff" stroke-width="2"/><path d="M0 170C90 60 170 220 250 110S390 40 400 80" stroke="#fff" stroke-width="1.5"/></svg>
+      <span class="absolute right-[7%] top-10 w-6 h-6 rounded-full border-2 border-white/60"></span>
+      <span class="absolute left-[12%] bottom-14 w-8 h-8 rounded-full border-[3px] border-amber-300/90"></span>
+      <span class="absolute right-[46%] top-10 w-5 h-5 rounded-full border-[3px] border-amber-300/90"></span>
+
+      <div class="relative mx-auto max-w-site px-4 py-12 lg:py-14 grid lg:grid-cols-2 gap-10 items-center">
+        <!-- Cột trái: ảnh -->
+        <div class="order-2 lg:order-1 flex flex-col items-center">
+          <div class="relative w-full max-w-[470px] h-[330px] sm:h-[360px]">
+            <div class="absolute left-[6%] top-0 w-[64%] h-[86%] rounded-[28px] overflow-hidden border-[5px] border-white/90 shadow-2xl rotate-[-3deg]">
+              <img data-img="womanHeadphones" data-w="800" alt="Học viên học online" class="w-full h-full object-cover" />
+            </div>
+            <div class="absolute right-0 bottom-6 w-[46%] h-[58%] rounded-[24px] overflow-hidden border-[5px] border-white shadow-2xl rotate-[3deg]">
+              <img data-img="kidSmile" data-w="600" alt="Học viên nhỏ tuổi" class="w-full h-full object-cover" />
+            </div>
+            <div class="absolute left-0 bottom-2 bg-white rounded-xl shadow-lg px-3 py-2 flex items-center gap-2">
+              <span class="w-9 h-9 rounded-full bg-green-100 text-green-600 grid place-items-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 5 5L20 7"/></svg></span>
+              <span class="leading-tight"><b class="block text-[13px] text-brand-ink">Chấm điểm tự động</b><span class="text-[11px] text-body">Có giải thích từng câu</span></span>
+            </div>
+          </div>
+          <a href="#khoa-hoc" class="mt-4 relative z-10 inline-flex items-center gap-3 bg-white rounded-xl shadow-lg px-5 py-3 text-brand font-extrabold text-[15px] sm:text-[17px] uppercase hover:scale-[1.02] transition">
+            Tham khảo lộ trình học tại đây
+            <span class="w-7 h-7 rounded-full bg-brand text-white grid place-items-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 6 6 6-6 6"/></svg></span>
+          </a>
+        </div>
+
+        <!-- Cột phải: thông điệp + lộ trình -->
+        <div class="order-1 lg:order-2 text-white">
+          <!-- ĐỔI SLOGAN tại đây -->
+          <div class="flex items-end gap-3">
+            <span class="text-[84px] sm:text-[110px] font-black leading-[0.82] drop-shadow">3</span>
+            <span class="text-3xl sm:text-[44px] font-black leading-[1.02] uppercase drop-shadow">Tháng<br/>lấy lại gốc</span>
+          </div>
+          <div class="mt-4 inline-flex items-center gap-2 bg-[#0B3F78] border border-white/50 rounded-full px-5 py-1.5 text-[15px] sm:text-lg font-extrabold uppercase">Chinh phục tiếng Anh cùng Ms.Nhung</div>
+
+          <div class="mt-6 bg-white rounded-2xl p-5 text-brand-ink shadow-xl max-w-[470px]">
+            <p class="text-center font-extrabold text-brand text-lg tracking-wide">LỘ TRÌNH 3 BƯỚC</p>
+            <ol class="mt-4 space-y-4">
+              <li class="flex gap-3 items-start">
+                <span class="w-5 h-5 shrink-0 rounded-full bg-brand text-white text-[11px] font-bold grid place-items-center mt-1">1</span>
+                <span class="w-10 h-10 shrink-0 rounded-lg bg-brand-sky text-brand grid place-items-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
+                <span><b class="text-brand">Kiểm tra trình độ miễn phí</b><br/><span class="text-[13px] text-body">Biết chính xác mình đang ở đâu</span></span>
+              </li>
+              <li class="flex gap-3 items-start">
+                <span class="w-5 h-5 shrink-0 rounded-full bg-brand text-white text-[11px] font-bold grid place-items-center mt-1">2</span>
+                <span class="w-10 h-10 shrink-0 rounded-lg bg-brand-sky text-brand grid place-items-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="13" height="14" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/></svg></span>
+                <span><b class="text-brand">Học từ vựng mỗi ngày</b><br/><span class="text-[13px] text-body">Flashcard theo chủ đề, ôn lại thông minh</span></span>
+              </li>
+              <li class="flex gap-3 items-start">
+                <span class="w-5 h-5 shrink-0 rounded-full bg-brand text-white text-[11px] font-bold grid place-items-center mt-1">3</span>
+                <span class="w-10 h-10 shrink-0 rounded-lg bg-brand-sky text-brand grid place-items-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>
+                <span><b class="text-brand">Luyện đề có chấm điểm</b><br/><span class="text-[13px] text-body">Làm đề cô Nhung soạn, xem giải thích từng câu</span></span>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GIỚI THIỆU ================= -->
+    <section id="gioi-thieu" class="bg-white px-4 py-12 md:py-20">
+      <div class="mx-auto max-w-site grid lg:grid-cols-2 gap-10 items-center">
+        <!-- cụm ảnh -->
+        <div class="relative h-[320px] sm:h-[350px]">
+          <div class="absolute left-0 top-0 w-[47%] h-[46%] rounded-xl overflow-hidden shadow-md bg-gradient-to-br from-[#E8EEFF] to-[#F6E9FF]">
+            <img data-img="girlWriting" data-w="500" alt="" class="absolute inset-0 w-full h-full object-cover" />
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B2A55]/85 to-transparent p-3 pt-8">
+              <p class="text-white text-[12px] font-bold leading-tight">Lộ trình cá nhân hóa<br/><span class="font-semibold text-white/80">theo mục tiêu từng học viên</span></p>
+            </div>
+          </div>
+          <div class="absolute left-[8%] bottom-0 w-[40%] h-[48%] rounded-xl bg-white shadow-md border border-gray-100 p-3">
+            <p class="text-[11px] font-bold text-brand-ink">Kết quả luyện đề</p>
+            <div class="mt-2 grid grid-cols-5 gap-1">
+              <span class="h-4 rounded bg-green-400/80"></span><span class="h-4 rounded bg-green-400/80"></span><span class="h-4 rounded bg-red-400/80"></span><span class="h-4 rounded bg-green-400/80"></span><span class="h-4 rounded bg-green-400/80"></span>
+              <span class="h-4 rounded bg-green-400/80"></span><span class="h-4 rounded bg-gray-200"></span><span class="h-4 rounded bg-green-400/80"></span><span class="h-4 rounded bg-red-400/80"></span><span class="h-4 rounded bg-green-400/80"></span>
+            </div>
+            <div class="mt-3 flex items-end justify-between">
+              <span class="text-brand font-black text-[28px] leading-none">8/10</span>
+              <span class="text-[10px] text-body text-right leading-tight">Xem giải thích<br/>từng câu ›</span>
+            </div>
+          </div>
+          <!-- mũi tên -->
+          <div class="absolute left-[48%] top-[32%] flex flex-col gap-3 text-brand" aria-hidden="true">
+            <svg class="w-8 h-4" viewBox="0 0 32 16" fill="currentColor"><path d="M0 2l8 6-8 6zM12 2l8 6-8 6zM24 2l8 6-8 6z"/></svg>
+            <svg class="w-6 h-4 ml-2" viewBox="0 0 24 16" fill="currentColor"><path d="M0 2l8 6-8 6zM12 2l8 6-8 6z"/></svg>
+            <svg class="w-8 h-4" viewBox="0 0 32 16" fill="currentColor"><path d="M0 2l8 6-8 6zM12 2l8 6-8 6zM24 2l8 6-8 6z"/></svg>
+          </div>
+          <div class="absolute right-0 top-[12%] w-[44%] h-[74%] rounded-xl overflow-hidden shadow-md">
+            <!-- THAY ẢNH: ảnh lớp học thật của trung tâm -->
+            <img data-img="teacherKids" data-w="600" alt="Lớp học" class="w-full h-full object-cover" />
+            <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-white/95 to-white/0 p-3 pb-8 text-center">
+              <p class="text-[12px] font-extrabold text-brand-ink">Giáo viên tận tâm</p>
+              <p class="text-[10px] font-semibold text-brand">Lớp nhỏ · kèm sát từng học viên</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="text-[30px] sm:text-[38px] font-extrabold leading-tight text-brand-ink">
+            <span class="title-spark">Ms.Nhung English</span><br/>Học vững nền, thi tự tin
+          </h2>
+          <p class="mt-5 text-[15px] leading-7 text-body">
+            Ms.Nhung English là trung tâm tiếng Anh do cô Nhung trực tiếp xây dựng và giảng dạy. Học viên được kiểm tra trình độ đầu vào, học từ vựng theo chủ đề mỗi ngày và luyện đề có chấm điểm tự động, xem giải thích chi tiết từng câu. Trong thời gian tới, các khóa học online sẽ được mở bán ngay trên website để học viên học mọi lúc, mọi nơi.
+          </p>
+          <a href="#kiem-tra" class="mt-7 inline-flex h-11 px-6 items-center rounded-md bg-brand text-white font-bold hover:bg-brand-dark">Tìm hiểu thêm</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CHƯƠNG TRÌNH HỌC ================= -->
+    <section id="khoa-hoc" class="bg-brand-soft px-4 py-14 md:py-20">
+      <div class="mx-auto max-w-site">
+        <h2 class="text-center text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Chương trình học</span></h2>
+        <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-6" id="courses"></div>
+      </div>
+    </section>
+
+    <!-- ================= VÌ SAO CHỌN (kiểu "Cộng đồng") ================= -->
+    <section class="bg-white px-4 py-14 md:py-20">
+      <div class="mx-auto max-w-site">
+        <h2 class="text-center text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Cộng đồng Ms.Nhung English</span></h2>
+        <div class="mt-8 flex flex-wrap gap-3" id="tabs">
+          <button data-tab="hv" class="tab-btn px-5 py-2.5 rounded-lg border text-[14px] font-bold">Dành cho học viên</button>
+          <button data-tab="ph" class="tab-btn px-5 py-2.5 rounded-lg border text-[14px] font-bold">Dành cho phụ huynh</button>
+        </div>
+        <div class="mt-6 grid lg:grid-cols-2 gap-10 items-start">
+          <div>
+            <ul id="tabList" class="space-y-4"></ul>
+            <a href="#" class="mt-8 inline-flex h-11 px-6 items-center rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">Tham gia nhóm Zalo</a>
+          </div>
+          <!-- lưới ảnh bo góc lệch (THAY ẢNH lớp học thật) -->
+          <div class="grid grid-cols-2 gap-5 w-full max-w-[400px] mx-auto lg:mx-0 lg:ml-auto">
+            <img data-img="manLaptop" data-w="400" alt="" class="h-[130px] w-full object-cover rounded-[12px]" />
+            <img data-img="womanLaptop" data-w="400" alt="" class="h-[130px] w-full object-cover rounded-[12px_70px_70px_12px]" />
+            <img data-img="kidsCraft" data-w="400" alt="" class="h-[130px] w-full object-cover rounded-[70px_12px_12px_70px]" />
+            <img data-img="manHeadphones" data-w="400" alt="" class="h-[130px] w-full object-cover rounded-[12px]" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PHÒNG THI THỬ ================= -->
+    <section class="bg-brand-soft px-4 py-14 md:py-20">
+      <div class="mx-auto max-w-site">
+        <h2 class="text-center text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Phòng thi thử miễn phí</span></h2>
+        <p class="mt-3 text-center text-lg sm:text-xl font-semibold text-brand-ink">Làm đề, chấm điểm ngay và xem giải thích <span class="squiggle">từng câu</span></p>
+        <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-6" id="examGrid"></div>
+        <div class="mt-8 text-center"><a href="phong-thi.html" class="inline-flex h-10 px-4 items-center rounded-md bg-brand text-white font-semibold text-[14px] hover:bg-brand-dark">Xem tất cả</a></div>
+      </div>
+    </section>
+
+    <!-- ================= KIỂM TRA TRÌNH ĐỘ ================= -->
+    <section id="kiem-tra" class="bg-white px-4 py-14 md:py-20">
+      <div class="mx-auto max-w-site rounded-2xl overflow-hidden bg-[#F5F6F8] grid lg:grid-cols-[1.2fr_1fr]">
+        <div class="p-6 sm:p-12">
+          <h2 class="text-[28px] sm:text-[36px] font-extrabold leading-tight text-brand-ink">
+            Kiểm tra trình độ <span class="text-brand-accent">miễn phí</span><br/>cùng cô Nhung
+          </h2>
+          <form id="levelForm" class="mt-7 space-y-4 max-w-[400px]">
+            <input required name="name" placeholder="Họ và tên" class="w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand" />
+            <input required name="phone" type="tel" pattern="[0-9 +]{9,13}" placeholder="Số điện thoại (để cô liên hệ tư vấn)" class="w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand" />
+            <input name="email" type="email" placeholder="Email" class="w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand" />
+            <select required name="exam" id="levelExam" class="w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand">
+              <option value="">Chọn bài kiểm tra</option>
+            </select>
+            <input name="goal" placeholder="Mục tiêu (VD: giao tiếp đi làm, TOEIC 650...)" class="w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand" />
+            <label class="flex gap-2 text-[12px] text-body"><input required type="checkbox" class="mt-0.5 shrink-0 accent-[#0E4D8C]" /><span>Tôi đồng ý để Ms.Nhung English dùng thông tin trên để tư vấn học tập, theo <a href="#" class="text-brand underline">Chính sách bảo mật</a>.</span></label>
+            <div class="text-center"><button class="h-11 px-6 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">Kiểm tra ngay</button></div>
+          </form>
+        </div>
+        <div class="hidden lg:grid grid-cols-[1.1fr_1fr] grid-rows-2 gap-3 py-3 pr-3 relative">
+          <!-- THAY ẢNH học viên -->
+          <div class="row-span-2 rounded-2xl overflow-hidden relative">
+            <img data-img="classroom" data-w="600" alt="" class="w-full h-full object-cover opacity-60" />
+            <div class="absolute inset-0 bg-gradient-to-r from-[#F5F6F8] via-[#F5F6F8]/40 to-transparent"></div>
+          </div>
+          <img data-img="womanHeadphones" data-w="500" alt="" class="w-full h-full object-cover rounded-2xl" />
+          <img data-img="kidTablet" data-w="500" alt="" class="w-full h-full object-cover rounded-2xl" />
+          <svg class="absolute left-0 top-8 w-12 text-brand" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M30 4l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/><path d="M2 14h12M4 20h10M8 26h8"/></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GIÁO VIÊN ================= -->
+    <section id="giao-vien" class="bg-white px-4 pb-16 md:pb-20">
+      <div class="mx-auto max-w-site">
+        <div class="relative">
+          <h2 class="text-center text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Đội ngũ giáo viên</span></h2>
+          <a href="#" class="hidden sm:inline-flex absolute right-0 bottom-2 text-brand font-bold text-[14px] items-center gap-1">Xem tất cả ›</a>
+        </div>
+        <div class="mt-10 grid md:grid-cols-3 gap-6" id="teachers"></div>
+      </div>
+    </section>
+
+    <!-- ================= THÀNH TÍCH HỌC VIÊN ================= -->
+    <section class="bg-brand-soft px-4 py-14 md:py-20">
+      <div class="mx-auto max-w-site">
+        <h2 class="text-center text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Thành tích học viên</span></h2>
+        <!-- Chỉ đăng thành tích THẬT của học viên đã đồng ý cho dùng tên & ảnh -->
+        <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8" id="students"></div>
+      </div>
+    </section>
+
+    <!-- ================= HỌC TỪ VỰNG ================= -->
+    <section class="bg-white px-4 py-14 md:py-20">
+      <div class="mx-auto max-w-site">
+        <h2 class="text-center text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Học từ vựng mỗi ngày</span></h2>
+        <p class="mt-3 text-center text-lg font-semibold text-brand-ink">Flashcard theo chủ đề, có phiên âm, ví dụ và phát âm chuẩn</p>
+        <div class="mt-10 grid sm:grid-cols-3 gap-6" id="vocabGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/layout.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script>
+    // ---- Chương trình học ----
+    const COURSES = [
+      { t: 'TIẾNG ANH GIAO TIẾP', d: 'Phản xạ nói tự nhiên cho người đi làm và sinh viên', m: ['Lớp nhỏ', 'Luyện nói 1-1'], bg: 'bg-tint-cream', img: 'womanHeadphones' },
+      { t: 'LUYỆN THI TOEIC', d: 'Lộ trình từ 0 đến 650+ cho sinh viên ra trường', m: ['Đề sát thực tế', 'Chấm điểm tự động'], bg: 'bg-tint-peach', img: 'manDenim' },
+      { t: 'LUYỆN THI IELTS', d: 'Nền tảng 4 kỹ năng, chữa Writing & Speaking chi tiết', m: ['Band 5.0 - 6.5+'], bg: 'bg-tint-blue', img: 'girlWriting' },
+      { t: 'TIẾNG ANH THIẾU NHI', d: 'Học qua trò chơi, xây phát âm chuẩn từ nhỏ', m: ['6 - 12 tuổi', 'Báo cáo cho phụ huynh'], bg: 'bg-tint-mint', img: 'kidSmile' },
+    ];
+    document.getElementById('courses').innerHTML = COURSES.map(c => `
+      <article>
+        <div class="h-[140px] rounded-md ${c.bg} overflow-hidden"><img src="${img(c.img, 500)}" alt="${c.t}" loading="lazy" class="w-full h-full object-cover hover:scale-105 transition duration-500" /></div>
+        <h3 class="mt-4 text-[18px] font-semibold text-brand-ink">${c.t}</h3>
+        <p class="mt-1.5 text-[14px] font-semibold text-brand-ink leading-6">${c.d}</p>
+        <p class="mt-2 text-[12px] text-body">${c.m.join(' &nbsp;•&nbsp; ')}</p>
+        <a href="#" class="mt-1.5 inline-flex items-center gap-1 text-[14px] font-bold text-brand">Xem chi tiết <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 6 6 6-6 6"/></svg></a>
+      </article>`).join('');
+
+    // ---- Tabs cộng đồng ----
+    const TABS = {
+      hv: ['Lộ trình học rõ ràng, biết mình cần học gì mỗi tuần', 'Luyện đề online không giới hạn, có giải thích từng câu', 'Bộ từ vựng theo chủ đề, ôn tập mỗi ngày chỉ 10 phút', 'Hỏi bài trực tiếp cô Nhung qua nhóm lớp', 'Ưu đãi riêng khi đăng ký khóa học online sắp mở'],
+      ph: ['Theo dõi kết quả làm bài của con theo từng tuần', 'Báo cáo tiến bộ định kỳ từ giáo viên', 'Lớp nhỏ, cô nắm được điểm mạnh yếu của từng bé', 'Học thử và kiểm tra trình độ miễn phí'],
+    };
+    const check = '<svg class="w-4 h-4 mt-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="#001B38" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+    function showTab(k) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const on = b.dataset.tab === k;
+        b.className = 'tab-btn px-5 py-2.5 rounded-lg border text-[14px] font-bold ' + (on ? 'border-brand bg-brand-soft text-brand-ink' : 'border-gray-200 text-brand-ink hover:border-brand');
+      });
+      document.getElementById('tabList').innerHTML = TABS[k].map(t => `<li class="flex gap-2.5 text-[17px] font-semibold text-brand-ink leading-snug">${check}${t}</li>`).join('');
+    }
+    document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+    showTab('hv');
+
+    // ---- Đề thi ----
+    const exams = Store.allExams();
+    document.getElementById('examGrid').innerHTML = exams.slice(0, 4).map(examCard).join('');
+    document.getElementById('levelExam').innerHTML += exams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+    document.getElementById('levelForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      // Tạm lưu thông tin để hiện trong kết quả; khi có backend sẽ gửi về CRM / Google Sheet
+      try { localStorage.setItem('mne_lead', JSON.stringify(Object.fromEntries(f))); } catch {}
+      location.href = 'lam-bai.html?id=' + encodeURIComponent(f.get('exam'));
+    });
+
+    // ---- Giáo viên ----
+    const TEACHERS = [
+      { n: 'Cô Nhung', r: 'Sáng lập & giáo viên chính', a: '[Chứng chỉ / điểm số, VD: IELTS 8.0]', c: '[Chứng chỉ giảng dạy, VD: TESOL]', e: '[Trình độ học vấn]', x: '[Số năm kinh nghiệm, đối tượng đã dạy]', bg: 'bg-tint-mint' },
+      { n: '[Tên giáo viên]', r: 'Giáo viên tiếng Anh giao tiếp', a: '[Thành tích]', c: '[Chứng chỉ]', e: '[Học vấn]', x: '[Kinh nghiệm]', bg: 'bg-gray-100' },
+      { n: '[Tên giáo viên]', r: 'Giáo viên luyện thi', a: '[Thành tích]', c: '[Chứng chỉ]', e: '[Học vấn]', x: '[Kinh nghiệm]', bg: 'bg-tint-blue' },
+    ];
+    // Ảnh chân dung: khi có ảnh thật, thêm  photo: 'assets/img/co-nhung.jpg'  vào từng người ở trên
+    const silhouette = (tone) => `<svg viewBox="0 0 200 190" class="h-full mx-auto" aria-hidden="true">
+        <circle cx="100" cy="72" r="34" fill="${tone}"/>
+        <path d="M30 190c4-46 34-70 70-70s66 24 70 70z" fill="${tone}"/></svg>`;
+    const portrait = (p, bg, tone, label) => p
+      ? `<div class="h-[200px] rounded-lg ${bg} overflow-hidden"><img src="${p}" alt="${label}" class="w-full h-full object-cover object-top" /></div>`
+      : `<div class="h-[200px] rounded-lg ${bg} overflow-hidden relative pt-4">${silhouette(tone)}<span class="absolute bottom-2 right-2 text-[10px] font-semibold text-brand-ink/60 bg-white/70 rounded px-1.5 py-0.5">Thêm ảnh</span></div>`;
+    const ICON = {
+      award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 8 5-3 5 3-1.5-8"/>',
+      cert: '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 9h6M7 12h4"/><circle cx="16.5" cy="15.5" r="2.5"/><path d="m15.5 17.5-.5 3.5 1.5-1 1.5 1-.5-3.5"/>',
+      cap: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+      case: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>',
+    };
+    const row = (icon, title, val, italic) => `<div class="flex gap-2.5"><span class="shrink-0 text-brand-ink mt-0.5">${svgIcon(ICON[icon], 'w-[18px] h-[18px]')}</span><div><p class="text-[14px] font-bold text-brand-ink">${title}</p><p class="text-[12px] ${italic ? 'italic font-semibold text-brand-ink' : 'text-body'}">${val}</p></div></div>`;
+    document.getElementById('teachers').innerHTML = TEACHERS.map(t => `
+      <article>
+        ${portrait(t.photo, t.bg, t.bg.includes('mint') ? '#A9D99A' : t.bg.includes('blue') ? '#9EC3EC' : '#C9CDD4', t.n)}
+        <h3 class="mt-3 text-[20px] font-bold text-brand-ink">${t.n}</h3>
+        <p class="text-[14px] font-semibold text-brand-ink">${t.r}</p>
+        <div class="mt-3 space-y-2.5">
+          ${row('award', 'Thành tích', t.a, true)}${row('cert', 'Chứng chỉ', t.c, true)}${row('cap', 'Trình độ học vấn', t.e)}${row('case', 'Kinh nghiệm giảng dạy', t.x)}
+        </div>
+      </article>`).join('');
+
+    // ---- Thành tích học viên ----
+    // Chỉ đăng kết quả THẬT, học viên đồng ý cho dùng tên & ảnh. Điền vào mảng dưới:
+    const STUDENTS = [
+      // { name: 'Nguyễn Văn A', note: 'Sinh viên ĐH ...', score: 750, exam: 'TOEIC', photo: 'assets/img/hv-1.jpg' },
+    ];
+    const tints = [['bg-tint-mint', '#A9D99A'], ['bg-tint-peach', '#F2B995'], ['bg-tint-mint', '#A9D99A'], ['bg-tint-blue', '#9EC3EC'], ['bg-tint-peach', '#F2B995'], ['bg-tint-blue', '#9EC3EC']];
+    const list = STUDENTS.length ? STUDENTS : tints.map(() => ({ name: '[Tên học viên]', note: '[Trường / nghề nghiệp]', score: '---', exam: 'TOEIC<br/>IELTS' }));
+    document.getElementById('students').innerHTML = list.map((st, i) => `
+      <article>
+        ${portrait(st.photo, tints[i % 6][0], tints[i % 6][1], st.name)}
+        <div class="mt-4 flex items-center justify-between gap-3">
+          <div><p class="text-[15px] font-bold text-brand-ink">${st.name}</p><p class="text-[13px] text-body">${st.note}</p></div>
+          <div class="flex items-center gap-1.5"><span class="text-[36px] font-extrabold text-brand leading-none">${st.score}</span><span class="text-[10px] text-gray-400 leading-tight">${st.exam}</span></div>
+        </div>
+      </article>`).join('');
+
+    // ---- Từ vựng ----
+    document.getElementById('vocabGrid').innerHTML = VOCAB_SETS.map(s => `
+      <a href="tu-vung.html?set=${s.id}" class="group rounded-xl border border-gray-200 hover:border-brand hover:shadow-md transition p-6 flex items-center gap-4">
+        <span class="w-14 h-14 rounded-xl bg-brand-sky text-brand grid place-items-center">${svgIcon(s.icon, 'w-7 h-7')}</span>
+        <span class="flex-1"><b class="block text-[17px] text-brand-ink">${s.title}</b><span class="text-[13px] text-body">${s.words.length} từ · Flashcard + Quiz</span></span>
+        <span class="text-brand group-hover:translate-x-1 transition">${svgIcon('<path d="m9 6 6 6-6 6"/>', 'w-5 h-5')}</span>
+      </a>`).join('');
+
+    // ---- Gắn ảnh tĩnh (data-img) ----
+    document.querySelectorAll('img[data-img]').forEach(el => el.src = img(el.dataset.img, el.dataset.w || 600));
+  </script>
+</body>
+</html>

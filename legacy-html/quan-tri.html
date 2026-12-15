@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý đề thi - Ms.Nhung English</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tw-config.js"></script>
+  <link rel="stylesheet" href="assets/css/site.css" />
+</head>
+<body class="bg-[#F5F7FA] antialiased min-h-screen">
+  <!-- Thanh quản trị -->
+  <header class="bg-brand-ink text-white">
+    <div class="mx-auto max-w-site px-4 h-14 flex items-center justify-between">
+      <a href="index.html" class="font-extrabold">Ms.Nhung English <span class="ml-2 text-[11px] font-bold bg-brand-accent rounded px-2 py-0.5">QUẢN TRỊ</span></a>
+      <nav class="flex gap-5 text-[14px] font-semibold text-white/80">
+        <a href="phong-thi.html" class="hover:text-white">Xem phòng thi</a>
+        <a href="index.html" class="hover:text-white">Về trang chủ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-site px-4 py-8">
+    <div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[13px] p-3">
+      <b>Bản thử nghiệm:</b> đề được lưu trong trình duyệt của máy này. Khi đưa lên web thật, trang này cần đăng nhập giáo viên và lưu đề vào máy chủ để học viên ở máy khác cũng thấy.
+    </div>
+
+    <div class="mt-6 grid lg:grid-cols-[1fr_340px] gap-6 items-start">
+      <!-- FORM TẠO ĐỀ -->
+      <section class="bg-white rounded-2xl shadow-sm p-6">
+        <div class="flex items-center justify-between">
+          <h1 class="text-[24px] font-extrabold text-brand-ink" id="formTitle">Tạo đề mới</h1>
+          <button id="resetBtn" class="text-[13px] font-bold text-body hover:text-brand">Làm mới form</button>
+        </div>
+
+        <div class="mt-5 grid sm:grid-cols-2 gap-4">
+          <label class="sm:col-span-2 block"><span class="text-[13px] font-bold text-brand-ink">Tên đề *</span>
+            <input id="fTitle" class="mt-1 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand" placeholder="VD: Thì hiện tại đơn - Đề số 2" /></label>
+          <label class="block"><span class="text-[13px] font-bold text-brand-ink">Kỹ năng</span>
+            <select id="fSkill" class="mt-1 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px] bg-white">
+              <option>Grammar</option><option>Vocabulary</option><option>Reading</option><option>Listening</option><option>Writing</option>
+            </select></label>
+          <label class="block"><span class="text-[13px] font-bold text-brand-ink">Trình độ</span>
+            <select id="fLevel" class="mt-1 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px] bg-white">
+              <option>Cơ bản</option><option>Trung cấp</option><option>Nâng cao</option>
+            </select></label>
+          <label class="block"><span class="text-[13px] font-bold text-brand-ink">Thời gian (phút)</span>
+            <input id="fMinutes" type="number" min="1" value="10" class="mt-1 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px]" /></label>
+          <div><span class="text-[13px] font-bold text-brand-ink">Màu ảnh bìa</span>
+            <div class="mt-1 flex gap-2" id="fCover">
+              <button data-c="blue" class="cv w-10 h-10 rounded-md bg-gradient-to-br from-[#E2F1FF] to-[#BFDDFB] border-2"></button>
+              <button data-c="mint" class="cv w-10 h-10 rounded-md bg-gradient-to-br from-[#E4F6DD] to-[#CBEBC0] border-2"></button>
+              <button data-c="peach" class="cv w-10 h-10 rounded-md bg-gradient-to-br from-[#FDE8D8] to-[#F9CFAF] border-2"></button>
+              <button data-c="cream" class="cv w-10 h-10 rounded-md bg-gradient-to-br from-[#FFF6DD] to-[#FBE6A8] border-2"></button>
+            </div></div>
+          <label class="sm:col-span-2 block"><span class="text-[13px] font-bold text-brand-ink">Đoạn văn đọc hiểu (không bắt buộc)</span>
+            <textarea id="fPassage" rows="3" class="mt-1 w-full rounded-md border border-gray-300 p-3 text-[14px]" placeholder="Dán đoạn văn nếu là bài đọc hiểu..."></textarea></label>
+        </div>
+
+        <!-- Nhập nhanh -->
+        <details class="mt-6 rounded-xl border border-brand/30 bg-brand-soft">
+          <summary class="cursor-pointer px-4 py-3 font-bold text-brand">Nhập nhanh nhiều câu (dán từ Word)</summary>
+          <div class="px-4 pb-4">
+            <p class="text-[13px] text-body">Mỗi câu cách nhau 1 dòng trống. Đánh dấu <b>*</b> trước đáp án đúng. Dòng "Giải thích:" không bắt buộc.</p>
+            <textarea id="bulk" rows="9" class="mt-2 w-full rounded-md border border-gray-300 p-3 text-[13px] font-mono" placeholder="1. She ___ to school every day.
+A. go
+*B. goes
+C. going
+D. gone
+Giải thích: Chủ ngữ số ít → goes.
+
+2. I have lived here ___ 2019.
+A. for
+*B. since
+C. in
+D. from"></textarea>
+            <div class="mt-2 flex items-center gap-3">
+              <button id="bulkBtn" class="h-9 px-4 rounded-md bg-brand text-white font-bold text-[13px]">Thêm vào đề</button>
+              <span id="bulkMsg" class="text-[13px] font-semibold"></span>
+            </div>
+          </div>
+        </details>
+
+        <!-- Danh sách câu hỏi -->
+        <div class="mt-6 flex items-center justify-between">
+          <h2 class="text-[18px] font-extrabold text-brand-ink">Câu hỏi (<span id="qCount">0</span>)</h2>
+          <button id="addQ" class="h-9 px-4 rounded-md border border-brand text-brand font-bold text-[13px] hover:bg-brand-soft">+ Thêm câu</button>
+        </div>
+        <div id="qList" class="mt-4 space-y-4"></div>
+
+        <div class="mt-6 pt-5 border-t flex flex-wrap items-center gap-3">
+          <button id="saveBtn" class="h-11 px-6 rounded-md bg-brand text-white font-extrabold hover:bg-brand-dark">Lưu & đăng đề</button>
+          <span id="saveMsg" class="text-[14px] font-semibold"></span>
+        </div>
+      </section>
+
+      <!-- ĐỀ ĐÃ TẠO -->
+      <aside class="bg-white rounded-2xl shadow-sm p-5 lg:sticky lg:top-6">
+        <div class="flex items-center justify-between">
+          <h2 class="font-extrabold text-brand-ink">Đề cô đã tạo</h2>
+          <button id="exportBtn" class="text-[12px] font-bold text-brand">Sao lưu ra file</button>
+        </div>
+        <div id="myExams" class="mt-4 space-y-3"></div>
+        <label class="mt-4 block text-center text-[12px] font-bold text-body border border-dashed rounded-lg py-2 cursor-pointer hover:border-brand">Khôi phục từ file sao lưu
+          <input id="importFile" type="file" accept=".json" class="hidden" /></label>
+      </aside>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const L = ['A', 'B', 'C', 'D'];
+    let editingId = null, cover = 'blue', qs = [];
+
+    const blankQ = () => ({ q: '', options: ['', '', '', ''], answer: 0, explain: '' });
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function setCover(c) {
+      cover = c;
+      document.querySelectorAll('.cv').forEach(b => b.classList.toggle('border-brand', b.dataset.c === c));
+      document.querySelectorAll('.cv').forEach(b => b.classList.toggle('border-transparent', b.dataset.c !== c));
+    }
+    document.querySelectorAll('.cv').forEach(b => b.onclick = e => { e.preventDefault(); setCover(b.dataset.c); });
+
+    function renderQs() {
+      $('qCount').textContent = qs.length;
+      $('qList').innerHTML = qs.map((q, i) => `
+        <div class="rounded-xl border border-gray-200 p-4" data-i="${i}">
+          <div class="flex items-center justify-between">
+            <span class="text-[13px] font-extrabold text-brand">Câu ${i + 1}</span>
+            <button class="del text-[12px] font-bold text-red-500 hover:underline" data-i="${i}">Xóa</button>
+          </div>
+          <input class="qt mt-2 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px]" data-i="${i}" placeholder="Nội dung câu hỏi" value="${esc(q.q)}" />
+          <div class="mt-2 grid sm:grid-cols-2 gap-2">
+            ${q.options.map((o, k) => `
+              <label class="flex items-center gap-2 rounded-md border ${q.answer === k ? 'border-green-500 bg-green-50' : 'border-gray-200'} px-2">
+                <input type="radio" name="ans${i}" class="an accent-green-600" data-i="${i}" data-k="${k}" ${q.answer === k ? 'checked' : ''} title="Đáp án đúng" />
+                <b class="text-[13px] text-brand-ink">${L[k]}</b>
+                <input class="op flex-1 h-9 bg-transparent text-[14px] focus:outline-none" data-i="${i}" data-k="${k}" placeholder="Đáp án ${L[k]}" value="${esc(o)}" />
+              </label>`).join('')}
+          </div>
+          <input class="ex mt-2 w-full h-9 rounded-md border border-gray-200 px-3 text-[13px]" data-i="${i}" placeholder="Giải thích (hiện sau khi học viên nộp bài)" value="${esc(q.explain)}" />
+        </div>`).join('') || '<p class="text-[14px] text-body bg-gray-50 rounded-lg p-4">Chưa có câu hỏi. Bấm "+ Thêm câu" hoặc dùng Nhập nhanh.</p>';
+
+      document.querySelectorAll('.qt').forEach(el => el.oninput = () => qs[el.dataset.i].q = el.value);
+      document.querySelectorAll('.op').forEach(el => el.oninput = () => qs[el.dataset.i].options[el.dataset.k] = el.value);
+      document.querySelectorAll('.ex').forEach(el => el.oninput = () => qs[el.dataset.i].explain = el.value);
+      document.querySelectorAll('.an').forEach(el => el.onchange = () => { qs[el.dataset.i].answer = +el.dataset.k; renderQs(); });
+      document.querySelectorAll('.del').forEach(el => el.onclick = () => { qs.splice(+el.dataset.i, 1); renderQs(); });
+    }
+
+    $('addQ').onclick = () => { qs.push(blankQ()); renderQs(); $('qList').lastElementChild.querySelector('.qt').focus(); };
+
+    // ---- Nhập nhanh ----
+    function parseBulk(text) {
+      const blocks = text.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+      const out = [];
+      for (const b of blocks) {
+        const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+        const q = { q: '', options: [], answer: 0, explain: '' };
+        for (const line of lines) {
+          const opt = line.match(/^(\*?)\s*([A-Da-d])[\.\)]\s*(.*)$/);
+          const exp = line.match(/^(giải thích|giai thich|explain)\s*:\s*(.*)$/i);
+          if (exp) q.explain = exp[2];
+          else if (opt && q.q) { if (opt[1]) q.answer = q.options.length; q.options.push(opt[3]); }
+          else if (!q.q) q.q = line.replace(/^(câu\s*)?\d+\s*[\.\):]\s*/i, '');
+          else q.q += ' ' + line;
+        }
+        if (q.q && q.options.length >= 2) { while (q.options.length < 4) q.options.push(''); q.options = q.options.slice(0, 4); out.push(q); }
+      }
+      return out;
+    }
+    $('bulkBtn').onclick = () => {
+      const got = parseBulk($('bulk').value);
+      if (!got.length) { $('bulkMsg').className = 'text-[13px] font-semibold text-red-600'; $('bulkMsg').textContent = 'Không đọc được câu nào, kiểm tra lại định dạng.'; return; }
+      qs = qs.filter(q => q.q.trim() || q.options.some(o => o.trim())); // bỏ câu trống
+      qs.push(...got); renderQs(); $('bulk').value = '';
+      $('bulkMsg').className = 'text-[13px] font-semibold text-green-600'; $('bulkMsg').textContent = `Đã thêm ${got.length} câu.`;
+    };
+
+    // ---- Lưu ----
+    $('saveBtn').onclick = () => {
+      const msg = (t, ok) => { $('saveMsg').className = 'text-[14px] font-semibold ' + (ok ? 'text-green-600' : 'text-red-600'); $('saveMsg').innerHTML = t; };
+      const title = $('fTitle').value.trim();
+      if (!title) return msg('Cô nhập tên đề nhé.');
+      const clean = qs.filter(q => q.q.trim() || q.options.some(o => o.trim())).map(q => {
+        const kept = q.options.map((o, k) => ({ o: o.trim(), k })).filter(x => x.o);
+        return { q: q.q.trim(), options: kept.map(x => x.o), answer: kept.findIndex(x => x.k === q.answer), explain: (q.explain || '').trim() };
+      }).map(q => q.answer < 0 ? { ...q, answer: 99 } : q);
+      const bad = clean.findIndex(q => !q.q || q.options.length < 2 || q.answer >= q.options.length);
+      if (!clean.length) return msg('Đề cần ít nhất 1 câu hỏi.');
+      if (bad > -1) return msg(`Câu ${bad + 1} còn thiếu nội dung hoặc đáp án.`);
+      const old = editingId && Store.getExam(editingId);
+      const exam = {
+        id: editingId || 'gv-' + Date.now().toString(36),
+        title, skill: $('fSkill').value, level: $('fLevel').value,
+        minutes: Math.max(1, +$('fMinutes').value || 10), cover,
+        passage: $('fPassage').value.trim() || undefined,
+        attempts: old?.attempts || 0, questions: clean,
+      };
+      Store.saveExam(exam);
+      editingId = exam.id;
+      $('formTitle').textContent = 'Sửa đề';
+      msg(`Đã lưu! <a class="underline" href="lam-bai.html?id=${exam.id}">Xem thử đề</a>`, true);
+      renderMine();
+    };
+
+    function loadExam(e) {
+      editingId = e.id; $('formTitle').textContent = 'Sửa đề';
+      $('fTitle').value = e.title; $('fSkill').value = e.skill; $('fLevel').value = e.level;
+      $('fMinutes').value = e.minutes; $('fPassage').value = e.passage || ''; setCover(e.cover || 'blue');
+      qs = JSON.parse(JSON.stringify(e.questions)).map(q => { while (q.options.length < 4) q.options.push(''); return q; });
+      renderQs(); $('saveMsg').textContent = ''; window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function resetForm() {
+      editingId = null; $('formTitle').textContent = 'Tạo đề mới';
+      ['fTitle', 'fPassage'].forEach(k => $(k).value = ''); $('fMinutes').value = 10; setCover('blue');
+      qs = [blankQ()]; renderQs(); $('saveMsg').textContent = '';
+    }
+    $('resetBtn').onclick = resetForm;
+
+    function renderMine() {
+      const list = Store.customExams();
+      $('myExams').innerHTML = list.length ? list.map(e => `
+        <div class="rounded-lg border border-gray-200 p-3">
+          <p class="font-bold text-[14px] text-brand-ink leading-snug">${esc(e.title)}</p>
+          <p class="text-[12px] text-body mt-0.5">${e.skill} · ${e.questions.length} câu · ${e.minutes} phút</p>
+          <div class="mt-2 flex gap-3 text-[12px] font-bold">
+            <button class="ed text-brand" data-id="${e.id}">Sửa</button>
+            <a class="text-brand" href="lam-bai.html?id=${e.id}">Xem thử</a>
+            <button class="rm text-red-500 ml-auto" data-id="${e.id}">Xóa</button>
+          </div>
+        </div>`).join('') : '<p class="text-[13px] text-body">Chưa có đề nào. Đề mẫu có sẵn vẫn hiện ở phòng thi.</p>';
+      document.querySelectorAll('.ed').forEach(b => b.onclick = () => loadExam(Store.getExam(b.dataset.id)));
+      document.querySelectorAll('.rm').forEach(b => b.onclick = () => {
+        if (b.dataset.armed) { Store.deleteExam(b.dataset.id); if (editingId === b.dataset.id) resetForm(); renderMine(); }
+        else { b.dataset.armed = 1; b.textContent = 'Bấm lần nữa để xóa'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Xóa'; } }, 3000); }
+      });
+    }
+
+    // ---- Sao lưu / khôi phục ----
+    $('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(Store.customExams(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'de-thi-msnhung-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    };
+    $('importFile').onchange = async e => {
+      try {
+        const list = JSON.parse(await e.target.files[0].text());
+        (Array.isArray(list) ? list : []).reverse().forEach(x => x.id && x.questions && Store.saveExam(x));
+        renderMine();
+      } catch { $('saveMsg').className = 'text-[14px] font-semibold text-red-600'; $('saveMsg').textContent = 'File sao lưu không hợp lệ.'; }
+      e.target.value = '';
+    };
+
+    resetForm(); renderMine();
+  </script>
+</body>
+</html>

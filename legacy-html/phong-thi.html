@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phòng thi thử - Ms.Nhung English</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tw-config.js"></script>
+  <link rel="stylesheet" href="assets/css/site.css" />
+</head>
+<body class="bg-white antialiased">
+  <div id="site-header"></div>
+
+  <main>
+    <section class="relative bg-brand-soft px-4 py-14 md:py-16 overflow-hidden">
+      <div class="mx-auto max-w-[820px] text-center">
+        <h1 class="text-[30px] sm:text-[38px] font-extrabold text-brand-ink"><span class="title-spark">Phòng thi thử miễn phí</span></h1>
+        <p class="mt-5 text-[15px] leading-7 text-brand-ink font-semibold">
+          Không gian luyện đề trực tuyến do cô Nhung biên soạn: ngữ pháp, từ vựng, đọc hiểu và luyện thi. Làm bài có đồng hồ đếm giờ, chấm điểm ngay khi nộp và xem giải thích chi tiết từng câu để biết mình sai ở đâu.
+        </p>
+      </div>
+      <svg class="absolute left-[12%] bottom-8 w-14 text-brand" viewBox="0 0 56 32" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M38 4l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/><path d="M2 26c6-2 10-8 14-6s-2 8 4 8 8-6 12-8"/></svg>
+    </section>
+
+    <section class="px-4 py-10 md:py-14">
+      <div class="mx-auto max-w-site grid md:grid-cols-[200px_1fr] gap-8">
+        <!-- Bộ lọc -->
+        <aside class="space-y-5">
+          <button data-skill="" class="filter-all w-full text-left px-3 py-2 rounded-lg border border-brand bg-brand-soft font-bold text-[14px] text-brand-ink">Tất cả đề</button>
+          <div class="rounded-lg border border-gray-200 overflow-hidden">
+            <p class="px-3 py-2.5 bg-gray-50 font-bold text-[14px] text-brand-ink">Kỹ năng</p>
+            <div class="p-3 space-y-2 text-[14px] font-semibold text-brand-ink" id="skillFilters"></div>
+          </div>
+          <div class="rounded-lg border border-gray-200 overflow-hidden">
+            <p class="px-3 py-2.5 bg-gray-50 font-bold text-[14px] text-brand-ink">Trình độ</p>
+            <div class="p-3 space-y-2 text-[14px] font-semibold text-brand-ink" id="levelFilters"></div>
+          </div>
+          <a href="quan-tri.html" class="block text-center text-[13px] font-bold text-brand border border-dashed border-brand rounded-lg py-2.5 hover:bg-brand-soft">+ Giáo viên tạo đề mới</a>
+        </aside>
+
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h2 class="text-[26px] font-extrabold text-brand-ink">Đề thi miễn phí</h2>
+            <div class="relative sm:w-[260px]">
+              <input id="q" type="search" placeholder="Tìm tên đề thi..." class="w-full h-9 rounded-md border border-gray-200 pl-3 pr-9 text-[13px] focus:outline-none focus:border-brand" />
+              <svg class="w-4 h-4 absolute right-3 top-2.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </div>
+          </div>
+          <div id="grid" class="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+          <p id="empty" class="hidden mt-10 text-center text-body">Không tìm thấy đề phù hợp.</p>
+
+          <!-- Lịch sử làm bài -->
+          <div class="mt-14">
+            <h2 class="text-[26px] font-extrabold text-brand-ink">Lịch sử làm bài của bạn</h2>
+            <div id="history" class="mt-5"></div>
+          </div>
+
+          <!-- Khối khóa học trả phí (chuẩn bị cho giai đoạn bán khóa online) -->
+          <div class="mt-14 rounded-2xl bg-gradient-to-r from-brand to-[#1F6FD1] p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center gap-6">
+            <div class="flex-1">
+              <p class="text-[13px] font-bold uppercase tracking-wider text-amber-300">Sắp ra mắt</p>
+              <h3 class="mt-1 text-2xl font-extrabold">Bộ đề & khóa học online trả phí</h3>
+              <p class="mt-2 text-white/85 text-[14px]">Video bài giảng, bộ đề đầy đủ và chữa bài chi tiết từ cô Nhung. Để lại số điện thoại để nhận ưu đãi mở bán.</p>
+            </div>
+            <a href="index.html#kiem-tra" class="h-11 px-6 inline-flex items-center rounded-md bg-white text-brand font-bold shrink-0">Nhận thông báo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/layout.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script>
+    const exams = Store.allExams();
+    const state = { skill: '', level: '', q: '' };
+    const skills = [...new Set(exams.map(e => e.skill))];
+    const levels = [...new Set(exams.map(e => e.level).filter(Boolean))];
+    const radio = (name, v) => `<label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="${name}" value="${v}" class="accent-[#0E4D8C] w-4 h-4" />${v}</label>`;
+    document.getElementById('skillFilters').innerHTML = skills.map(s => radio('skill', s)).join('');
+    document.getElementById('levelFilters').innerHTML = levels.map(s => radio('level', s)).join('');
+
+    function render() {
+      const list = exams.filter(e =>
+        (!state.skill || e.skill === state.skill) &&
+        (!state.level || e.level === state.level) &&
+        (!state.q || e.title.toLowerCase().includes(state.q.toLowerCase())));
+      document.getElementById('grid').innerHTML = list.map(examCard).join('');
+      document.getElementById('empty').classList.toggle('hidden', list.length > 0);
+    }
+    document.querySelectorAll('input[name=skill]').forEach(r => r.onchange = () => { state.skill = r.value; render(); });
+    document.querySelectorAll('input[name=level]').forEach(r => r.onchange = () => { state.level = r.value; render(); });
+    document.querySelector('.filter-all').onclick = () => {
+      state.skill = state.level = ''; document.querySelectorAll('aside input[type=radio]').forEach(r => r.checked = false); render();
+    };
+    document.getElementById('q').oninput = e => { state.q = e.target.value; render(); };
+    render();
+
+    const hist = Store.results();
+    document.getElementById('history').innerHTML = hist.length ? `
+      <div class="overflow-x-auto rounded-lg border border-gray-200">
+        <table class="w-full text-[14px]">
+          <thead class="bg-gray-50 text-left text-brand-ink"><tr><th class="p-3">Đề thi</th><th class="p-3">Điểm</th><th class="p-3">Thời gian làm</th><th class="p-3">Ngày</th></tr></thead>
+          <tbody>${hist.slice(0, 10).map(r => `
+            <tr class="border-t border-gray-100"><td class="p-3 font-semibold text-brand-ink">${r.title}</td>
+            <td class="p-3"><span class="font-extrabold ${r.correct / r.total >= .7 ? 'text-green-600' : r.correct / r.total >= .5 ? 'text-amber-600' : 'text-red-600'}">${r.correct}/${r.total}</span></td>
+            <td class="p-3 text-body">${Math.floor(r.seconds / 60)} phút ${r.seconds % 60} giây</td>
+            <td class="p-3 text-body">${new Date(r.at).toLocaleString('vi-VN')}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : `<p class="text-body text-[14px] rounded-lg bg-brand-soft p-5">Bạn chưa làm đề nào. Chọn một đề ở trên để bắt đầu nhé!</p>`;
+  </script>
+</body>
+</html>
