@@ -68,14 +68,20 @@ api-client: ## Generate the TS API client from docs/openapi.yaml
 	pnpm --filter @msnhung/api-client generate
 
 # ---------- Quality ----------
-.PHONY: test test-api test-web lint fmt hooks-test
-test: test-api test-web hooks-test ## Run all tests
+.PHONY: test test-api test-web test-mobile lint fmt hooks-test mobile
+test: test-api test-web test-mobile hooks-test ## Run all tests
 
 test-api: ## Go tests (integration tests need the dev postgres: make dev)
 	cd $(API_DIR) && go test ./...
 
 test-web: ## Web typecheck
 	pnpm --filter web typecheck
+
+test-mobile: ## Mobile typecheck
+	pnpm --filter mobile typecheck
+
+mobile: ## Start the Expo dev server (scan the QR code with Expo Go / a dev build)
+	pnpm --filter mobile start
 
 lint: ## Lint Go + web
 	cd $(API_DIR) && golangci-lint run ./...

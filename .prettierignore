@@ -5,3 +5,4 @@ apps/api/
 .next/
 node_modules/
 packages/tokens/tokens.css
+next-env.d.ts

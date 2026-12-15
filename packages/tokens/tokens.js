@@ -22,6 +22,7 @@ module.exports = {
       'cream-ink': '#8A6D1D', // text on cream tags ("Đề mẫu")
     },
     body: '#575757',
+    danger: '#DC2626', // timer under one minute, wrong answers
   },
   // Colored band on exam cards, by skill.
   skillBand: {

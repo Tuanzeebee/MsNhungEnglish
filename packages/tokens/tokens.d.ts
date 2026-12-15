@@ -13,6 +13,7 @@ declare const tokens: {
     };
     tint: { mint: string; peach: string; cream: string; blue: string; 'cream-ink': string };
     body: string;
+    danger: string;
   };
   skillBand: Record<'Grammar' | 'Reading' | 'Listening' | 'Vocabulary' | 'Writing', string>;
   fontFamily: string;
