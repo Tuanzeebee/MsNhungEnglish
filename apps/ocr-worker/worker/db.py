@@ -58,3 +58,21 @@ def get_book(conn, book_id):
 
 def fail_book(conn, book_id, message):
     conn.execute("UPDATE import_books SET status = 'failed', error = %s WHERE id = %s", (message, book_id))
+
+
+def book_heartbeat(conn, book_id):
+    conn.execute("UPDATE import_books SET heartbeat_at = now() WHERE id = %s", (book_id,))
+
+
+def finish_book(conn, book_id, files, unrecognized, test_nos):
+    """Marks the book ready and queues one draft per test (re-runs keep existing drafts)."""
+    with conn.transaction():
+        conn.execute(
+            "UPDATE import_books SET status = 'ready', error = NULL, files = %s, unrecognized = %s WHERE id = %s",
+            (Jsonb(files), Jsonb(unrecognized), book_id),
+        )
+        for n in test_nos:
+            conn.execute(
+                "INSERT INTO import_drafts (book_id, test_no) VALUES (%s, %s) ON CONFLICT (book_id, test_no) DO NOTHING",
+                (book_id, n),
+            )

@@ -211,6 +211,14 @@ export function ExamAdmin() {
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
+      <div className="mb-4 flex justify-end">
+        <Link
+          href="/quan-tri/nhap-de"
+          className="inline-flex h-10 px-4 items-center rounded-md bg-white text-brand font-bold text-[14px] shadow-sm hover:bg-brand-sky"
+        >
+          Nhập đề ETS (cả sách)
+        </Link>
+      </div>
       <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
         <section className="bg-white rounded-2xl shadow-sm p-6">
           <div className="flex items-center justify-between">

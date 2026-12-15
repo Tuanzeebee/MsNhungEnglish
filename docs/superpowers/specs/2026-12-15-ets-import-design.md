@@ -121,7 +121,7 @@ Container Python 3.12 gồm: `tesseract-ocr` (eng, kor), PyMuPDF, opencv-python-
 CPU int8).
 
 - Worker chỉ đọc và ghi `import_books` / `import_drafts`. File đọc và ghi qua S3.
-- Ảnh trang chỉ dùng tạm. Chỉ ảnh đã cắt mới được lưu lên S3.
+- Ảnh trang (JPEG 200 dpi) được lưu lên S3 cạnh ảnh đã cắt. Màn hình duyệt cần chúng để hiện ảnh gốc cạnh chữ OCR và để cô cắt lại ảnh.
 
 Các bước:
 

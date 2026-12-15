@@ -30,3 +30,21 @@ def put(key, data, content_type):
     """Uploads data and returns its public URL (S3_PUBLIC_URL + key)."""
     _client().put_object(Bucket=_bucket(), Key=key, Body=data, ContentType=content_type)
     return os.environ.get("S3_PUBLIC_URL", "http://localhost:9000/msnhung").rstrip("/") + "/" + key
+
+
+def sha256(key):
+    """Streams the object and returns its hex sha256 (dedupes identical files across tests)."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for chunk in _client().get_object(Bucket=_bucket(), Key=key)["Body"].iter_chunks(1 << 20):
+        h.update(chunk)
+    return h.hexdigest()
+
+
+def download(key, path):
+    _client().download_file(_bucket(), key, path)
+
+
+def put_file(key, fileobj, content_type):
+    _client().upload_fileobj(fileobj, _bucket(), key, ExtraArgs={"ContentType": content_type})

@@ -94,3 +94,45 @@ def test_run_once_flags_missing_files(conn):
     assert status == "ready"
     assert sorted(f["message"] for f in flags) == ["Thiếu file audio (.mp3).", "Thiếu đáp án Reading."]
     assert main.run_once(conn) is False
+
+
+def test_book_job_classifies_and_creates_drafts(conn):
+    """Uses the dev S3 (compose); the files are tiny self-made bytes, never real ETS material."""
+    import io
+    import uuid
+    import zipfile
+
+    from psycopg.types.json import Jsonb
+
+    from worker import main, s3
+
+    run = uuid.uuid4().hex
+    s3.put(f"uploads/test-{run}/key.pdf", b"%PDF-1.4 shared key", "application/pdf")
+    s3.put(f"uploads/test-{run}/de.pdf", b"%PDF-1.4 exam 3", "application/pdf")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Book/Test 4/AUDIO.mp3", b"ID3 fake audio")
+        z.writestr("Book/Test 4/ĐÁP ÁN ACBD LISTENING.pdf", b"%PDF-1.4 shared key")
+        z.writestr("__MACOSX/Book/Test 4/._AUDIO.mp3", b"junk")
+    s3.put(f"uploads/test-{run}/book.zip", buf.getvalue(), "application/zip")
+    files = [
+        {"path": "Book/Test 3/ĐÁP ÁN ACBD LISTENING.pdf", "key": f"uploads/test-{run}/key.pdf", "size": 19},
+        {"path": "Book/Test 3/ĐỀ.pdf", "key": f"uploads/test-{run}/de.pdf", "size": 15},
+        {"path": "Book/more.zip", "key": f"uploads/test-{run}/book.zip", "size": len(buf.getvalue())},
+        {"path": "Book/ETS 2023 LC.pdf", "key": "", "size": 9},
+    ]
+    book = conn.execute(
+        "INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', %s) RETURNING id", (Jsonb(files),)
+    ).fetchone()[0]
+
+    assert main.run_once(conn) is True
+    status, saved, unrecognized = conn.execute(
+        "SELECT status, files, unrecognized FROM import_books WHERE id = %s", (book,)
+    ).fetchone()
+    assert status == "ready"
+    assert unrecognized == ["Book/ETS 2023 LC.pdf"]
+    kinds = sorted((f["test_no"], f["kind"]) for f in saved if f.get("kind"))
+    assert kinds == [(0, "key_listening"), (3, "exam_pdf"), (4, "audio")]
+    assert all(f["key"].startswith(("uploads/", "imports/")) for f in saved if f.get("kind"))
+    drafts = conn.execute("SELECT test_no, status FROM import_drafts WHERE book_id = %s ORDER BY test_no", (book,)).fetchall()
+    assert drafts == [(3, "queued"), (4, "queued")]
