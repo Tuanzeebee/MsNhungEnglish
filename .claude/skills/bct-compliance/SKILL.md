@@ -8,6 +8,7 @@ description: Use when editing the footer, company/owner info, policy pages (priv
 The site must be notified to Bộ Công Thương (online.gov.vn) before selling courses. Check every item that your change touches.
 
 ## Footer (`apps/web/components/Footer.tsx`, data in `apps/web/lib/site.ts`)
+
 - [ ] Legal name of the owner (hộ kinh doanh / công ty), exactly as on the business registration.
 - [ ] Tax code (MST) and business registration number, with issuing authority and date.
 - [ ] Address, hotline and email, matching the registration.
@@ -15,12 +16,14 @@ The site must be notified to Bộ Công Thương (online.gov.vn) before selling 
 - [ ] The "Đã thông báo Bộ Công Thương" logo slot. Only link the real logo **after** approval, using the link online.gov.vn issues. Never show it before.
 
 ## Policy pages (`apps/web/app/(site)/chinh-sach-*`, `dieu-khoan-su-dung`)
+
 - [ ] Privacy: what personal data is collected (name, phone, email, learning results), why, how long it is kept, who it is shared with, and how users request deletion. Matches the Nghị định 13/2023 consent requirements.
 - [ ] Terms: account rules, intellectual property of exam content, liability limits.
 - [ ] Payment & refund: accepted methods (VNPay/MoMo in phase 2), when a refund is possible, processing time, contact channel.
 - [ ] Content that isn't written yet stays as `[...]` placeholders. **Don't write legal text that pretends to be final**; flag it for the owner and a lawyer.
 
 ## Forms and flows
+
 - [ ] Lead form and registration have an unticked consent checkbox linking to the privacy policy.
 - [ ] Prices (phase 2) include VAT status, and course descriptions are not misleading (no guaranteed scores, no fake "đã bán" counters).
 - [ ] No fabricated reviews, student results or awards (project rule).

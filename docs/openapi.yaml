@@ -485,7 +485,18 @@ components:
           properties:
             code:
               type: string
-              enum: [bad_request, unauthenticated, forbidden, not_found, conflict, validation_failed, time_expired, method_not_allowed, internal]
+              enum:
+                [
+                  bad_request,
+                  unauthenticated,
+                  forbidden,
+                  not_found,
+                  conflict,
+                  validation_failed,
+                  time_expired,
+                  method_not_allowed,
+                  internal,
+                ]
             message: { type: string }
             details:
               type: object
@@ -564,7 +575,20 @@ components:
 
     ExamSummary:
       type: object
-      required: [id, title, skill, level, minutes, cover, published, is_sample, question_count, attempt_count, created_at]
+      required:
+        [
+          id,
+          title,
+          skill,
+          level,
+          minutes,
+          cover,
+          published,
+          is_sample,
+          question_count,
+          attempt_count,
+          created_at,
+        ]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
@@ -754,7 +778,8 @@ components:
         option_id: { type: integer, format: int64 }
     AttemptSummary:
       type: object
-      required: [id, exam_id, exam_title, correct, total, started_at, submitted_at, duration_seconds]
+      required:
+        [id, exam_id, exam_title, correct, total, started_at, submitted_at, duration_seconds]
       properties:
         id: { type: integer, format: int64 }
         exam_id: { type: integer, format: int64 }
@@ -784,7 +809,17 @@ components:
           items: { $ref: '#/components/schemas/ReviewQuestion' }
     ReviewQuestion:
       type: object
-      required: [id, position, prompt, explanation, chosen_option_id, correct_option_id, is_correct, options]
+      required:
+        [
+          id,
+          position,
+          prompt,
+          explanation,
+          chosen_option_id,
+          correct_option_id,
+          is_correct,
+          options,
+        ]
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }

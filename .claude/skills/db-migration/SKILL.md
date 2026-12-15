@@ -6,6 +6,7 @@ description: Use when creating or changing database tables, columns, indexes or 
 # Database migration (goose + sqlc)
 
 ## Rules
+
 - **Never edit a migration that has been committed.** Add a new one instead.
 - Every file has `-- +goose Up` **and** a working `-- +goose Down` that reverses it exactly.
 - File name: `db/migrations/NNNNN_snake_case_description.sql`, where `NNNNN` is the next 5-digit number (`00007_add_exam_slug.sql`). Create it with:
@@ -17,6 +18,7 @@ description: Use when creating or changing database tables, columns, indexes or 
 - Wrap statements that need it in `-- +goose StatementBegin` / `-- +goose StatementEnd` (functions, DO blocks).
 
 ## Steps
+
 1. Write the migration.
 2. Run `make migrate`, then `make migrate-status`.
 3. Test the rollback: `make migrate-down && make migrate`. Both must succeed.

@@ -6,10 +6,11 @@
 - **Vì sao ít rủi ro:** backend chỉ dùng giao thức S3 (thư viện `minio-go` là client S3 chung, chạy được với AWS S3, Cloudflare R2, SeaweedFS…). Production vẫn dự kiến dùng S3/R2. Đổi dịch vụ dev chỉ là đổi một khối trong `docker-compose.yml`.
 
 ## Lựa chọn khác (nếu không muốn SeaweedFS)
-| Lựa chọn | Ghi chú |
-|---|---|
+
+| Lựa chọn                                 | Ghi chú                                                      |
+| ---------------------------------------- | ------------------------------------------------------------ |
 | Build MinIO từ mã nguồn trong Dockerfile | Vẫn là MinIO (AGPL), nhưng build lâu và tự bảo trì phiên bản |
-| Garage (`dxflrs/garage`) | Nhẹ, S3-compatible, cần thêm bước tạo key/bucket |
-| Cloudflare R2 bucket riêng cho dev | Giống production nhất, cần mạng + tài khoản |
+| Garage (`dxflrs/garage`)                 | Nhẹ, S3-compatible, cần thêm bước tạo key/bucket             |
+| Cloudflare R2 bucket riêng cho dev       | Giống production nhất, cần mạng + tài khoản                  |
 
 Duyệt xong thì đổi trạng thái ADR này thành "Đã chốt".

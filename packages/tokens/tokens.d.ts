@@ -1,7 +1,17 @@
 declare const tokens: {
   colors: {
-    brand: { DEFAULT: string; dark: string; ink: string; soft: string; sky: string; accent: string };
-    tint: { mint: string; peach: string; cream: string; blue: string };
+    brand: {
+      DEFAULT: string;
+      dark: string;
+      ink: string;
+      soft: string;
+      sky: string;
+      accent: string;
+      deep: string;
+      'hero-from': string;
+      'hero-via': string;
+    };
+    tint: { mint: string; peach: string; cream: string; blue: string; 'cream-ink': string };
     body: string;
   };
   skillBand: Record<'Grammar' | 'Reading' | 'Listening' | 'Vocabulary' | 'Writing', string>;

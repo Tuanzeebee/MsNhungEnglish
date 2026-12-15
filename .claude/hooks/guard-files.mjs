@@ -14,6 +14,8 @@ if (base === '.env' || (base.startsWith('.env.') && base !== '.env.example')) {
 if (base.endsWith('.pem') || base.endsWith('.key')) block(`${base} looks like a private key.`);
 if (parts.includes('secrets')) block('files under secrets/ are off-limits.');
 if (parts.includes('legacy-html')) {
-  block('legacy-html/ is the approved design reference and must not be modified. Port it into apps/web instead.');
+  block(
+    'legacy-html/ is the approved design reference and must not be modified. Port it into apps/web instead.',
+  );
 }
 process.exit(0);

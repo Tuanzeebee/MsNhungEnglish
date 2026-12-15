@@ -10,12 +10,16 @@ module.exports = {
       soft: '#F1F8FF', // light blue section background
       sky: '#E2F1FF', // tags, light borders
       accent: '#F28C28', // orange highlight ("miễn phí")
+      deep: '#0B3F78', // hero slogan pill
+      'hero-from': '#2B7BE0', // hero gradient start
+      'hero-via': '#1C66C9', // hero gradient middle
     },
     tint: {
       mint: '#E4F6DD',
       peach: '#FDE8D8',
       cream: '#FFF6DD',
       blue: '#D6E8FB',
+      'cream-ink': '#8A6D1D', // text on cream tags ("Đề mẫu")
     },
     body: '#575757',
   },

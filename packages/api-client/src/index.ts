@@ -14,7 +14,10 @@ export function createApiClient(options: ClientOptions): ApiClient {
 }
 
 /** Reads the Vietnamese, user-facing message from an API error body. */
-export function errorMessage(error: unknown, fallback = 'Có lỗi xảy ra, vui lòng thử lại.'): string {
+export function errorMessage(
+  error: unknown,
+  fallback = 'Có lỗi xảy ra, vui lòng thử lại.',
+): string {
   const e = (error as { error?: ApiError } | undefined)?.error;
   return e?.message ?? fallback;
 }

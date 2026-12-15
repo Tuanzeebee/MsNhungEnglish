@@ -9,12 +9,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-msnhung-dev}
       POSTGRES_DB: ${POSTGRES_DB:-msnhung}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql
       - ./infra/docker/postgres/init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 3s
       timeout: 3s
       retries: 30
@@ -23,19 +23,19 @@ services:
   # (see docs/decisions/0002-dev-object-storage.md). The API only speaks the S3 protocol.
   s3:
     image: chrislusf/seaweedfs:latest
-    entrypoint: ["/bin/sh", "/entrypoint-s3.sh"]
+    entrypoint: ['/bin/sh', '/entrypoint-s3.sh']
     environment:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-msnhung}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-msnhung-s3-dev}
       S3_BUCKET: ${S3_BUCKET:-msnhung}
     ports:
-      - "9000:8333" # S3 API (browsers upload/download here)
-      - "9333:9333" # SeaweedFS master UI
+      - '9000:8333' # S3 API (browsers upload/download here)
+      - '9333:9333' # SeaweedFS master UI
     volumes:
       - s3data:/data
       - ./infra/docker/s3/entrypoint.sh:/entrypoint-s3.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "test -f /tmp/ready"]
+      test: ['CMD-SHELL', 'test -f /tmp/ready']
       interval: 3s
       timeout: 3s
       retries: 40
@@ -43,8 +43,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025" # web UI
-      - "1025:1025" # SMTP
+      - '8025:8025' # web UI
+      - '1025:1025' # SMTP
 
   api:
     build:
@@ -54,10 +54,10 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-msnhung}:${POSTGRES_PASSWORD:-msnhung-dev}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
       SMTP_HOST: mailpit
-      SMTP_PORT: "1025"
-      API_PORT: "8080"
+      SMTP_PORT: '1025'
+      API_PORT: '8080'
     ports:
-      - "${API_PORT:-8080}:8080"
+      - '${API_PORT:-8080}:8080'
     volumes:
       - ./apps/api:/app/apps/api
       - gomod:/go/pkg/mod
@@ -70,7 +70,7 @@ services:
       mailpit:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/healthz || exit 1"]
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://localhost:8080/healthz || exit 1']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -83,10 +83,10 @@ services:
     env_file: .env
     environment:
       API_INTERNAL_URL: http://api:8080
-      WATCHPACK_POLLING: "true"
-      NEXT_TELEMETRY_DISABLED: "1"
+      WATCHPACK_POLLING: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - '${WEB_PORT:-3000}:3000'
     volumes:
       - ./:/app
       # Linux node_modules live in volumes so they never mix with the host's.
@@ -101,7 +101,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1']
       interval: 5s
       timeout: 10s
       retries: 20

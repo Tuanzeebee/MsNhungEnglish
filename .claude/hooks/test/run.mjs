@@ -35,21 +35,65 @@ expectExit('guard-files.mjs', 'allows .env.example', edit('/repo/.env.example'),
 expectExit('guard-files.mjs', 'blocks *.pem', edit('/repo/certs/server.pem'), 2);
 expectExit('guard-files.mjs', 'blocks *.key', edit('/repo/tls.key'), 2);
 expectExit('guard-files.mjs', 'blocks secrets/', edit('/repo/secrets/token.txt'), 2);
-expectExit('guard-files.mjs', 'blocks legacy-html (posix)', edit('/repo/legacy-html/index.html'), 2);
-expectExit('guard-files.mjs', 'blocks legacy-html (windows path)', edit('D:\\Repo\\Legacy-HTML\\assets\\js\\data.js'), 2);
-expectExit('guard-files.mjs', 'allows normal source file', edit('D:\\repo\\apps\\web\\app\\page.tsx'), 0);
+expectExit(
+  'guard-files.mjs',
+  'blocks legacy-html (posix)',
+  edit('/repo/legacy-html/index.html'),
+  2,
+);
+expectExit(
+  'guard-files.mjs',
+  'blocks legacy-html (windows path)',
+  edit('D:\\Repo\\Legacy-HTML\\assets\\js\\data.js'),
+  2,
+);
+expectExit(
+  'guard-files.mjs',
+  'allows normal source file',
+  edit('D:\\repo\\apps\\web\\app\\page.tsx'),
+  0,
+);
 expectExit('guard-files.mjs', 'allows file named keys.ts', edit('/repo/apps/web/lib/keys.ts'), 0);
 expectExit('guard-files.mjs', 'empty input', {}, 0);
 
 // ---- guard-bash ----
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
-for (const c of ['rm -rf /', 'rm -rf ~', 'rm -fr $HOME', 'cd x && rm -r -f /*', 'sudo rm -rf /', 'rm --recursive --force ~/', 'rm -rf C:\\','rm -rf "$HOME"']) {
+for (const c of [
+  'rm -rf /',
+  'rm -rf ~',
+  'rm -fr $HOME',
+  'cd x && rm -r -f /*',
+  'sudo rm -rf /',
+  'rm --recursive --force ~/',
+  'rm -rf C:\\',
+  'rm -rf "$HOME"',
+]) {
   expectExit('guard-bash.mjs', `blocks "${c}"`, bash(c), 2);
 }
-for (const c of ['git push', 'git push origin main', 'git -C apps push', 'git commit -m x --force', 'git push --force-with-lease', 'docker system prune -a', 'docker system prune --all -f', 'psql -c "drop database msnhung"', 'goose postgres "$DATABASE_URL" reset', 'go run ./cmd/api migrate reset']) {
+for (const c of [
+  'git push',
+  'git push origin main',
+  'git -C apps push',
+  'git commit -m x --force',
+  'git push --force-with-lease',
+  'docker system prune -a',
+  'docker system prune --all -f',
+  'psql -c "drop database msnhung"',
+  'goose postgres "$DATABASE_URL" reset',
+  'go run ./cmd/api migrate reset',
+]) {
   expectExit('guard-bash.mjs', `blocks "${c}"`, bash(c), 2);
 }
-for (const c of ['rm -rf node_modules', 'rm -rf ./apps/web/.next', 'git status', 'git commit -m "chore: push notes"', 'docker system prune', 'make test', 'go test ./...', 'pnpm install']) {
+for (const c of [
+  'rm -rf node_modules',
+  'rm -rf ./apps/web/.next',
+  'git status',
+  'git commit -m "chore: push notes"',
+  'docker system prune',
+  'make test',
+  'go test ./...',
+  'pnpm install',
+]) {
   expectExit('guard-bash.mjs', `allows "${c}"`, bash(c), 0);
 }
 
@@ -59,12 +103,20 @@ try {
   const json = path.join(tmp, 'sample.json');
   writeFileSync(json, '{"a":1,"b":[1,2,3]}');
   expectExit('format.mjs', 'formats json', edit(json), 0);
-  check('format.mjs: json is prettier-formatted', readFileSync(json, 'utf8') === '{ "a": 1, "b": [1, 2, 3] }\n', JSON.stringify(readFileSync(json, 'utf8')));
+  check(
+    'format.mjs: json is prettier-formatted',
+    readFileSync(json, 'utf8') === '{ "a": 1, "b": [1, 2, 3] }\n',
+    JSON.stringify(readFileSync(json, 'utf8')),
+  );
 
   const go = path.join(tmp, 'main.go');
   writeFileSync(go, 'package main\nfunc main(){\nprintln("hi")\n}\n');
   expectExit('format.mjs', 'formats go', edit(go), 0);
-  check('format.mjs: go file is gofmt-formatted', readFileSync(go, 'utf8').includes('func main() {\n\tprintln("hi")\n}'), readFileSync(go, 'utf8'));
+  check(
+    'format.mjs: go file is gofmt-formatted',
+    readFileSync(go, 'utf8').includes('func main() {\n\tprintln("hi")\n}'),
+    readFileSync(go, 'utf8'),
+  );
 
   const broken = path.join(tmp, 'broken.ts');
   writeFileSync(broken, 'const = ;');
@@ -77,7 +129,11 @@ try {
 // ---- session-context ----
 const ctx = runHook('session-context.mjs', { hook_event_name: 'SessionStart' });
 check('session-context.mjs: exit 0', ctx.status === 0, ctx.stderr);
-check('session-context.mjs: prints branch and phase', /Git branch/.test(ctx.stdout) && /phase/i.test(ctx.stdout), ctx.stdout);
+check(
+  'session-context.mjs: prints branch and phase',
+  /Git branch/.test(ctx.stdout) && /phase/i.test(ctx.stdout),
+  ctx.stdout,
+);
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll hook checks passed');
 process.exit(failed ? 1 : 0);

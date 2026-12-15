@@ -1,0 +1,18 @@
+import 'server-only';
+import { connection } from 'next/server';
+import { cache } from 'react';
+import { serverApi } from './api';
+
+// Public data for server components. Rendered per request (inside <Suspense>), so new exams
+// show up immediately. If the API is down the page still renders, with empty lists.
+export const getExams = cache(async () => {
+  await connection();
+  const { data } = await serverApi.GET('/v1/exams').catch(() => ({ data: undefined }));
+  return data ?? [];
+});
+
+export const getVocabSets = cache(async () => {
+  await connection();
+  const { data } = await serverApi.GET('/v1/vocab-sets').catch(() => ({ data: undefined }));
+  return data ?? [];
+});

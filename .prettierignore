@@ -4,3 +4,4 @@ packages/api-client/src/schema.d.ts
 apps/api/
 .next/
 node_modules/
+packages/tokens/tokens.css

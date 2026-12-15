@@ -10,7 +10,10 @@ export async function readInput() {
 }
 
 // Normalise a path for matching: forward slashes, lower case (Windows paths are case-insensitive).
-export const norm = (p) => String(p ?? '').replace(/\\/g, '/').toLowerCase();
+export const norm = (p) =>
+  String(p ?? '')
+    .replace(/\\/g, '/')
+    .toLowerCase();
 
 export function block(reason) {
   process.stderr.write(`[hook] Blocked: ${reason}\n`);

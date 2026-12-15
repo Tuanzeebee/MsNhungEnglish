@@ -21,7 +21,9 @@ const css = lines.join('\n');
 const file = new URL('./tokens.css', import.meta.url);
 if (process.argv.includes('--check')) {
   if (readFileSync(file, 'utf8') !== css) {
-    console.error('packages/tokens/tokens.css is out of date: run pnpm --filter @msnhung/tokens build');
+    console.error(
+      'packages/tokens/tokens.css is out of date: run pnpm --filter @msnhung/tokens build',
+    );
     process.exit(1);
   }
   console.log('tokens.css is up to date');

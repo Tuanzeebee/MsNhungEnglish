@@ -25,7 +25,9 @@ if (run('docker', ['info', '--format', '{{.ServerVersion}}'], 3000)) {
 try {
   const progress = readFileSync(path.join(projectDir, 'docs/progress.md'), 'utf8');
   const next = progress.split('\n').find((l) => /^\s*- \[ \] Phase/.test(l));
-  lines.push(`- Current phase: ${next ? next.replace(/^\s*- \[ \]\s*/, '') : 'all phases done'} (docs/progress.md)`);
+  lines.push(
+    `- Current phase: ${next ? next.replace(/^\s*- \[ \]\s*/, '') : 'all phases done'} (docs/progress.md)`,
+  );
 } catch {
   lines.push('- docs/progress.md not found');
 }
