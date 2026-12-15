@@ -268,6 +268,12 @@ func TestExamFlow(t *testing.T) {
 		t.Fatalf("another student submitting: %d, want 404", s)
 	}
 
+	// Question ids that are not in the exam (teacher edited it mid-attempt) are rejected, not scored 0.
+	stale := map[string]any{"answers": []map[string]int64{{"question_id": 999999, "option_id": 1}}}
+	if s, b := student.do("POST", fmt.Sprintf("/v1/attempts/%d/submit", att.ID), stale); s != 409 || errCode(t, b) != "exam_changed" {
+		t.Fatalf("stale question ids: %d %s, want 409 exam_changed", s, b)
+	}
+
 	var res struct {
 		Correct  int `json:"correct"`
 		Total    int `json:"total"`
@@ -329,7 +335,7 @@ func TestExamFlow(t *testing.T) {
 }
 
 func TestRefreshRotation(t *testing.T) {
-	_, srv := setup(t)
+	a, srv := setup(t)
 	c := newClient(t, srv.URL, true)
 	var r1 authResp
 	c.json("POST", "/v1/auth/register", map[string]string{"email": "rot@example.com", "name": "Rot Ation", "password": "password-1"}, 201, &r1)
@@ -339,7 +345,17 @@ func TestRefreshRotation(t *testing.T) {
 	if r2.Tokens.RefreshToken == r1.Tokens.RefreshToken {
 		t.Fatal("refresh must rotate the token")
 	}
-	// Reusing the old token is treated as theft: it fails and revokes the new one too.
+	// Reuse right after rotation is a concurrent refresh (two tabs): it fails, the new pair survives.
+	if s, _ := c.do("POST", "/v1/auth/refresh", map[string]string{"refresh_token": r1.Tokens.RefreshToken}); s != 401 {
+		t.Fatalf("racing refresh: %d", s)
+	}
+	var r2b authResp
+	c.json("POST", "/v1/auth/refresh", map[string]string{"refresh_token": r2.Tokens.RefreshToken}, 200, &r2b)
+	r2 = r2b
+	// Later reuse of a rotated token is treated as theft: it fails and revokes the newest one too.
+	if _, err := a.Pool.Exec(context.Background(), "UPDATE refresh_tokens SET revoked_at = now() - interval '1 hour' WHERE revoked_at IS NOT NULL"); err != nil {
+		t.Fatal(err)
+	}
 	if s, _ := c.do("POST", "/v1/auth/refresh", map[string]string{"refresh_token": r1.Tokens.RefreshToken}); s != 401 {
 		t.Fatalf("reused refresh token: %d", s)
 	}

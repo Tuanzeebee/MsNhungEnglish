@@ -9,9 +9,12 @@ import { browserApi } from '@/lib/api';
 const input =
   'mt-1 w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand';
 
-/** Only same-site paths, so ?next= can't send users to another site. */
+/** Only same-site paths, so ?next= can't send users to another site (`//x`, `/\x`, `/	x`...). */
 export function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  if (!next || !next.startsWith('/')) return '/';
+  const base = 'https://same.invalid';
+  const u = new URL(next, base);
+  return u.origin === base ? u.pathname + u.search + u.hash : '/';
 }
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {

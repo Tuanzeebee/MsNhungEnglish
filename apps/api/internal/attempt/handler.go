@@ -83,6 +83,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Error(w, http.StatusConflict, "conflict", "Bài làm này đã được nộp.")
 	case errors.Is(err, ErrNotSubmitted):
 		httpx.Error(w, http.StatusConflict, "conflict", "Bài làm chưa được nộp.")
+	case errors.Is(err, ErrExamChanged):
+		httpx.Error(w, http.StatusConflict, "exam_changed", "Đề vừa được giáo viên cập nhật. Vui lòng làm lại đề.")
 	case errors.Is(err, ErrTimeExpired):
 		httpx.Error(w, http.StatusUnprocessableEntity, "time_expired", "Đã hết thời gian làm bài, bài nộp không được chấm.")
 	default:

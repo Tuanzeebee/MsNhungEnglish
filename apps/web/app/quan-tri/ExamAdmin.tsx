@@ -78,15 +78,24 @@ export function ExamAdmin() {
   const [deleting, setDeleting] = useState<number | null>(null);
 
   const loadExams = useCallback(
-    () => browserApi.GET('/v1/exams').then(({ data }) => setExams(data ?? [])),
+    () =>
+      browserApi
+        .GET('/v1/exams')
+        .then(({ data }) => setExams(data ?? []))
+        .catch(() =>
+          setMsg({ ok: false, text: 'Không tải được danh sách đề, vui lòng tải lại trang.' }),
+        ),
     [],
   );
 
   useEffect(() => {
-    browserApi.GET('/v1/me').then(({ data }) => {
-      setMe(data ?? null);
-      if (data && data.role !== 'student') loadExams();
-    });
+    browserApi
+      .GET('/v1/me')
+      .then(({ data }) => {
+        setMe(data ?? null);
+        if (data && data.role !== 'student') loadExams();
+      })
+      .catch(() => setMe(null));
   }, [loadExams]);
 
   if (me === undefined)

@@ -274,7 +274,7 @@ export interface paths {
         put?: never;
         /**
          * Nộp bài — chấm ở server
-         * @description Từ chối nếu quá hạn nộp + 2 phút (lỗi `time_expired`). Câu bỏ trống tính là sai.
+         * @description Từ chối nếu quá hạn nộp + 2 phút (lỗi `time_expired`), hoặc nếu đề đã bị sửa sau khi bắt đầu (409 `exam_changed`). Câu bỏ trống tính là sai.
          */
         post: operations["submitAttempt"];
         delete?: never;
@@ -344,7 +344,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "bad_request" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "validation_failed" | "time_expired" | "method_not_allowed" | "internal";
+                code: "bad_request" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "exam_changed" | "validation_failed" | "time_expired" | "method_not_allowed" | "too_many_requests" | "internal";
                 message: string;
                 details?: {
                     [key: string]: string;
@@ -651,8 +651,17 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Xung đột trạng thái (email đã có, bài đã nộp…) */
+        /** @description Xung đột trạng thái (email đã có, bài đã nộp…; `exam_changed` khi giáo viên sửa đề trong lúc học viên đang làm) */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Quá nhiều yêu cầu từ một IP (`too_many_requests`) */
+        TooManyRequests: {
             headers: {
                 [name: string]: unknown;
             };
@@ -738,6 +747,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     login: {
@@ -767,6 +777,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     refresh: {
@@ -1220,6 +1231,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     presignUpload: {

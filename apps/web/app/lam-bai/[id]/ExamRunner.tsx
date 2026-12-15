@@ -11,7 +11,7 @@ import { browserApi, type PublicExam } from '@/lib/api';
 import { formatClock, LETTERS } from '@/lib/format';
 import { COVER_IMG, IMG } from '@/lib/images';
 
-type Phase = 'loading' | 'missing' | 'intro' | 'running' | 'submitting';
+type Phase = 'loading' | 'missing' | 'failed' | 'intro' | 'running' | 'submitting';
 
 export function ExamRunner({ id }: { id: number }) {
   const router = useRouter();
@@ -27,13 +27,22 @@ export function ExamRunner({ id }: { id: number }) {
   const [flags, setFlags] = useState<Set<number>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const submitted = useRef(false);
+  const nextAutoSubmit = useRef(0); // backoff for auto-submit retries after the deadline
 
   useEffect(() => {
-    browserApi.GET('/v1/exams/{id}', { params: { path: { id } } }).then(({ data }) => {
-      setExam(data ?? null);
-      setPhase(data ? 'intro' : 'missing');
-      if (data) document.title = `${data.title} - Ms.Nhung English`;
-    });
+    const failed = () => {
+      setError('Không tải được đề thi, vui lòng tải lại trang.');
+      setPhase('failed');
+    };
+    browserApi
+      .GET('/v1/exams/{id}', { params: { path: { id } } })
+      .then(({ data, response }) => {
+        if (!data) return response.status === 404 ? setPhase('missing') : failed();
+        setExam(data);
+        setPhase('intro');
+        document.title = `${data.title} - Ms.Nhung English`;
+      })
+      .catch(failed);
   }, [id]);
 
   // Questions in order, each with its section (passage / audio).
@@ -65,15 +74,27 @@ export function ExamRunner({ id }: { id: number }) {
     const body = {
       answers: Object.entries(answers).map(([q, o]) => ({ question_id: Number(q), option_id: o })),
     };
-    const { error } = await browserApi.POST('/v1/attempts/{id}/submit', {
-      params: { path: { id: attemptId } },
-      body,
-    });
-    if (error && error.error.code !== 'conflict') {
+    const retryLater = (msg: string) => {
       submitted.current = false;
+      nextAutoSubmit.current = Date.now() + 10_000;
       setPhase('running');
-      return setError(errorMessage(error));
+      setError(msg);
+    };
+    let error;
+    try {
+      ({ error } = await browserApi.POST('/v1/attempts/{id}/submit', {
+        params: { path: { id: attemptId } },
+        body,
+      }));
+    } catch {
+      return retryLater('Mất kết nối. Kiểm tra mạng rồi bấm Nộp bài lại, bài làm vẫn còn nguyên.');
     }
+    const code = error?.error.code;
+    if (code === 'time_expired' || code === 'exam_changed') {
+      setError(errorMessage(error));
+      return setPhase('failed'); // final: retrying can't succeed
+    }
+    if (error && code !== 'conflict') return retryLater(errorMessage(error));
     router.push(`/ket-qua/${attemptId}`);
   }, [answers, attemptId, router]);
 
@@ -87,7 +108,7 @@ export function ExamRunner({ id }: { id: number }) {
     if (phase !== 'running') return;
     const t = setInterval(() => {
       setNow(Date.now());
-      if (Date.now() >= deadline) submitRef.current();
+      if (Date.now() >= deadline && Date.now() >= nextAutoSubmit.current) submitRef.current();
     }, 1000);
     return () => clearInterval(t);
   }, [phase, deadline]);
@@ -108,14 +129,14 @@ export function ExamRunner({ id }: { id: number }) {
       </>
     );
 
-  if (phase === 'missing' || !exam)
+  if (phase === 'missing' || phase === 'failed' || !exam)
     return (
       <>
         <ExamTopBar title="" />
         <main className="flex-1 px-4 py-8">
           <CenterCard
             icon={<Icon name="search" className="w-7 h-7" strokeWidth={1.9} />}
-            title="Không tìm thấy đề thi."
+            title={phase === 'failed' ? error : 'Không tìm thấy đề thi.'}
           >
             <Link
               href="/phong-thi"

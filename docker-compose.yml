@@ -8,8 +8,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-msnhung}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-msnhung-dev}
       POSTGRES_DB: ${POSTGRES_DB:-msnhung}
-    ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+    ports: # dev-only credentials: reachable from this machine only
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql
       - ./infra/docker/postgres/init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
@@ -30,7 +30,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-msnhung}
     ports:
       - '9000:8333' # S3 API (browsers upload/download here)
-      - '9333:9333' # SeaweedFS master UI
+      - '127.0.0.1:9333:9333' # SeaweedFS master UI
     volumes:
       - s3data:/data
       - ./infra/docker/s3/entrypoint.sh:/entrypoint-s3.sh:ro
@@ -43,8 +43,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - '8025:8025' # web UI
-      - '1025:1025' # SMTP
+      - '127.0.0.1:8025:8025' # web UI
+      - '127.0.0.1:1025:1025' # SMTP
 
   api:
     build:
@@ -83,7 +83,7 @@ services:
     env_file: .env
     environment:
       API_INTERNAL_URL: http://api:8080
-      WATCHPACK_POLLING: 'true'
+      NEXT_WATCH_POLL_MS: '1000'
       NEXT_TELEMETRY_DISABLED: '1'
     ports:
       - '${WEB_PORT:-3000}:3000'

@@ -4,12 +4,15 @@ package app
 import (
 	"context"
 	"io/fs"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/go-chi/httprate"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -84,15 +87,19 @@ func (a *App) Router() (http.Handler, error) {
 	r.Get("/healthz", a.health)
 
 	r.Route("/v1", func(r chi.Router) {
-		r.Post("/auth/register", authH.Register)
-		r.Post("/auth/login", authH.Login)
+		// Per-client-IP limits against password guessing and form spam (each login/register costs an
+		// argon2id hash).
+		authLimit := httprate.LimitBy(10, time.Minute, clientIP, httprate.WithLimitHandler(tooMany))
+		leadLimit := httprate.LimitBy(5, time.Minute, clientIP, httprate.WithLimitHandler(tooMany))
+		r.With(authLimit).Post("/auth/register", authH.Register)
+		r.With(authLimit).Post("/auth/login", authH.Login)
 		r.Post("/auth/refresh", authH.Refresh)
 		r.Post("/auth/logout", authH.Logout)
 
 		r.Get("/exams", examH.List)
 		r.Get("/exams/{id}", examH.GetPublic)
 		r.Get("/vocab-sets", a.Vocab.ListSets)
-		r.Post("/leads", leadH.Create)
+		r.With(leadLimit).Post("/leads", leadH.Create)
 
 		r.Group(func(r chi.Router) {
 			r.Use(signedIn)
@@ -142,4 +149,28 @@ func Migrator(pool *pgxpool.Pool) (*goose.Provider, error) {
 		return nil, err
 	}
 	return goose.NewProvider(goose.DialectPostgres, stdlib.OpenDBFromPool(pool), fsys)
+}
+
+func tooMany(w http.ResponseWriter, _ *http.Request) {
+	httpx.Error(w, http.StatusTooManyRequests, "too_many_requests", "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.")
+}
+
+// clientIP keys rate limits by the last X-Forwarded-For entry, else the TCP peer (mobile hits the
+// API directly). Earlier entries and X-Real-IP are client-controlled and ignored.
+// The Next.js proxy forwards X-Forwarded-For as received, so the last entry is only trustworthy
+// when a reverse proxy in front of web appends the real client IP (nginx
+// $proxy_add_x_forwarded_for, Caddy and Cloudflare do). Without one, a client can rotate the header
+// to dodge the limit. See README "Triển khai".
+func clientIP(r *http.Request) (string, error) {
+	if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+		parts := strings.Split(xff[len(xff)-1], ",")
+		if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
+			return ip, nil
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr, nil
+	}
+	return host, nil
 }

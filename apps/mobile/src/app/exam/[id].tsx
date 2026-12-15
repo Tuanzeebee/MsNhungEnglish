@@ -18,6 +18,7 @@ export default function ExamScreen() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
   const submitted = useRef(false);
+  const nextAutoSubmit = useRef(0); // backoff for auto-submit retries after the deadline
 
   useEffect(() => {
     api.GET('/v1/exams/{id}', { params: { path: { id } } }).then(
@@ -38,13 +39,32 @@ export default function ExamScreen() {
     const body = {
       answers: Object.entries(answers).map(([q, o]) => ({ question_id: Number(q), option_id: o })),
     };
-    const { error } = await api.POST('/v1/attempts/{id}/submit', {
-      params: { path: { id: attempt.id } },
-      body,
-    });
-    setBusy(false);
-    if (error && error.error.code !== 'conflict') {
+    let error;
+    try {
+      ({ error } = await api.POST('/v1/attempts/{id}/submit', {
+        params: { path: { id: attempt.id } },
+        body,
+      }));
+    } catch {
       submitted.current = false;
+      nextAutoSubmit.current = Date.now() + 10_000;
+      setBusy(false);
+      return Alert.alert(
+        'Mất kết nối',
+        'Kiểm tra mạng rồi bấm Nộp bài lại, bài làm vẫn còn nguyên.',
+      );
+    }
+    setBusy(false);
+    const code = error?.error.code;
+    if (code === 'time_expired' || code === 'exam_changed') {
+      // Final: retrying can't succeed, so stop the timer and leave the screen.
+      setAttempt(null);
+      Alert.alert('Không nộp được bài', errorMessage(error));
+      return router.back();
+    }
+    if (error && code !== 'conflict') {
+      submitted.current = false;
+      nextAutoSubmit.current = Date.now() + 10_000;
       return Alert.alert('Không nộp được bài', errorMessage(error));
     }
     router.replace(`/result/${attempt.id}`);
@@ -58,7 +78,8 @@ export default function ExamScreen() {
     if (!attempt) return;
     const t = setInterval(() => {
       setNow(Date.now());
-      if (Date.now() >= attempt.deadline) submitRef.current();
+      if (Date.now() >= attempt.deadline && Date.now() >= nextAutoSubmit.current)
+        submitRef.current();
     }, 1000);
     return () => clearInterval(t);
   }, [attempt]);

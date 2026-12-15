@@ -40,7 +40,9 @@ Every error body is `{"error":{"code":"<snake_case>","message":"<Vietnamese, use
 | 404 | `not_found` | missing resource (also for resources the user may not see) |
 | 409 | `conflict` | duplicate email, attempt already submitted |
 | 422 | `validation_failed` | semantic validation; `details` maps field → message |
+| 409 | `exam_changed` | submit references questions that no longer exist (exam edited mid-attempt) |
 | 422 | `time_expired` | submit after deadline + grace period |
+| 429 | `too_many_requests` | per-IP rate limit on login/register/leads (`clientIP` in `internal/app`) |
 | 500 | `internal` | anything else; the real error is only logged |
 Services return sentinel errors (`exam.ErrNotFound`, …); handlers map them to statuses. Never leak SQL errors to clients.
 

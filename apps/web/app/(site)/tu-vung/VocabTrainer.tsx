@@ -88,7 +88,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
       </div>
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex rounded-lg border border-gray-200 p-1 bg-white">
+        <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg border border-gray-200 p-1 bg-white">
           {(
             [
               ['card', 'Flashcard', 'cards'],
@@ -99,7 +99,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
             <button
               key={m}
               onClick={() => setMode(m)}
-              className={`px-4 h-9 rounded-md text-[14px] font-bold ${mode === m ? 'bg-brand text-white' : 'text-brand-ink hover:bg-brand-soft'}`}
+              className={`flex-1 sm:flex-none whitespace-nowrap px-3 sm:px-4 h-9 rounded-md text-[14px] font-bold ${mode === m ? 'bg-brand text-white' : 'text-brand-ink hover:bg-brand-soft'}`}
             >
               <span className="inline-flex items-center gap-1.5">
                 <Icon name={icon} className="w-4 h-4" strokeWidth={1.9} />
@@ -187,7 +187,7 @@ function Flashcards({ words, known, toggle }: KnownProps) {
           </div>
         </div>
       </button>
-      <div className="mt-6 flex items-center justify-between gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => go(-1)}
           aria-label="Thẻ trước"
@@ -204,12 +204,12 @@ function Flashcards({ words, known, toggle }: KnownProps) {
             Nghe
           </span>
         </button>
-        <span className="text-[14px] font-bold text-brand-ink">
+        <span className="text-[14px] font-bold text-brand-ink whitespace-nowrap">
           {i + 1} / {words.length}
         </span>
         <button
           onClick={() => toggle(w.id, !isKnown)}
-          className={`h-11 px-4 rounded-full font-bold text-[14px] border ${isKnown ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-brand-ink'}`}
+          className={`order-last sm:order-none w-full sm:w-auto h-11 px-4 rounded-full font-bold text-[14px] border ${isKnown ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-brand-ink'}`}
         >
           {isKnown ? 'Đã thuộc ✓' : 'Đánh dấu đã thuộc'}
         </button>

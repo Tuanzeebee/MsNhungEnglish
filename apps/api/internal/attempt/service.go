@@ -20,6 +20,9 @@ var (
 	ErrAlreadySubmitted = errors.New("attempt already submitted")
 	ErrTimeExpired      = errors.New("attempt deadline passed")
 	ErrNotSubmitted     = errors.New("attempt not submitted yet")
+	// ErrExamChanged: the teacher edited the exam after the attempt started, so the submitted
+	// question ids no longer exist. Grading them would silently score 0.
+	ErrExamChanged = errors.New("exam changed during the attempt")
 )
 
 type Attempt struct {
@@ -112,11 +115,19 @@ func (s *Service) Submit(ctx context.Context, userID, attemptID int64, answers [
 		return Result{}, err
 	}
 
+	key := keyOf(full)
+	known := make(map[int64]bool, len(key))
+	for _, q := range key {
+		known[q.ID] = true
+	}
 	chosen := make(map[int64]int64, len(answers))
 	for _, ans := range answers {
+		if !known[ans.QuestionID] {
+			return Result{}, ErrExamChanged
+		}
 		chosen[ans.QuestionID] = ans.OptionID
 	}
-	graded, correct := Grade(keyOf(full), chosen)
+	graded, correct := Grade(key, chosen)
 
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)

@@ -33,11 +33,14 @@ type Created struct {
 }
 
 type Handler struct {
-	q    *store.Queries
-	smtp config.SMTP
+	q       *store.Queries
+	smtp    config.SMTP
+	sending chan struct{} // caps concurrent notification emails
 }
 
-func NewHandler(q *store.Queries, smtp config.SMTP) *Handler { return &Handler{q: q, smtp: smtp} }
+func NewHandler(q *store.Queries, smtp config.SMTP) *Handler {
+	return &Handler{q: q, smtp: smtp, sending: make(chan struct{}, 4)}
+}
 
 // Create handles POST /v1/leads.
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +61,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		errs["phone"] = "Số điện thoại không hợp lệ."
 	}
 	if in.Email != nil {
-		if _, err := mail.ParseAddress(*in.Email); err != nil {
+		if _, err := mail.ParseAddress(*in.Email); err != nil || len(*in.Email) > 254 {
 			errs["email"] = "Email không hợp lệ."
 		}
 	}
@@ -90,7 +93,17 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
-	go h.notify(in) // best effort: the lead is already saved; sendMail has a hard deadline
+	// Best effort: the lead is already saved. At most cap(h.sending) emails in flight (each has a
+	// hard deadline); beyond that the email is skipped and the lead is still in the database.
+	select {
+	case h.sending <- struct{}{}:
+		go func() {
+			defer func() { <-h.sending }()
+			h.notify(in)
+		}()
+	default:
+		slog.Warn("lead notification skipped: too many emails in flight", "lead_id", row.ID)
+	}
 	httpx.JSON(w, http.StatusCreated, Created{ID: row.ID, CreatedAt: row.CreatedAt})
 }
 

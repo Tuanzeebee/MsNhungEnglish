@@ -72,11 +72,13 @@ func Load() (Config, error) {
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
 	}
+	// No built-in fallback secret: a missing or misspelled APP_ENV must never leave the API signing
+	// tokens with a value anyone can read in the repo.
 	if len(c.JWTSecret) < 32 {
-		if c.IsProduction() {
-			return c, errors.New("JWT_SECRET must be at least 32 characters in production")
-		}
-		c.JWTSecret = []byte("dev-only-insecure-jwt-secret-000000000000")
+		return c, errors.New("JWT_SECRET must be at least 32 characters (dev value: see .env.example)")
+	}
+	if c.IsProduction() && strings.Contains(string(c.JWTSecret), "dev-only") {
+		return c, errors.New("JWT_SECRET is the public dev value from .env.example; set a random secret")
 	}
 	if c.IsProduction() {
 		c.CookieSecure = true

@@ -16,6 +16,15 @@ import (
 
 var ErrBadCredentials = errors.New("bad credentials")
 
+// ErrRefreshRace: the token was rotated moments ago by a concurrent request (two tabs, or two
+// API calls that both hit 401). The other request already got the new pair, so this one just fails
+// without treating the token as stolen.
+var ErrRefreshRace = errors.New("refresh token rotated concurrently")
+
+// RotationGrace is how long a just-rotated refresh token is answered with ErrRefreshRace instead
+// of reuse detection.
+const RotationGrace = 30 * time.Second
+
 // Tokens is a freshly issued access/refresh pair.
 type Tokens struct {
 	AccessToken      string    `json:"access_token"`
@@ -82,6 +91,9 @@ func (s *Service) Refresh(ctx context.Context, raw string) (user.User, Tokens, e
 		return user.User{}, Tokens{}, err
 	}
 	if rt.RevokedAt != nil {
+		if time.Since(*rt.RevokedAt) < RotationGrace {
+			return user.User{}, Tokens{}, ErrRefreshRace
+		}
 		if err := q.RevokeUserRefreshTokens(ctx, rt.UserID); err != nil {
 			return user.User{}, Tokens{}, err
 		}
@@ -103,7 +115,7 @@ func (s *Service) Refresh(ctx context.Context, raw string) (user.User, Tokens, e
 			return err
 		}
 		if n == 0 { // lost a race with a concurrent refresh using the same token
-			return ErrInvalidToken
+			return ErrRefreshRace
 		}
 		t, err = s.issue(ctx, qtx, u)
 		return err

@@ -3,4 +3,4 @@ FROM node:24-alpine
 RUN corepack enable
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH npm_config_store_dir=/pnpm-store
 WORKDIR /app
-CMD ["sh", "-c", "pnpm install --frozen-lockfile --filter web... && pnpm --filter web dev --hostname 0.0.0.0"]
+CMD ["sh", "-c", "pnpm install --frozen-lockfile --ignore-scripts --filter web... && pnpm --filter web dev --hostname 0.0.0.0"]

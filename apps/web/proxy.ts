@@ -4,11 +4,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 // auth cookies are first-party for the website. API_INTERNAL_URL is read at runtime, which keeps
 // one Docker image usable in every environment.
 export function proxy(request: NextRequest) {
-  const target = process.env.API_INTERNAL_URL ?? 'http://localhost:8080';
-  const url = new URL(
-    request.nextUrl.pathname.replace(/^\/api/, '') + request.nextUrl.search,
-    target,
-  );
+  // Set the path on a fixed base instead of resolving it against one: `new URL('//evil.com/x', base)`
+  // would switch host and leak the auth cookies to it.
+  const url = new URL(process.env.API_INTERNAL_URL ?? 'http://localhost:8080');
+  url.pathname = '/' + request.nextUrl.pathname.replace(/^\/api\/*/, '');
+  url.search = request.nextUrl.search;
   return NextResponse.rewrite(url);
 }
 

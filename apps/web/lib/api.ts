@@ -8,13 +8,24 @@ export type AttemptResult = Schemas['AttemptResult'];
 export type VocabSet = Schemas['VocabSet'];
 export type User = Schemas['User'];
 
+// One refresh at a time: the refresh token rotates, so parallel refreshes would race each other.
+let refreshing: Promise<boolean> | null = null;
+function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch('/api/v1/auth/refresh', { method: 'POST', credentials: 'include' })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 // On a 401 the browser client refreshes the session once (rotating refresh token cookie) and retries.
 async function fetchWithRefresh(request: Request): Promise<Response> {
   const retry = request.clone();
   const res = await fetch(request);
   if (res.status !== 401 || new URL(request.url).pathname.startsWith('/api/v1/auth/')) return res;
-  const refreshed = await fetch('/api/v1/auth/refresh', { method: 'POST', credentials: 'include' });
-  return refreshed.ok ? fetch(retry) : res;
+  return (await refreshSession()) ? fetch(retry) : res;
 }
 
 /** For client components: same-origin /api/* (forwarded to the Go API by proxy.ts). */

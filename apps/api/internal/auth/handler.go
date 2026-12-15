@@ -92,7 +92,16 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
-	u, t, err := h.svc.Refresh(r.Context(), h.refreshToken(w, r))
+	raw, ok := h.refreshToken(w, r)
+	if !ok {
+		return
+	}
+	u, t, err := h.svc.Refresh(r.Context(), raw)
+	if errors.Is(err, ErrRefreshRace) {
+		// Keep the cookies: the concurrent request is setting the new pair.
+		httpx.Error(w, http.StatusUnauthorized, "unauthenticated", "Phiên đăng nhập vừa được làm mới, vui lòng thử lại.")
+		return
+	}
 	if errors.Is(err, ErrInvalidToken) {
 		h.clearCookies(w)
 		httpx.Error(w, http.StatusUnauthorized, "unauthenticated", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
@@ -106,7 +115,11 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	if err := h.svc.Logout(r.Context(), h.refreshToken(w, r)); err != nil {
+	raw, ok := h.refreshToken(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.Logout(r.Context(), raw); err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
@@ -115,17 +128,21 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 // refreshToken reads the token from the JSON body (mobile) or the cookie (web).
-func (h *Handler) refreshToken(w http.ResponseWriter, r *http.Request) string {
+// ok is false when the body was malformed; the 400 response has already been written.
+func (h *Handler) refreshToken(w http.ResponseWriter, r *http.Request) (token string, ok bool) {
 	if r.ContentLength > 0 {
 		var req refreshRequest
-		if httpx.Decode(w, r, &req) && req.RefreshToken != "" {
-			return req.RefreshToken
+		if !httpx.Decode(w, r, &req) {
+			return "", false
+		}
+		if req.RefreshToken != "" {
+			return req.RefreshToken, true
 		}
 	}
 	if c, err := r.Cookie(refreshCookie); err == nil {
-		return c.Value
+		return c.Value, true
 	}
-	return ""
+	return "", true
 }
 
 func isMobile(r *http.Request) bool { return strings.EqualFold(r.Header.Get("X-Client"), "mobile") }
