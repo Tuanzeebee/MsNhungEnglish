@@ -1,28 +1,21 @@
-"""One test of an ETS book → exam draft. I/O is passed in so scripts/accuracy.py can run it on a
-local folder without the database or S3. Docker-only (heavy imports)."""
+"""ETS book → page map (book job) and one test → exam draft (draft job), read by Gemini. I/O is passed in
+so scripts/accuracy.py can run it on a local folder without the database or S3. Docker-only (OpenCV)."""
 
 import logging
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
 
-from worker import crops, ocr, pages
-from worker.answers import answers_from_marks, merge_answers, parse_key_grid
-from worker.draft import Crop, build_draft
+from worker import assemble, bookmap, crops, pages, reader
+from worker.answers import merge_answers
+from worker.draft import build_draft
 from worker.markers import apply_markers, find_markers
-from worker.parse import order_lines, parse_questions, part1_pages, split_transcript
 
 log = logging.getLogger("ocr-worker")
-KEY_DPI = 300
-# Files each test needs; shared answer keys live under test_no 0 ("chung cho cả sách").
-REQUIRED = {
-    "exam_pdf": "Thiếu file đề (ĐỀ.pdf).",
-    "audio": "Thiếu file audio (.mp3).",
-    "key_listening": "Thiếu đáp án Listening.",
-    "key_reading": "Thiếu đáp án Reading.",
-}
-SOURCE_KINDS = ("transcript", "solution_lc", "solution_rc")  # second answer source (red / bold)
+SOURCES = ("transcript", "solution")  # second answer source: answers marked on these pages
 
 
 @dataclass
@@ -33,127 +26,139 @@ class Stats:
     marks_found: int = 0  # audio marks
 
 
-def missing_messages(files):
-    return [msg for kind, msg in REQUIRED.items() if kind not in files]
+@dataclass
+class Job:
+    role: str
+    file: dict
+    index: int  # page index in its file
+    jpeg: bytes
+    size: tuple  # (width, height)
+    key: str | None  # stored page scan (question pages only)
 
 
-def run(test_no, book_title, files, read, store, audio_url, progress=lambda pct: None, transcribe=None):
-    """files: {kind: [file]} for this test (shared files included); read(file) -> bytes;
-    store(name, jpeg_bytes) -> (key, public_url); audio_url: public URL of the test audio or None;
-    transcribe(mp3_bytes, heartbeat) -> [markers.Word], or None to skip audio marks.
-    Returns (draft, flags, stats)."""
-    blobs = {id(f): read(f) for kind, fs in files.items() if kind != "audio" for f in fs}
-    total = sum(pages.page_count(blobs[id(f)], f["path"]) for kind, fs in files.items() if kind != "audio" for f in fs) or 1
-    done = [0]
+def map_book(files, read, client, heartbeat=lambda: None):
+    """Adds "pages" (bookmap.assign_tests result) to every doc that has none yet; returns the files."""
+    out = []
+    for f in files:
+        if f.get("kind") == "doc" and "pages" not in f:
+            thumbs = [pages.thumbnail(img) for _, img in pages.render_pages(read(f), f["path"], dpi=pages.THUMB_DPI)]
+            f = {**f, "pages": bookmap.assign_tests(bookmap.map_pages(thumbs, client), f.get("test_no") or 0)}
+            heartbeat()
+        out.append(f)
+    return out
 
-    def tick():
-        done[0] += 1
-        progress(min(99, done[0] * 100 // total))
+
+def _wanted(f, test_no):
+    """{page index: page entry} of one doc's pages that belong to this test."""
+    return {
+        p["index"]: p for p in f.get("pages") or []
+        if (p["role"] == "answer_key" and test_no in p["tests"])
+        or (p["role"] in ("questions",) + SOURCES and p.get("test_no") == test_no)
+    }
+
+
+def _merge(into, found, conflicts):
+    for n, letter in found.items():
+        if into.get(n, letter) != letter:
+            conflicts.add(n)
+        into.setdefault(n, letter)
+
+
+def _read(job, pid, test_no, client):
+    if job.role == "questions":
+        return reader.read_questions(job.jpeg, pid, job.size, client)
+    if job.role == "answer_key":
+        return reader.read_key(job.jpeg, test_no, client)
+    return reader.read_transcript(job.jpeg, client)
+
+
+def run(test_no, book_title, files, read, store, audio_url, client, progress=lambda pct: None, transcribe=None):
+    """files: this test's files (shared test-0 files included), docs carrying "pages"; read(file) -> bytes;
+    store(name, jpeg) -> (key, public_url); transcribe(mp3, heartbeat) -> [markers.Word] or None.
+    Returns (draft, flags, stats). Raises llm.QuotaExhausted / CallCapReached: whatever was read is cached."""
+    jobs = []
+    for f in files:
+        wanted = _wanted(f, test_no) if f.get("kind") == "doc" else {}
+        if not wanted:
+            continue
+        for index, img in pages.render_pages(read(f), f["path"], only=set(wanted)):
+            p = wanted[index]
+            img = pages.rotate(img, p.get("rotation", 0))
+            data = pages.jpeg(img)
+            key = store(f"pages/{test_no}-{len(jobs)}.jpg", data)[0] if p["role"] == "questions" else None
+            jobs.append(Job(p["role"], f, index, data, (img.shape[1], img.shape[0]), key))
+
+    results, missing = {}, []
+    with ThreadPoolExecutor(max(1, int(os.environ.get("GEMINI_CONCURRENCY", "3")))) as pool:
+        futures = {pool.submit(_read, job, pid, test_no, client): pid for pid, job in enumerate(jobs)}
+        for done, fut in enumerate(as_completed(futures), 1):
+            pid = futures[fut]
+            try:
+                results[pid] = fut.result()
+            except ValueError:  # an unusable reply for one page: the rest of the test still counts
+                job = jobs[pid]
+                log.exception("test %s: page %s of %s unreadable", test_no, job.index + 1, job.file["path"])
+                missing.append(f"Gemini không đọc được trang {job.index + 1} của {job.file['path']}; cô nhập tay phần này.")
+            except Exception:  # quota, call cap, network: stop the whole test (the cache keeps what was read)
+                for other in futures:
+                    other.cancel()
+                raise
+            progress(min(95, done * 95 // len(jobs)))
 
     stats = Stats()
-    # 1. Answer-key grids (both tables of a page are read apart: left and right half). A cell read
-    # twice with different letters is dropped, so the grid no longer counts as complete.
-    key_conflicts = set()
-    for f in files.get("key_listening", []) + files.get("key_reading", []):
-        for img in pages.render_pages(blobs[id(f)], f["path"], dpi=KEY_DPI):
-            w = img.shape[1]
-            for half in (img[:, : w // 2], img[:, w // 2 :]):
-                for n, letter in parse_key_grid(ocr.ocr_text(np.ascontiguousarray(half))).get(test_no, {}).items():
-                    if stats.key.get(n, letter) != letter:
-                        key_conflicts.add(n)
-                    stats.key.setdefault(n, letter)
-            tick()
+    key_conflicts, mark_conflicts, reads, segments = set(), set(), [], []
+    for pid, job in enumerate(jobs):
+        got = results.get(pid)
+        if got is None:
+            continue
+        if job.role == "answer_key":
+            _merge(stats.key, got, key_conflicts)
+        elif job.role == "questions":
+            reads.append(assemble.PageRead(job.key, 0 if job.file.get("test_no") == test_no else 1, *got))
+        else:
+            segments += got[0] if job.role == "transcript" else []
+            _merge(stats.marks, got[1], mark_conflicts)
     for n in key_conflicts:
         stats.key.pop(n, None)
-
-    # 2. Second source: red/bold options in transcripts and solutions (file names are unreliable).
-    transcript_lines, transcript_width, conflicts = [], 0, set()
-    src_page = 0  # one page counter across all source files
-    for kind in SOURCE_KINDS:
-        for f in files.get(kind, []):
-            lines, width = [], 0
-            for img in pages.render_pages(blobs[id(f)], f["path"]):
-                lines += ocr.ocr_lines(img, src_page, lang="eng+kor")
-                width = img.shape[1]
-                src_page += 1
-                tick()
-            ordered = order_lines(lines, width) if lines else []
-            for n, letter in answers_from_marks(ordered).items():
-                if stats.marks.get(n, letter) != letter:
-                    conflicts.add(n)
-                stats.marks.setdefault(n, letter)
-            if kind == "transcript":
-                transcript_lines += ordered
-                transcript_width = width
-    for n in conflicts:
+    for n in mark_conflicts:
         stats.marks.pop(n, None)
 
-    # 3. The test book: page images (kept as JPEG for the review screen), OCR lines, photos.
-    page_keys, page_imgs, sizes, all_lines, photos = {}, {}, {}, [], {}
-    width = 0
-    for f in files.get("exam_pdf", []):
-        for img in pages.render_pages(blobs[id(f)], f["path"]):
-            pid = len(page_imgs)
-            data = pages.jpeg(img)
-            page_keys[pid], _ = store(f"pages/{test_no}-{pid}.jpg", data)
-            page_imgs[pid] = data
-            sizes[pid] = (img.shape[1], img.shape[0])
-            width = img.shape[1]
-            lines = ocr.ocr_lines(img, pid)
-            all_lines += lines
-            photos[pid] = crops.photo_boxes(img, lines, pid)
-            tick()
-
-    if all_lines:
-        groups = parse_questions(all_lines, width)
-    else:  # no test book: listening questions come from the transcript, reading is missing
-        groups = [g for g in parse_questions(transcript_lines, transcript_width) if g.part and g.part <= 4] if transcript_lines else []
-
+    groups = assemble.groups(reads)
     numbers = sorted(q.number for g in groups for q in g.questions)
-    answers, answer_flags = merge_answers(stats.key, stats.marks, numbers)
-    stats.answers = answers
+    stats.answers, answer_flags = merge_answers(stats.key, stats.marks, numbers)
 
-    # 4. Crops: Part 1 photos, Part 3/4 graphics, Part 6/7 passage images.
-    media = {}
+    page_jpeg = {job.key: job.jpeg for job in jobs if job.key}
     n_crop = 0
-    # Part 1 photos in reading order are questions 1-6; any other count is left to the teacher.
-    part1 = [b for p in part1_pages(all_lines) for b in sorted(photos.get(p, []), key=lambda b: (b.y, b.x))]
-    part1 = dict(zip(range(1, 7), part1)) if len(part1) == 6 else {}
-    for g in groups if all_lines else []:  # crops come from test-book pages only, never the transcript
-        boxes = []
-        if g.part == 1 and g.first in part1:
-            boxes = [(part1[g.first], "photo")]
-        elif g.part in (3, 4) and any("graphic" in q.prompt.lower() for q in g.questions):
-            real = [x for x in g.passage_lines if len(x.text) >= 4]
-            boxes = [(b, "photo") for b in crops.lines_boxes(real, sizes)] if real else []
-        elif g.part in (6, 7) and g.passage_lines:
-            boxes = [(b, "passage") for b in crops.lines_boxes(g.passage_lines, sizes)]
-        for b, kind in boxes:
-            img = cv2.cvtColor(cv2.imdecode(np.frombuffer(page_imgs[b.page], np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    for g in groups:
+        for image in g.images:
+            img = cv2.cvtColor(cv2.imdecode(np.frombuffer(page_jpeg[image.page_key], np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
             n_crop += 1
-            _, url = store(f"crops/{test_no}-{n_crop}.jpg", pages.jpeg(crops.crop(img, b), quality=90))
-            media.setdefault(g.first, []).append(Crop(url=url, page_key=page_keys[b.page], box=b, kind=kind))
+            _, image.url = store(f"crops/{test_no}-{n_crop}.jpg", pages.jpeg(crops.crop(img, image.box), quality=90))
 
-    firsts = [g.first for g in groups if g.part and g.part <= 4]
-    transcripts = split_transcript(transcript_lines, firsts) if transcript_lines else {}
-    missing = missing_messages(files)
-    if not all_lines:
-        missing.append("Thiếu file đề Reading: phần Reading (câu 101–200) cần nhập tay.")
+    audio = [f for f in files if f.get("kind") == "audio"]
+    if not audio:
+        missing.insert(0, "Thiếu file audio (.mp3).")
+    if not reads:
+        missing.append(f"Không tìm thấy trang đề của Test {test_no} trong các file đã tải lên.")
+    elif not any(n > 100 for n in numbers):
+        missing.append("Thiếu đề Reading: phần Reading (câu 101–200) cần nhập tay.")
+    if not any(job.role == "answer_key" for job in jobs):
+        missing.append(f"Không tìm thấy bảng đáp án của Test {test_no}.")
     draft, flags = build_draft(
-        test_no=test_no, book_title=book_title, groups=groups, answers=answers, media=media,
-        transcripts=transcripts, audio_url=audio_url, missing=missing, answer_flags=answer_flags, page_keys=page_keys,
+        test_no=test_no, book_title=book_title, groups=groups, answers=stats.answers,
+        transcripts=assemble.transcripts(segments, groups), audio_url=audio_url, missing=missing,
+        answer_flags=answer_flags, pages=[job.key for job in jobs if job.key],
     )
 
-    # 5. Audio marks for Part 1–4 from the narrator's "Number 7." / "Questions 32 through 34".
-    listening = [(g.first, g.last) for g in groups if g.part and g.part <= 4]
-    if transcribe and listening and files.get("audio"):
+    # Audio marks for Part 1–4 from the narrator's "Number 7." / "Questions 32 through 34".
+    listening = [(g.first, g.last) for g in groups if g.part <= 4]
+    if transcribe and listening and audio:
         try:
-            words = transcribe(read(files["audio"][0]), lambda: progress(min(99, done[0] * 100 // total)))
-        except Exception:  # undecodable audio must not lose the OCR work: every group is flagged instead
+            words = transcribe(read(audio[0]), lambda: progress(96))
+        except Exception:  # undecodable audio must not lose the reading: every group is flagged instead
             log.exception("test %s: audio transcription failed", test_no)
             words = []
         marks, missing_marks = find_markers(words, listening)
         apply_markers(draft, flags, [g.first for g in groups], marks, missing_marks)
         stats.marks_found = len(marks)
     return draft, flags, stats
-

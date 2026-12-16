@@ -8,7 +8,7 @@ import re
 from worker import llm
 
 FIX_KINDS = {"low_conf", "answer_mismatch", "answer_missing", "option_count"}  # questions shown to Gemini
-OCR_TEXT_FLAG = "chữ OCR chưa rõ"  # the only low_conf message Gemini may clear (draft.py)
+OCR_TEXT_FLAG = "chưa rõ"  # the only low_conf messages Gemini may clear (draft.py; older drafts say "chữ OCR chưa rõ")
 LETTERS = "ABCD"
 
 FIX_SCHEMA = {

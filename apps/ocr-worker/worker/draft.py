@@ -1,39 +1,16 @@
-"""Builds the exam draft ({exam, sources}) and its review flags. Pure: no OCR or image imports."""
-
-from dataclasses import dataclass
-
-from worker.parse import Box
+"""Builds the exam draft ({exam, sources, pages}) and its review flags from assembled groups. Pure."""
 
 LETTERS = "ABCD"
-CONF_MIN = 70  # OCR confidence below this flags the question
-
-
-@dataclass
-class Crop:
-    url: str
-    page_key: str
-    box: Box
-    kind: str  # photo | passage
 
 
 def _box(b):
     return [b.x, b.y, b.w, b.h]
 
 
-def _question_box(q):
-    page = q.lines[0].page
-    on_page = [x for x in q.lines if x.page == page]
-    x0 = min(x.x for x in on_page)
-    y0 = min(x.y for x in on_page)
-    x1 = max(x.x + x.w for x in on_page)
-    y1 = max(x.y + x.h for x in on_page)
-    return page, [x0, y0, x1 - x0, y1 - y0]
-
-
-def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_url, missing, answer_flags, page_keys):
-    """groups: parse.Group list; answers: {n: letter}; media: {group.first: [Crop]};
+def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, missing, answer_flags, pages):
+    """groups: assemble.Group list (images carry their stored url); answers: {n: letter};
     transcripts: {group.first: text}; missing: Vietnamese missing-file messages;
-    answer_flags: merge_answers flags ({number, kind, message}); page_keys: {page: S3 key}."""
+    answer_flags: merge_answers flags ({number, kind, message}); pages: S3 keys of every page scan."""
     flags, sources, sections = [], [], []
     seen = set()
     where = {}  # question number -> path
@@ -45,20 +22,20 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
             flags.append({"path": path, "kind": kind, "message": message})
 
     for si, g in enumerate(groups):
-        listening = g.part is not None and g.part <= 4
-        crops = media.get(g.first, [])
+        listening = g.part <= 4
+        images = [i for i in g.images if i.url]
         section = {
             "part": g.part,
-            "passage": "\n".join(x.text for x in g.passage_lines) if g.part in (6, 7) and g.passage_lines else None,
-            "image_urls": [c.url for c in crops],
+            "passage": g.passage if g.part in (6, 7) else None,
+            "image_urls": [i.url for i in images],
             "transcript": transcripts.get(g.first, "") if listening else "",
             "questions": [],
         }
-        for k, c in enumerate(crops):
-            sources.append({"section": si, "question": None, "image": k, "kind": c.kind, "page_key": c.page_key, "box": _box(c.box)})
-        if g.part == 1 and not crops:
+        for k, i in enumerate(images):
+            sources.append({"section": si, "question": None, "image": k, "kind": i.kind, "page_key": i.page_key, "box": _box(i.box)})
+        if g.part == 1 and not images:
             flag(f"sections[{si}]", "missing_photo", "Chưa cắt được ảnh Part 1.")
-        if g.part in (3, 4) and not crops and any("graphic" in q.prompt.lower() for q in g.questions):
+        if g.part in (3, 4) and not images and any("graphic" in q.prompt.lower() for q in g.questions):
             flag(f"sections[{si}]", "missing_photo", "Câu hỏi nhắc tới hình/bảng nhưng chưa cắt được ảnh.")
 
         for qi, q in enumerate(g.questions):
@@ -78,13 +55,10 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
                 "explanation": "",
                 "options": [{"content": c, "is_correct": i < len(LETTERS) and LETTERS[i] == answer} for i, c in enumerate(contents)],
             })
-            if q.guessed:
-                flag(path, "low_conf", f"Câu {q.number}: số câu trên đề đọc không rõ, máy đoán là câu {q.number}. Cô kiểm tra số câu và đáp án.")
-            if q.min_conf < CONF_MIN:
-                flag(path, "low_conf", f"Câu {q.number}: chữ OCR chưa rõ, cô xem lại với ảnh gốc.")
-            if q.lines and page_keys.get(q.lines[0].page):
-                page, box = _question_box(q)
-                sources.append({"section": si, "question": qi, "image": None, "kind": "question", "page_key": page_keys[page], "box": box, "number": q.number})
+            if q.unclear:
+                flag(path, "low_conf", f"Câu {q.number}: chữ chưa rõ, cô xem lại với ảnh gốc.")
+            if q.page_key and q.box:
+                sources.append({"section": si, "question": qi, "image": None, "kind": "question", "page_key": q.page_key, "box": _box(q.box), "number": q.number})
         sections.append(section)
 
     for f in answer_flags:
@@ -107,4 +81,4 @@ def build_draft(test_no, book_title, groups, answers, media, transcripts, audio_
         "audio_url": audio_url,
         "sections": sections,
     }
-    return {"exam": exam, "sources": sources, "pages": [page_keys[p] for p in sorted(page_keys)]}, flags
+    return {"exam": exam, "sources": sources, "pages": list(pages)}, flags

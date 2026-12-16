@@ -1,6 +1,7 @@
 """ocr-worker entry point: polls the import queue (books first, then drafts) forever."""
 
 import hashlib
+import json
 import logging
 import os
 import secrets
@@ -8,22 +9,44 @@ import tempfile
 import time
 import traceback
 import zipfile
+from datetime import timedelta, timezone
 
 import psycopg
 
-from worker import db, gemini, s3
+from worker import db, gemini, llm, s3
 from worker.classify import classify, fold, is_junk, useful
 
 log = logging.getLogger("ocr-worker")
+VN = timezone(timedelta(hours=7))  # the teacher's clock, for the "reads on at HH:MM" message
+_client = None
+
+
+def client():
+    """Gemini client whose replies are cached in S3: a retried or deferred job pays only for new pages."""
+    global _client
+    if _client is None:
+
+        def cache_get(key):
+            try:
+                return json.loads(s3.get(f"imports/cache/{key}.json"))
+            except Exception:  # missing (the usual case) or unreadable: ask Gemini
+                return None
+
+        def cache_put(key, value):
+            s3.put(f"imports/cache/{key}.json", json.dumps(value, ensure_ascii=False).encode(), "application/json")
+
+        _client = llm.Client(cache_get=cache_get, cache_put=cache_put)
+    return _client
+
+
+def quota_message(retry_at):
+    return (f"Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc {retry_at.astimezone(VN):%H:%M}, "
+            "phần đã đọc được giữ lại.")
 
 
 def files_for(book, test_no):
-    """{kind: [file, ...]} for one test, shared (test_no 0) files included."""
-    out = {}
-    for f in book["files"]:
-        if f.get("kind") and f.get("test_no") in (0, test_no):
-            out.setdefault(f["kind"], []).append(f)
-    return out
+    """This test's files, shared (test_no 0) files included."""
+    return [f for f in book["files"] if f.get("kind") and f.get("test_no") in (0, test_no)]
 
 
 CONTENT_TYPES = {"pdf": "application/pdf", "mp3": "audio/mpeg", "m4a": "audio/mp4", "wav": "audio/wav", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
@@ -81,7 +104,10 @@ def process_book(conn, book):
         files.append(f)
     tests, unrecognized = classify(files)
     placed = [x for groups in tests.values() for group in groups.values() for x in group]
-    db.finish_book(conn, book["id"], placed, unrecognized, sorted(n for n in tests if n > 0))
+    from worker import bookmap, pipeline  # heavy imports (OpenCV, PyMuPDF) only where pages are read
+
+    placed = pipeline.map_book(placed, lambda f: s3.get(f["key"]), client(), lambda: db.book_heartbeat(conn, book["id"]))
+    db.finish_book(conn, book["id"], placed, unrecognized, sorted(bookmap.tests_of(placed)))
 
 
 def crop_jpeg(page_key, box):
@@ -90,7 +116,7 @@ def crop_jpeg(page_key, box):
     import numpy as np
 
     from worker import crops, pages
-    from worker.parse import Box
+    from worker.reader import Box
 
     img = cv2.cvtColor(cv2.imdecode(np.frombuffer(s3.get(page_key), np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     return pages.jpeg(crops.crop(img, Box(0, *box)), quality=90)
@@ -105,14 +131,14 @@ def process_gemini(conn, job):
         db.heartbeat(conn, job["id"], min(99, done[0]))
 
     if job["gemini_action"] == "translate":
-        gemini.run_translate(draft, notes, tick=tick)
+        gemini.run_translate(draft, notes, client(), tick=tick)
     else:
-        gemini.run_fix(draft, flags, notes, crop_jpeg, tick=tick)
+        gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=tick)
     db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
 def process_draft(conn, job):
-    from worker import pipeline  # heavy imports (OpenCV, PyMuPDF, whisper) only where OCR runs
+    from worker import pipeline  # heavy imports (OpenCV, PyMuPDF, whisper) only where pages are read
     from worker.audio import transcribe_words
 
     if job["status"] == "gemini_running":
@@ -125,18 +151,19 @@ def process_draft(conn, job):
         key = f"{prefix}/{name}"
         return key, s3.put(key, data, "image/jpeg")
 
-    audio = files.get("audio")
+    audio = [f for f in files if f["kind"] == "audio"]
     draft, flags, _ = pipeline.run(
         job["test_no"], book["title"], files,
         read=lambda f: s3.get(f["key"]),
         store=store,
         audio_url=s3.public_url(audio[0]["key"]) if audio else None,
+        client=client(),
         progress=lambda pct: db.heartbeat(conn, job["id"], pct),
         transcribe=transcribe_words,
     )
     notes = []
     if book.get("auto_gemini") and os.environ.get("GEMINI_API_KEY") and draft:
-        gemini.run_fix(draft, flags, notes, crop_jpeg, tick=lambda: db.heartbeat(conn, job["id"], 99))
+        gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
     db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
@@ -146,6 +173,9 @@ def run_once(conn):
     if book:
         try:
             process_book(conn, book)
+        except llm.QuotaExhausted as e:
+            log.info("book %s: Gemini quota, back at %s", book["id"], e.retry_at)
+            db.defer_book(conn, book["id"], e.retry_at, quota_message(e.retry_at))
         except Exception:
             log.error("book %s failed:\n%s", book["id"], traceback.format_exc())
             db.fail_book(conn, book["id"], "Không đọc được các file đã tải lên. Hãy thử tải lại; nếu vẫn lỗi, báo cho kỹ thuật.")
@@ -154,6 +184,9 @@ def run_once(conn):
     if job:
         try:
             process_draft(conn, job)
+        except llm.QuotaExhausted as e:
+            log.info("draft %s: Gemini quota, back at %s", job["id"], e.retry_at)
+            db.defer_draft(conn, job["id"], e.retry_at, quota_message(e.retry_at))
         except db.JobLost:
             log.info("draft %s is no longer running here (reclaimed, retried or published): dropped", job["id"])
         except Exception:

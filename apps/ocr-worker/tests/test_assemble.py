@@ -1,0 +1,69 @@
+from worker import assemble
+from worker.assemble import PageRead
+from worker.reader import Block, Box, PageQuestion
+
+
+def pq(n, prompt="Question?", options=("a", "b", "c", "d"), unclear=False):
+    return PageQuestion(n, prompt, list(options), unclear, Box(0, 1, 2, 3, 4))
+
+
+def page(key, questions=(), blocks=(), priority=0):
+    return PageRead(key, priority, list(questions), list(blocks))
+
+
+def spans(groups):
+    return [(g.part, g.first, g.last, [q.number for q in g.questions]) for g in groups]
+
+
+def test_part_of():
+    assert [assemble.part_of(n) for n in (1, 6, 7, 31, 32, 70, 71, 100, 101, 130, 131, 146, 147, 200)] == [
+        1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]
+
+
+def test_groups_listening_triples_and_part2_placeholders():
+    groups = assemble.groups([page("p1", [pq(32), pq(33), pq(34), pq(36)])])
+    got = spans(groups)
+    assert got[:6] == [(1, n, n, [n]) for n in range(1, 7)]  # photos only in the book: placeholders
+    assert got[6:31] == [(2, n, n, [n]) for n in range(7, 32)]
+    assert got[31:] == [(3, 32, 34, [32, 33, 34]), (3, 35, 37, [36])]
+    assert groups[0].questions[0].prompt == "" and groups[0].questions[0].page_key is None
+
+
+def test_groups_without_listening_pages_have_no_placeholders():
+    assert spans(assemble.groups([page("p1", [pq(101), pq(131), pq(132)])])) == [
+        (5, 101, 101, [101]), (6, 131, 134, [131, 132])]
+
+
+def test_groups_prefers_test_folder_pages():
+    book = page("book", [pq(101, "from the book")], priority=1)
+    folder = page("folder", [pq(101, "from the test folder")], priority=0)
+    first = page("again", [pq(101, "read twice in the folder")], priority=0)
+    (g,) = assemble.groups([book, folder, first])
+    assert g.questions[0].prompt == "from the test folder" and g.questions[0].page_key == "folder"
+
+
+def test_groups_part7_follows_passages():
+    blocks = [Block(147, 148, "passage", Box(0, 0, 0, 10, 10), "Notice"), Block(149, 151, "passage", Box(0, 0, 20, 10, 10), "Email"),
+              Block(149, 151, "passage", Box(0, 0, 40, 10, 10), "Form"), Block(150, 152, "passage", Box(0, 0, 60, 10, 10), "overlaps")]
+    groups = assemble.groups([page("p", [pq(n) for n in range(147, 154)], blocks)])
+    assert spans(groups) == [(7, 147, 148, [147, 148]), (7, 149, 151, [149, 150, 151]), (7, 152, 152, [152]), (7, 153, 153, [153])]
+    assert groups[1].passage == "Email\n\nForm" and len(groups[1].images) == 2
+    assert [i.kind for i in groups[1].images] == ["passage", "passage"]
+
+
+def test_groups_attach_images():
+    blocks = [Block(1, 1, "picture", Box(0, 5, 5, 50, 50), ""), Block(62, 64, "picture", Box(0, 9, 9, 90, 90), ""),
+              Block(131, 134, "passage", Box(0, 1, 1, 10, 10), "Memo text")]
+    groups = assemble.groups([page("p", [pq(62), pq(63), pq(64), pq(131)], blocks)])
+    by_first = {g.first: g for g in groups}
+    assert [(i.page_key, i.box, i.kind) for i in by_first[1].images] == [("p", Box(0, 5, 5, 50, 50), "photo")]
+    assert by_first[2].images == []
+    assert [i.kind for i in by_first[62].images] == ["photo"]
+    assert by_first[131].passage == "Memo text" and by_first[131].images[0].kind == "passage"
+    assert by_first[62].passage is None
+
+
+def test_transcripts_by_segment():
+    groups = assemble.groups([page("p", [pq(32), pq(33), pq(34)])])
+    out = assemble.transcripts([(32, 34, "M: Hi."), (7, 7, "Where is it?"), (33, 33, "W: More."), (150, 150, "no")], groups)
+    assert out == {32: "M: Hi.\nW: More.", 7: "Where is it?"}

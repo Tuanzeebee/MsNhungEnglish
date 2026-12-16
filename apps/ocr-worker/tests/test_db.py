@@ -88,6 +88,38 @@ def test_a_worker_that_lost_its_job_writes_nothing(conn):
     )
 
 
+def test_deferred_draft_waits(conn):
+    """A job stopped by Gemini's daily quota goes back to the queue, not to failed, and waits for its time."""
+    from datetime import datetime, timedelta, timezone
+
+    d = make_draft(conn, 1)
+    db.claim_draft(conn)
+    db.defer_draft(conn, d, datetime.now(timezone.utc) + timedelta(hours=1), "Gemini đã hết lượt")
+    assert conn.execute("SELECT status, error FROM import_drafts WHERE id = %s", (d,)).fetchone() == ("queued", "Gemini đã hết lượt")
+    assert db.claim_draft(conn) is None
+    conn.execute("UPDATE import_drafts SET heartbeat_at = now() - interval '1 second' WHERE id = %s", (d,))
+    assert db.claim_draft(conn)["id"] == d
+
+
+def test_deferred_gemini_job_stays_a_gemini_job(conn):
+    from datetime import datetime, timezone
+
+    d = make_draft(conn, 1, "gemini_queued")
+    db.claim_draft(conn)
+    db.defer_draft(conn, d, datetime.now(timezone.utc), "x")
+    assert conn.execute("SELECT status FROM import_drafts WHERE id = %s", (d,)).fetchone()[0] == "gemini_queued"
+
+
+def test_defer_book(conn):
+    from datetime import datetime, timedelta, timezone
+
+    b = conn.execute("INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id").fetchone()[0]
+    db.claim_book(conn)
+    db.defer_book(conn, b, datetime.now(timezone.utc) + timedelta(hours=1), "Gemini đã hết lượt")
+    assert conn.execute("SELECT status, error FROM import_books WHERE id = %s", (b,)).fetchone() == ("queued", "Gemini đã hết lượt")
+    assert db.claim_book(conn) is None
+
+
 def test_claim_book(conn):
     b = conn.execute("INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id").fetchone()[0]
     job = db.claim_book(conn)
@@ -101,7 +133,8 @@ def test_run_once_flags_missing_files(conn):
 
     from worker import main
 
-    files = [{"path": "Test 5/ĐỀ.pdf", "key": "uploads/a.pdf", "size": 1, "kind": "exam_pdf", "test_no": 5}]
+    page = {"index": 0, "role": "questions", "test_no": 5, "tests": [], "rotation": 0}
+    files = [{"path": "Test 5/ĐỀ.pdf", "key": "uploads/a.pdf", "size": 1, "kind": "doc", "test_no": 5, "pages": [page]}]
     book = conn.execute(
         "INSERT INTO import_books (title, status, files) VALUES ('[Dữ liệu mẫu]', 'ready', %s) RETURNING id", (Jsonb(files),)
     ).fetchone()[0]
@@ -109,13 +142,33 @@ def test_run_once_flags_missing_files(conn):
     assert main.run_once(conn) is True
     status, flags, draft = conn.execute("SELECT status, flags, draft FROM import_drafts WHERE id = %s", (d,)).fetchone()
     assert status == "ready"
-    assert sorted(f["message"] for f in flags if f["kind"] == "missing_file")[:2] == ["Thiếu file audio (.mp3).", "Thiếu file đề (ĐỀ.pdf)."]
+    assert sorted(f["message"] for f in flags if f["kind"] == "missing_file") == [
+        "Không tìm thấy bảng đáp án của Test 3.",
+        "Không tìm thấy trang đề của Test 3 trong các file đã tải lên.",
+        "Thiếu file audio (.mp3).",
+    ]
     assert sum(f["kind"] == "missing_question" for f in flags) == 200
     assert draft["exam"]["title"] == "[Dữ liệu mẫu] – Test 3" and draft["exam"]["sections"] == []
     assert main.run_once(conn) is False
 
 
-def test_book_job_classifies_and_creates_drafts(conn):
+def test_book_job_defers_on_gemini_quota(conn, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from worker import llm, main, pipeline
+
+    def quota(*_):
+        raise llm.QuotaExhausted(datetime(2026, 12, 17, 1, 5, tzinfo=timezone.utc) + timedelta(days=3650))
+
+    monkeypatch.setattr(pipeline, "map_book", quota)
+    b = conn.execute("INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id").fetchone()[0]
+    assert main.run_once(conn) is True
+    status, error = conn.execute("SELECT status, error FROM import_books WHERE id = %s", (b,)).fetchone()
+    assert status == "queued" and "08:05" in error and "phần đã đọc được giữ lại" in error
+    assert main.run_once(conn) is False  # waits for its time
+
+
+def test_book_job_classifies_and_creates_drafts(conn, monkeypatch):
     """Uses the dev S3 (compose); the files are tiny self-made bytes, never real ETS material."""
     import io
     import uuid
@@ -123,8 +176,11 @@ def test_book_job_classifies_and_creates_drafts(conn):
 
     from psycopg.types.json import Jsonb
 
-    from worker import main, s3
+    from worker import main, pipeline, s3
 
+    page = {"index": 0, "role": "questions", "test_no": 3, "tests": [], "rotation": 0}
+    monkeypatch.setattr(pipeline, "map_book", lambda files, read, client, hb: [
+        {**f, "pages": [page]} if f["kind"] == "doc" else f for f in files])
     run = uuid.uuid4().hex
     s3.put(f"uploads/test-{run}/key.pdf", b"%PDF-1.4 shared key", "application/pdf")
     s3.put(f"uploads/test-{run}/de.pdf", b"%PDF-1.4 exam 3", "application/pdf")
@@ -138,7 +194,7 @@ def test_book_job_classifies_and_creates_drafts(conn):
         {"path": "Book/Test 3/ĐÁP ÁN ACBD LISTENING.pdf", "key": f"uploads/test-{run}/key.pdf", "size": 19},
         {"path": "Book/Test 3/ĐỀ.pdf", "key": f"uploads/test-{run}/de.pdf", "size": 15},
         {"path": "Book/more.zip", "key": f"uploads/test-{run}/book.zip", "size": len(buf.getvalue())},
-        {"path": "Book/ETS 2023 LC.pdf", "key": "", "size": 9},
+        {"path": "Book/notes.docx", "key": "", "size": 9},
     ]
     book = conn.execute(
         "INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', %s) RETURNING id", (Jsonb(files),)
@@ -149,7 +205,7 @@ def test_book_job_classifies_and_creates_drafts(conn):
         "SELECT status, files, unrecognized FROM import_books WHERE id = %s", (book,)
     ).fetchone()
     assert status == "ready"
-    assert unrecognized == ["Book/ETS 2023 LC.pdf"]
+    assert unrecognized == ["Book/notes.docx"]
     kinds = sorted((f["test_no"], f["kind"]) for f in saved if f.get("kind"))
     assert kinds == [(0, "doc"), (3, "doc"), (4, "audio")]
     assert all(f["key"].startswith(("uploads/", "imports/")) for f in saved if f.get("kind"))

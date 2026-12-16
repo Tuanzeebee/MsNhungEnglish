@@ -1,53 +1,62 @@
-"""PDF/image pages as upright RGB arrays (PyMuPDF + Tesseract OSD). Docker-only (heavy imports)."""
+"""PDF/image pages as RGB arrays (PyMuPDF + OpenCV). Docker-only (heavy imports).
 
-import re
+Page index = position in the file after a landscape scan (two book pages side by side) is cut into its
+left and right halves; the page map and the readers use the same index."""
 
 import cv2
 import numpy as np
 import pymupdf
-import pytesseract
 
 DPI = 200
+THUMB_DPI = 72
+THUMB_LONGEST = 640  # px, what the page map shows Gemini
 ROTATE = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
-def page_count(data, name):
-    if name.lower().endswith(".pdf"):
-        with pymupdf.open(stream=data, filetype="pdf") as doc:
-            return doc.page_count
-    return 1
-
-
-def upright(img):
-    """Fixes pages scanned sideways or upside down; keeps the page when OSD is unsure."""
-    try:
-        osd = pytesseract.image_to_osd(img, config="--psm 0")
-    except pytesseract.TesseractError:
-        return img
-    rotate = int(re.search(r"Rotate: (\d+)", osd).group(1))
-    conf = float(re.search(r"Orientation confidence: ([\d.]+)", osd).group(1))
-    return cv2.rotate(img, ROTATE[rotate]) if rotate in ROTATE and conf >= 5 else img
-
-
-def render_pages(data, name, dpi=DPI):
-    """Yields upright pages of a PDF (its /Rotate applied) or of one image file. Landscape scans
-    (two book pages side by side) are cut into left and right halves."""
-    if name.lower().endswith(".pdf"):
-        with pymupdf.open(stream=data, filetype="pdf") as doc:
-            for page in doc:
-                pix = page.get_pixmap(dpi=dpi)
-                img = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w, pix.n)[:, :, :3].copy()
-                yield from _halves(img)
-    else:
-        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        yield from _halves(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+def _split(width, height):
+    return 2 if width > height * 1.2 else 1
 
 
 def _halves(img):
     h, w = img.shape[:2]
-    parts = [img[:, : w // 2], img[:, w // 2 :]] if w > h * 1.2 else [img]
-    for p in parts:
-        yield upright(np.ascontiguousarray(p))
+    if _split(w, h) == 2:
+        return [np.ascontiguousarray(img[:, : w // 2]), np.ascontiguousarray(img[:, w // 2 :])]
+    return [img]
+
+
+def render_pages(data, name, dpi=DPI, only=None):
+    """Yields (index, RGB array) of a PDF (its /Rotate applied) or of one image file. only: the indexes
+    wanted (None = all); other PDF pages are not rasterized."""
+    if name.lower().endswith(".pdf"):
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
+            index = 0
+            for page in doc:
+                n = _split(page.rect.width, page.rect.height)
+                if only is None or any(i in only for i in range(index, index + n)):
+                    pix = page.get_pixmap(dpi=dpi)
+                    img = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w, pix.n)[:, :, :3].copy()
+                    parts = _halves(img) if n == 2 else [img]
+                    for k, part in enumerate(parts):
+                        if only is None or index + k in only:
+                            yield index + k, part
+                index += n
+    else:
+        img = cv2.cvtColor(cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+        for k, part in enumerate(_halves(img)):
+            if only is None or k in only:
+                yield k, part
+
+
+def rotate(img, degrees):
+    """Turns a page clockwise by 90, 180 or 270 degrees (the page map says how far)."""
+    return cv2.rotate(img, ROTATE[degrees]) if degrees in ROTATE else img
+
+
+def thumbnail(img, longest=THUMB_LONGEST):
+    h, w = img.shape[:2]
+    scale = min(1.0, longest / max(h, w))
+    small = cv2.resize(img, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA) if scale < 1 else img
+    return jpeg(small, quality=80)
 
 
 def jpeg(img, quality=85):

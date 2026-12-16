@@ -1,10 +1,6 @@
-# OCR worker (dev and prod): Python + Tesseract. Build from the repo root:
+# Import worker (dev and prod): reads ETS books with Gemini, audio marks with whisper. Build from the repo root:
 #   docker build -f infra/docker/ocr-worker.Dockerfile -t msnhung-ocr-worker .
 FROM python:3.12-slim
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor \
- && rm -rf /var/lib/apt/lists/*
 
 # whisper model for audio marks, fetched at build time (own layer: source edits don't re-download it)
 RUN pip install --no-cache-dir "faster-whisper>=1.1" "av>=11,<19" \

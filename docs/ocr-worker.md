@@ -1,15 +1,32 @@
 # ocr-worker: nhập sách đề ETS
 
-`apps/ocr-worker` là một service Python chạy nền. Giáo viên tải cả thư mục sách (hoặc file `.zip`) ở trang
-**Quản trị → Nhập đề ETS** (`/quan-tri/nhap-de`). Worker tự làm phần còn lại:
+`apps/ocr-worker` là một service Python chạy nền. Giáo viên tải cả thư mục sách, một file PDF cả sách hoặc một file
+`.zip` ở trang **Quản trị → Nhập đề ETS** (`/quan-tri/nhap-de`). Worker dùng **Gemini** để đọc ảnh trang (không còn
+Tesseract), nên bắt buộc có `GEMINI_API_KEY`; không có khóa thì API trả 409 và web khoá nút tải lên.
 
-1. **Phân loại file:** đọc từng file, gom file trùng, xếp vào từng Test (đề, audio, đáp án, transcript, lời giải).
-   File không nhận ra được liệt kê để cô xem.
-2. **OCR từng Test:** dùng Tesseract (miễn phí, chạy ngay trong container) để tách câu hỏi, lựa chọn, đáp án, cắt
-   ảnh Part 1 và bài đọc, đặt mốc audio cho từng nhóm câu.
-3. **Tạo bản nháp:** mỗi Test thành một bản nháp đề 200 câu. Chỗ nào nghi ngờ thì được đánh dấu để cô duyệt. Bản nháp
+1. **Xếp file:** audio (`.mp3/.m4a/.wav`) phải nằm trong thư mục `Test N`. Mọi PDF/ảnh (`.pdf/.jpg/.jpeg/.png/.webp`)
+   là "tài liệu": nằm trong `Test N` thì thuộc Test đó, nằm ngoài (vd. `ETS 2023 LC.pdf` cả sách) thì dùng chung.
+   File trùng nội dung ở nhiều Test (bảng đáp án chung) chỉ giữ một bản. Tên file không quyết định gì nữa.
+   File khác (docx, heic…) được liệt kê để cô xem.
+2. **Bản đồ trang:** Gemini xem ảnh nhỏ của mọi trang (20 trang một lần gọi) và nói trang nào là đề, transcript,
+   lời giải, bảng đáp án, trang mở đầu "TEST 0N" hay trang bỏ qua (giới thiệu, phiếu tô trống…). Trang thuộc Test nào:
+   file trong thư mục `Test N` → Test N; file chung → theo trang mở đầu "TEST 0N" gần nhất phía trước; trước trang mở
+   đầu đầu tiên → theo số Test in trên trang. Mỗi Test tìm được thành một bản nháp.
+3. **Đọc từng trang của Test** (3 trang cùng lúc): trang đề → câu hỏi, lựa chọn theo đúng chữ A–D, khung ảnh/bài
+   đọc; bảng đáp án → đọc riêng lưới của Test đó; transcript/lời giải → lời thoại và đáp án được đánh dấu. Part và
+   nhóm câu suy ra từ số câu (1–6, 7–31, 32–70 theo bộ 3, 71–100 theo bộ 3, 101–130, 131–146 theo bộ 4, 147–200 theo
+   bài đọc). Một câu đọc được ở cả file trong thư mục Test và file cả sách thì lấy bản trong thư mục Test.
+4. **Tạo bản nháp:** mỗi Test thành một bản nháp đề 200 câu. Chữ Gemini đánh dấu chưa chắc → cờ "Câu N: chữ chưa rõ,
+   cô xem lại với ảnh gốc."; thiếu lựa chọn, đáp án lệch giữa hai nguồn, thiếu ảnh Part 1… cũng được gắn cờ. Bản nháp
    không còn chỗ cần xem có thể đăng một lần bằng nút "Đăng tất cả đề đã sạch".
-4. **Gemini (tuỳ chọn):** chỉ chạy khi có `GEMINI_API_KEY` và khi cô bấm nút (sửa chỗ nghi ngờ, dịch lời giải).
+5. **Mốc audio** bằng whisper (xem dưới).
+
+Mọi câu trả lời của Gemini được lưu ở S3 (`imports/cache/<sha256>.json`, khoá theo model + loại lời gọi + ảnh), nên
+chạy lại một Test chỉ tốn lượt gọi cho trang mới.
+
+**Hết lượt Gemini:** lỗi 429 ngắn thì worker chờ rồi gọi lại. Hết lượt trong ngày (hoặc phải chờ quá 10 phút) thì
+việc quay về hàng đợi tới giờ được gọi lại, kèm thông báo "Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc
+HH:MM, phần đã đọc được giữ lại." Lỗi mạng/5xx được thử lại sau 2, 8, 30 giây.
 
 Hàng đợi nằm trong Postgres (bảng `import_books`, `import_drafts`). Worker lấy việc bằng
 `FOR UPDATE SKIP LOCKED`, nên chạy nhiều worker cùng lúc vẫn không trùng việc. Nếu worker chết giữa chừng, việc đang
@@ -24,13 +41,14 @@ chạy `test-api` trước.
 
 ## Biến môi trường
 
-| Biến                                                                       | Ý nghĩa                                                                                            |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                             | Cùng database với API.                                                                             |
-| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_USE_SSL` | Cùng kho S3 với API. Worker đọc file đã tải lên và ghi ảnh trang, ảnh cắt.                         |
-| `S3_PUBLIC_URL`                                                            | Địa chỉ công khai của bucket, dùng để ghép link ảnh trong đề.                                      |
-| `GEMINI_API_KEY`                                                           | Không bắt buộc. Để trống thì web ẩn mọi nút AI. Cũng đặt biến này cho **API** để API biết bật nút. |
-| `GEMINI_MODEL`                                                             | Mặc định `gemini-2.5-flash`.                                                                       |
+| Biến                                                                       | Ý nghĩa                                                                                        |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                             | Cùng database với API.                                                                         |
+| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_USE_SSL` | Cùng kho S3 với API. Worker đọc file đã tải lên và ghi ảnh trang, ảnh cắt.                     |
+| `S3_PUBLIC_URL`                                                            | Địa chỉ công khai của bucket, dùng để ghép link ảnh trong đề.                                  |
+| `GEMINI_API_KEY`                                                           | Bắt buộc để nhập sách. Cũng đặt cho **API**: để trống thì API khoá nhập sách và ẩn mọi nút AI. |
+| `GEMINI_MODEL`                                                             | Mặc định `gemini-3.5-flash`.                                                                   |
+| `GEMINI_CONCURRENCY`, `GEMINI_MIN_INTERVAL`                                | Số lời gọi cùng lúc (3) và số giây giữa hai lần bắt đầu gọi (4). Khóa trả phí có thể tăng.     |
 
 API còn có thêm `S3_INTERNAL_ENDPOINT`: địa chỉ để chính API đọc/ghi S3 (khi cắt lại ảnh), nếu khác `S3_ENDPOINT`.
 Ở dev là `s3:8333`. Ở production dùng S3/R2 thật thì để trống.
@@ -40,7 +58,7 @@ API còn có thêm `S3_INTERNAL_ENDPOINT`: địa chỉ để chính API đọc/
 Repo không tự sửa `docker-compose.prod.yml`. Chủ repo tự làm 2 bước:
 
 1. Build image: `docker build -f infra/docker/ocr-worker.Dockerfile -t msnhung-ocr-worker:local .`
-2. Dán service sau vào `docker-compose.prod.yml`, trong mục `services:`. Nếu muốn dùng Gemini, thêm cả
+2. Dán service sau vào `docker-compose.prod.yml`, trong mục `services:`, và thêm
    `GEMINI_API_KEY: ${GEMINI_API_KEY:-}` vào `environment` của service `api`.
 
 ```yaml
@@ -55,28 +73,34 @@ ocr-worker:
     S3_BUCKET: ${S3_BUCKET:-msnhung}
     S3_USE_SSL: 'true'
     S3_PUBLIC_URL: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL}
-    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
   depends_on:
     postgres:
       condition: service_healthy
 ```
 
-OCR một sách 10 test tốn nhiều CPU. Worker xử lý từng Test một, nên máy chủ 2 vCPU vẫn chạy được, chỉ chậm hơn.
+Phần nặng là Gemini (ở máy chủ Google); worker chỉ vẽ ảnh trang và chạy whisper, máy chủ 2 vCPU là đủ. Với gói Gemini
+miễn phí, mỗi trang mất 25–110 giây và có hạn lượt mỗi ngày: một sách 10 Test (~170 trang) có thể phải chạy qua hai
+ngày. Gói miễn phí cũng cho phép Google dùng dữ liệu gửi lên để cải thiện sản phẩm; nên bật thanh toán trước khi nhập
+sách thật.
 
-## Đo độ chính xác OCR trên máy dev
+## Đo độ chính xác trên máy dev
 
 ```bash
-make worker-accuracy d="D:/đường/dẫn/Đề ETS 2023" t="3 10"
+make worker-accuracy d="D:/đường/dẫn/Đề ETS 2023" t="3 6"
 ```
 
-Script chạy dây chuyền OCR trên thư mục sách ở máy (không cần DB/S3) và in cho từng Test: số câu tách được, tỉ lệ câu không bị gắn cờ, số đáp án từ bảng đáp án / từ chữ đỏ-đậm và tỉ lệ khớp, các loại cờ. Thêm `--out <thư mục>` (chạy tay `python -m scripts.accuracy`) để lưu ảnh cắt và draft.json xem bằng mắt. Không commit kết quả: đó là nội dung có bản quyền.
+Script đọc thư mục sách ở máy bằng Gemini (không cần DB/S3), chỉ lập bản đồ trang cho thư mục các Test được chọn và
+các file chung, rồi in cho từng Test: số câu tách được, tỉ lệ câu không bị gắn cờ, số đáp án từ bảng đáp án / từ
+transcript-lời giải và tỉ lệ khớp, các loại cờ. Chạy tay `python -m scripts.accuracy` để thêm:
 
-Thêm `--audio` để chạy cả bước tìm mốc audio (whisper, mất vài phút mỗi Test); script in số nhóm câu nghe tìm được mốc.
+- `--cache <thư mục>`: lưu mọi câu trả lời của Gemini; chạy lại không tốn lượt gọi.
+- `--max-calls N`: dừng sau N lượt gọi thật (gói miễn phí ít lượt). Chạy lại với cùng `--cache` để đọc tiếp.
+- `--out <thư mục>`: lưu ảnh cắt và draft.json để xem bằng mắt.
+- `--audio`: chạy cả bước tìm mốc audio (whisper, vài phút mỗi Test).
 
-Bảng đáp án: ô nào OCR đọc sai (vd. "421A)" thay cho "42(A)", "984" thay cho "84") được sửa theo thứ tự ô trong lưới. Khi bảng của một Test đọc đủ 200 ô và không ô nào bị đọc hai lần ra hai chữ khác nhau, đáp án chỉ có trong bảng (không có lời giải đỏ/đậm để đối chiếu) không bị gắn cờ "1 nguồn".
-
-Cách đọc đề: Part 1 không có chữ trong đề, nên 6 ảnh ở các trang giữa "PART 1" và "PART 2" (theo thứ tự đọc) là câu 1–6. Tên file lời giải trong sách hay ghi sai, nên worker quét mọi file transcript/lời giải để tìm đáp án in đỏ hoặc in đậm, không dựa vào tên file.
+Không commit kết quả: đó là nội dung có bản quyền.
 
 ## Mốc audio (whisper)
 
@@ -84,10 +108,10 @@ Worker nghe file audio của Test bằng faster-whisper `base.en` (chạy CPU, m
 
 Một Test audio ~45 phút mất khoảng 5–15 phút CPU tuỳ máy.
 
-## Gemini (không bắt buộc)
+## Nút Gemini ở màn hình duyệt
 
-Đặt `GEMINI_API_KEY` (và tuỳ chọn `GEMINI_MODEL`, mặc định `gemini-2.5-flash`) trong `.env` của API và worker. Không có khóa thì mọi nút AI bị ẩn.
+Ngoài việc đọc sách, hai nút ở màn hình duyệt cũng dùng Gemini:
 
-- **Gemini kiểm tra**: với mỗi câu có cờ OCR/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ OCR hiện tại. Chữ Gemini sửa được áp vào câu, kèm ghi chú "Gemini đã sửa: …", nhưng cờ vẫn giữ để cô xem lại. Gemini không bao giờ đổi đáp án (ảnh không có audio/đoạn văn); nếu Gemini nghĩ khác thì ghi chú "Gemini nghĩ đáp án là X". Chỉ khi Gemini không sửa gì và đồng ý đáp án thì cờ "chữ OCR chưa rõ"/số lựa chọn mới được gỡ; cờ về đáp án luôn giữ. Gemini trả sai số lựa chọn hoặc lỗi mạng thì giữ nguyên câu và ghi "Gemini chưa kiểm tra được".
+- **Gemini kiểm tra**: với mỗi câu có cờ chữ chưa rõ/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ đang có. Chữ Gemini sửa được áp vào câu, kèm ghi chú "Gemini đã sửa: …", nhưng cờ vẫn giữ để cô xem lại. Gemini không bao giờ đổi đáp án (ảnh không có audio/đoạn văn); nếu Gemini nghĩ khác thì ghi chú "Gemini nghĩ đáp án là X". Chỉ khi Gemini không sửa gì và đồng ý đáp án thì cờ "chữ chưa rõ"/số lựa chọn mới được gỡ; cờ về đáp án luôn giữ. Gemini trả sai số lựa chọn hoặc lỗi mạng thì giữ nguyên câu và ghi "Gemini chưa kiểm tra được".
 - **Dịch lời giải**: với từng nhóm câu, Gemini viết lời giải tiếng Việt (dựa trên transcript hoặc đoạn văn và đáp án đúng) vào ô lời giải, ghi chú "Đã dịch bằng Gemini — cần duyệt".
-- Tick "tự chạy Gemini" khi tải sách thì bước kiểm tra chạy ngay sau OCR.
+- Tick "tự chạy Gemini" khi tải sách thì bước kiểm tra chạy ngay sau khi đọc xong.
