@@ -23,7 +23,7 @@ class Fake:
     def __init__(self, reply):
         self.reply = reply
 
-    def call(self, kind, parts, schema, version=1):
+    def call(self, kind, parts, schema, version=1, check=None):
         return self.reply(parts, schema)
 
 

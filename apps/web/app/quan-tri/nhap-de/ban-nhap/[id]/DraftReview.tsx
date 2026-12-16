@@ -287,6 +287,11 @@ export function DraftReview({ id }: { id: number }) {
           {data.error}
         </p>
       )}
+      {notesFor('').map((n, i) => (
+        <p key={i} className="mt-2 text-[14px] text-body">
+          {n.text}
+        </p>
+      ))}
       {working && (
         <p className="mt-4 text-[14px] text-body">
           Máy đang xử lý bản nháp này, trang tự cập nhật mỗi 3 giây.

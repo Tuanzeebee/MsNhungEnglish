@@ -179,7 +179,7 @@ def test_book_job_classifies_and_creates_drafts(conn, monkeypatch):
     from worker import main, pipeline, s3
 
     page = {"index": 0, "role": "questions", "test_no": 3, "tests": [], "rotation": 0}
-    monkeypatch.setattr(pipeline, "map_book", lambda files, read, client, hb: [
+    monkeypatch.setattr(pipeline, "map_book", lambda files, read, client, hb, notes: notes.append("Book/x.pdf: ghi chú") or [
         {**f, "pages": [page]} if f["kind"] == "doc" else f for f in files])
     run = uuid.uuid4().hex
     s3.put(f"uploads/test-{run}/key.pdf", b"%PDF-1.4 shared key", "application/pdf")
@@ -205,9 +205,51 @@ def test_book_job_classifies_and_creates_drafts(conn, monkeypatch):
         "SELECT status, files, unrecognized FROM import_books WHERE id = %s", (book,)
     ).fetchone()
     assert status == "ready"
-    assert unrecognized == ["Book/notes.docx"]
+    assert unrecognized == ["Book/notes.docx", "Book/x.pdf: ghi chú"]  # page-map notes are listed too
     kinds = sorted((f["test_no"], f["kind"]) for f in saved if f.get("kind"))
     assert kinds == [(0, "doc"), (3, "doc"), (4, "audio")]
     assert all(f["key"].startswith(("uploads/", "imports/")) for f in saved if f.get("kind"))
     drafts = conn.execute("SELECT test_no, status FROM import_drafts WHERE book_id = %s ORDER BY test_no", (book,)).fetchall()
     assert drafts == [(3, "queued"), (4, "queued")]
+
+
+def test_auto_check_out_of_quota_still_finishes_the_draft(conn, monkeypatch):
+    from datetime import datetime, timezone
+
+    from worker import gemini, llm, main, pipeline
+
+    def no_quota(*a, **kw):
+        raise llm.QuotaExhausted(datetime.now(timezone.utc))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(pipeline, "run", lambda *a, **kw: ({"exam": {"title": "T", "sections": []}, "sources": [], "pages": []}, [], None))
+    monkeypatch.setattr(gemini, "run_fix", no_quota)
+    book = conn.execute("INSERT INTO import_books (title, status, files, auto_gemini) VALUES ('[Dữ liệu mẫu]', 'ready', '[]', true) RETURNING id").fetchone()[0]
+    d = conn.execute("INSERT INTO import_drafts (book_id, test_no) VALUES (%s, 3) RETURNING id", (book,)).fetchone()[0]
+    assert main.run_once(conn) is True
+    status, notes = conn.execute("SELECT status, notes FROM import_drafts WHERE id = %s", (d,)).fetchone()
+    assert status == "ready"
+    assert notes == [{"path": "", "text": "Gemini chưa tự kiểm tra được vì hết lượt; cô bấm \"Gemini kiểm tra\" sau."}]
+
+
+def test_a_book_imported_before_gemini_asks_for_a_new_upload(conn):
+    from psycopg.types.json import Jsonb
+
+    from worker import main
+
+    files = [{"path": "Test 3/ĐỀ.pdf", "key": "uploads/a.pdf", "size": 1, "kind": "exam_pdf", "test_no": 3}]
+    book = conn.execute("INSERT INTO import_books (title, status, files) VALUES ('[Dữ liệu mẫu]', 'ready', %s) RETURNING id", (Jsonb(files),)).fetchone()[0]
+    d = conn.execute("INSERT INTO import_drafts (book_id, test_no) VALUES (%s, 3) RETURNING id", (book,)).fetchone()[0]
+    assert main.run_once(conn) is True
+    status, error = conn.execute("SELECT status, error FROM import_drafts WHERE id = %s", (d,)).fetchone()
+    assert status == "failed" and "tải lại sách" in error
+
+
+def test_quota_messages():
+    from datetime import datetime, timezone
+
+    from worker import llm, main
+
+    at = datetime(2026, 12, 17, 8, 5, tzinfo=timezone.utc)
+    assert main.quota_message(llm.QuotaExhausted(at)).startswith("Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc 15:05")
+    assert main.quota_message(llm.GeminiBusy(at)) == "Gemini đang quá tải; máy sẽ tự đọc tiếp lúc 15:05, phần đã đọc được giữ lại."

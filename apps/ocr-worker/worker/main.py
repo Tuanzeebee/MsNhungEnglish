@@ -39,9 +39,9 @@ def client():
     return _client
 
 
-def quota_message(retry_at):
-    return (f"Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc {retry_at.astimezone(VN):%H:%M}, "
-            "phần đã đọc được giữ lại.")
+def quota_message(e):
+    at = f"máy sẽ tự đọc tiếp lúc {e.retry_at.astimezone(VN):%H:%M}, phần đã đọc được giữ lại."
+    return f"Gemini đang quá tải; {at}" if isinstance(e, llm.GeminiBusy) else f"Gemini đã hết lượt miễn phí hôm nay; {at}"
 
 
 def files_for(book, test_no):
@@ -106,8 +106,9 @@ def process_book(conn, book):
     placed = [x for groups in tests.values() for group in groups.values() for x in group]
     from worker import bookmap, pipeline  # heavy imports (OpenCV, PyMuPDF) only where pages are read
 
-    placed = pipeline.map_book(placed, lambda f: s3.get(f["key"]), client(), lambda: db.book_heartbeat(conn, book["id"]))
-    db.finish_book(conn, book["id"], placed, unrecognized, sorted(bookmap.tests_of(placed)))
+    notes = []  # pages the map could not place, listed with the unrecognized files
+    placed = pipeline.map_book(placed, lambda f: s3.get(f["key"]), client(), lambda: db.book_heartbeat(conn, book["id"]), notes)
+    db.finish_book(conn, book["id"], placed, unrecognized + notes, sorted(bookmap.tests_of(placed)))
 
 
 def crop_jpeg(page_key, box):
@@ -145,6 +146,9 @@ def process_draft(conn, job):
         return process_gemini(conn, job)
     book = db.get_book(conn, job["book_id"])
     files = files_for(book, job["test_no"])
+    if any(f["kind"] not in ("doc", "audio") for f in files):  # sorted by the OCR worker: no page map
+        db.fail_draft(conn, job["id"], "Sách này được nhập bằng bản cũ (đọc chữ OCR). Cô hãy tải lại sách để Gemini đọc.")
+        return
     prefix = f"imports/{book['id']}-{secrets.token_hex(6)}"
 
     def store(name, data):
@@ -163,7 +167,10 @@ def process_draft(conn, job):
     )
     notes = []
     if book.get("auto_gemini") and os.environ.get("GEMINI_API_KEY") and draft:
-        gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
+        try:
+            gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
+        except llm.QuotaExhausted:  # the reading is done: hand it over rather than wait for the optional check
+            notes.append({"path": "", "text": 'Gemini chưa tự kiểm tra được vì hết lượt; cô bấm "Gemini kiểm tra" sau.'})
     db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
@@ -175,7 +182,7 @@ def run_once(conn):
             process_book(conn, book)
         except llm.QuotaExhausted as e:
             log.info("book %s: Gemini quota, back at %s", book["id"], e.retry_at)
-            db.defer_book(conn, book["id"], e.retry_at, quota_message(e.retry_at))
+            db.defer_book(conn, book["id"], e.retry_at, quota_message(e))
         except Exception:
             log.error("book %s failed:\n%s", book["id"], traceback.format_exc())
             db.fail_book(conn, book["id"], "Không đọc được các file đã tải lên. Hãy thử tải lại; nếu vẫn lỗi, báo cho kỹ thuật.")
@@ -186,7 +193,7 @@ def run_once(conn):
             process_draft(conn, job)
         except llm.QuotaExhausted as e:
             log.info("draft %s: Gemini quota, back at %s", job["id"], e.retry_at)
-            db.defer_draft(conn, job["id"], e.retry_at, quota_message(e.retry_at))
+            db.defer_draft(conn, job["id"], e.retry_at, quota_message(e))
         except db.JobLost:
             log.info("draft %s is no longer running here (reclaimed, retried or published): dropped", job["id"])
         except Exception:

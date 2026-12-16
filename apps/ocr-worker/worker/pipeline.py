@@ -33,17 +33,21 @@ class Job:
     index: int  # page index in its file
     jpeg: bytes
     size: tuple  # (width, height)
-    from_book: bool  # a whole-book file's question page: read only for what the Test folder lacks
+    from_book: bool  # a whole-book file's page (not a key): read only for what the Test folder lacks
     key: str | None = None  # stored page scan (question pages that were read)
 
 
-def map_book(files, read, client, heartbeat=lambda: None):
-    """Adds "pages" (bookmap.assign_tests result) to every doc that has none yet; returns the files."""
+def map_book(files, read, client, heartbeat=lambda: None, notes=None):
+    """Adds "pages" (bookmap.assign_tests result) to every doc that has none yet; returns the files.
+    Pages it could not place are described in notes ("<path>: <message>"), if given."""
     out = []
     for f in files:
         if f.get("kind") == "doc" and "pages" not in f:
             thumbs = [pages.thumbnail(img) for _, img in pages.render_pages(read(f), f["path"], dpi=pages.THUMB_DPI)]
-            f = {**f, "pages": bookmap.assign_tests(bookmap.map_pages(thumbs, client), f.get("test_no") or 0)}
+            mine = []
+            f = {**f, "pages": bookmap.assign_tests(bookmap.map_pages(thumbs, client, mine), f.get("test_no") or 0, mine)}
+            if notes is not None:
+                notes += [f"{f['path']}: {n}" for n in mine]
             heartbeat()
         out.append(f)
     return out
@@ -85,7 +89,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
         for index, img in pages.render_pages(read(f), f["path"], only=set(wanted)):
             p = wanted[index]
             img = pages.rotate(img, p.get("rotation", 0))
-            from_book = p["role"] == "questions" and f.get("test_no") != test_no
+            from_book = p["role"] != "answer_key" and f.get("test_no") != test_no
             jobs.append(Job(p["role"], f, index, pages.jpeg(img), (img.shape[1], img.shape[0]), from_book))
 
     results, missing = {}, []
@@ -107,11 +111,13 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
                     raise
                 progress(min(95, len(results) * 95 // max(1, len(jobs))))
 
-    # The Test folder's own pages first; the whole book's copy only if printed questions (32-200) are missing.
+    # The Test folder's own pages first; the whole book's copy only for what they lack: questions when a
+    # printed one (32-200) is still missing, transcripts/solutions when the folder has none.
     read_all([pid for pid, job in enumerate(jobs) if not job.from_book])
     found = {q.number for pid, got in results.items() if jobs[pid].role == "questions" for q in got[0]}
-    if not set(range(32, 201)) <= found:
-        read_all([pid for pid, job in enumerate(jobs) if job.from_book])
+    has_sources = any(job.role in SOURCES and not job.from_book for job in jobs)
+    read_all([pid for pid, job in enumerate(jobs) if job.from_book and (
+        (job.role == "questions" and not set(range(32, 201)) <= found) or (job.role in SOURCES and not has_sources))])
     for pid, job in enumerate(jobs):
         if job.role == "questions" and pid in results:
             job.key = store(f"pages/{test_no}-{pid}.jpg", job.jpeg)[0]

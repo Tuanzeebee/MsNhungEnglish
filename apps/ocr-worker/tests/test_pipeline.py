@@ -19,11 +19,13 @@ class Fake:
     def __init__(self, replies):
         self.replies, self.kinds = replies, []
 
-    def call(self, kind, parts, schema, version=1):
+    def call(self, kind, parts, schema, version=1, check=None):
         self.kinds.append(kind)
         reply = self.replies[kind]
         if isinstance(reply, Exception):
             raise reply
+        if check:  # like llm.Client: an unusable reply raises ValueError
+            check(reply)
         return reply
 
 
@@ -41,6 +43,12 @@ def test_map_book_maps_docs_only():
     out = pipeline.map_book(files, lambda f: png(), client)
     assert out[0]["pages"] == [page(0, "questions", 2)]
     assert "pages" not in out[1] and client.kinds == ["map"]
+
+
+def test_map_book_notes_pages_it_could_not_place():
+    notes = []
+    pipeline.map_book([doc("Book/LC.png", 0)], lambda f: png(), Fake({"map": {"broken": True}}), notes=notes)
+    assert notes == ["Book/LC.png: Gemini không xem được trang 1–1; các trang này bị bỏ qua."]
 
 
 def run(files, client, **kw):
@@ -82,7 +90,7 @@ def test_run_drops_conflicting_answer_cells():
     replies = iter([{"cells": ["1 A", "2 B"]}, {"cells": ["1 A", "2 C"]}])
 
     class Two(Fake):
-        def call(self, kind, parts, schema, version=1):
+        def call(self, kind, parts, schema, version=1, check=None):
             return next(replies)
 
     _, _, stats, _ = run(files, Two({}))
@@ -127,3 +135,14 @@ def test_run_reads_book_pages_for_what_the_folder_lacks():
     draft, _, _, _ = run(files, client)
     assert client.kinds == ["questions", "questions"]
     assert len(draft["pages"]) == 2
+
+
+def test_run_reads_a_book_transcript_only_without_one_in_the_folder():
+    reply = {"segments": [{"first": 32, "last": 34, "text": "M: Hi."}], "marked": []}
+    files = [doc("Test 3/script.png", 3, [page(0, "transcript", 3)]), doc("Book/LC.png", 0, [page(0, "transcript", 3)])]
+    client = Fake({"transcript": reply, "questions": all_questions(range(32, 201))})
+    run(files, client)
+    assert client.kinds == ["transcript"]
+    client = Fake({"transcript": reply})
+    run([files[1]], client)
+    assert client.kinds == ["transcript"]  # nothing in the folder: the book's copy is read

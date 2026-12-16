@@ -8,8 +8,10 @@ class Fake:
     def __init__(self, reply):
         self.reply, self.seen = reply, []
 
-    def call(self, kind, parts, schema, version=1):
+    def call(self, kind, parts, schema, version=1, check=None):
         self.seen.append((kind, parts))
+        assert check is not None  # every reader validates before the reply may be cached
+        check(self.reply)
         return self.reply
 
 

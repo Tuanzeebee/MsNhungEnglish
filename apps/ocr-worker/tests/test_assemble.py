@@ -67,3 +67,14 @@ def test_transcripts_by_segment():
     groups = assemble.groups([page("p", [pq(32), pq(33), pq(34)])])
     out = assemble.transcripts([(32, 34, "M: Hi."), (7, 7, "Where is it?"), (33, 33, "W: More."), (150, 150, "no")], groups)
     assert out == {32: "M: Hi.\nW: More.", 7: "Where is it?"}
+
+
+def test_groups_keep_one_copy_of_a_picture_or_passage_read_twice():
+    folder = page("folder", [pq(62), pq(147)], [Block(62, 64, "picture", Box(0, 1, 1, 5, 5), ""),
+                                                 Block(147, 148, "passage", Box(0, 1, 1, 5, 5), "Memo")], priority=0)
+    book = page("book", [pq(62), pq(63), pq(147)], [Block(62, 64, "picture", Box(1, 2, 2, 6, 6), ""),
+                                                     Block(147, 148, "passage", Box(1, 2, 2, 6, 6), "Memo")], priority=1)
+    by_first = {g.first: g for g in assemble.groups([book, folder])}
+    assert [(i.page_key, i.kind) for i in by_first[62].images] == [("folder", "photo")]
+    assert [(i.page_key, i.kind) for i in by_first[147].images] == [("folder", "passage")]
+    assert by_first[147].passage == "Memo"

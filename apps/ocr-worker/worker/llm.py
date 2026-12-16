@@ -12,6 +12,7 @@ import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -22,6 +23,8 @@ TRANSIENT_WAITS = (2, 8, 30)  # 5xx, timeouts, connection errors
 MINUTE_RETRIES = 5  # per-minute 429s waited out before giving up for now
 DAILY_AFTER = 600  # a retry delay longer than this means the day's quota is gone
 DAILY_WAIT = 3600  # at least this long before a deferred job is tried again
+BUSY_WAIT = timedelta(minutes=15)  # the model stays overloaded (503) after every retry: try again then
+QUOTA_DAY = ZoneInfo("America/Los_Angeles")  # free-tier daily quotas reset at midnight Pacific time
 
 
 class QuotaExhausted(Exception):
@@ -30,6 +33,17 @@ class QuotaExhausted(Exception):
     def __init__(self, retry_at):
         super().__init__(f"Gemini quota exhausted until {retry_at:%Y-%m-%d %H:%M} UTC")
         self.retry_at = retry_at
+
+
+class GeminiBusy(QuotaExhausted):
+    """The model is overloaded (503) for now; deferred like a quota, for a shorter time."""
+
+
+def next_quota_day(now):
+    """Five minutes past the next midnight Pacific time, when the daily quota is back."""
+    local = now.astimezone(QUOTA_DAY)
+    midnight = datetime(local.year, local.month, local.day, tzinfo=QUOTA_DAY) + timedelta(days=1)
+    return midnight.astimezone(timezone.utc) + timedelta(minutes=5)
 
 
 class CallCapReached(Exception):
@@ -87,15 +101,23 @@ class Client:
         self._next_start = None
         self._http = httpx.Client(timeout=TIMEOUT, transport=transport)
 
-    def call(self, kind, parts, schema, version=1):
-        """Parsed JSON reply for one request. kind and version name the prompt in the cache key."""
+    def call(self, kind, parts, schema, version=1, check=None):
+        """Parsed JSON reply for one request. kind and version name the prompt in the cache key. check(reply)
+        raises ValueError for an unusable reply: such a reply is never cached (nor served from the cache)."""
         key = hashlib.sha256(json.dumps([self.model, kind, version, parts, schema], sort_keys=True).encode()).hexdigest()
         if self.cache_get:
             hit = self.cache_get(key)
             if hit is not None:
-                return hit
+                try:
+                    if check:
+                        check(hit)
+                    return hit
+                except ValueError:
+                    pass
         with self._slots:
             out = self._post(parts, schema)
+        if check:
+            check(out)
         if self.cache_put:
             self.cache_put(key, out)
         return out
@@ -136,7 +158,9 @@ class Client:
                 continue
             if r.status_code == 429:
                 delay, daily = _quota(r)
-                if daily or delay > DAILY_AFTER or minute == MINUTE_RETRIES:
+                if daily:
+                    raise QuotaExhausted(max(next_quota_day(self.now()), self.now() + timedelta(seconds=delay)))
+                if delay > DAILY_AFTER or minute == MINUTE_RETRIES:
                     raise QuotaExhausted(self.now() + timedelta(seconds=max(delay, DAILY_WAIT)))
                 self.sleep(delay or 30.0)
                 minute += 1
@@ -145,6 +169,8 @@ class Client:
                 self.sleep(TRANSIENT_WAITS[transient])
                 transient += 1
                 continue
+            if r.status_code == 503:
+                raise GeminiBusy(self.now() + BUSY_WAIT)
             r.raise_for_status()
             return _text(r.json())
 

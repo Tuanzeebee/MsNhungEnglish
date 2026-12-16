@@ -56,6 +56,11 @@ def _need(reply, *keys):
     return [reply[k] for k in keys]
 
 
+def _ask(client, kind, parts, schema, *keys):
+    """The reply's lists for keys; a reply without them raises and is never cached."""
+    return _need(client.call(kind, parts, schema, check=lambda r: _need(r, *keys)), *keys)
+
+
 def _number(v):
     return v if isinstance(v, int) and 1 <= v <= 200 else None
 
@@ -103,7 +108,7 @@ QUESTIONS_SCHEMA = {
 
 def read_questions(jpeg, page, size, client):
     """(questions, blocks) of one question page; size = (width, height) of the page image in pixels."""
-    raw_q, raw_b = _need(client.call("questions", [{"text": QUESTIONS_PROMPT}, llm.image_part(jpeg)], QUESTIONS_SCHEMA), "questions", "blocks")
+    raw_q, raw_b = _ask(client, "questions", [{"text": QUESTIONS_PROMPT}, llm.image_part(jpeg)], QUESTIONS_SCHEMA, "questions", "blocks")
     w, h = size
     questions = []
     for q in raw_q:
@@ -128,7 +133,7 @@ def read_key(jpeg, test_no, client):
     one reply stops partway)."""
     prompt = (f"This page is a TOEIC answer key with one grid per test. Read only the grid of TEST {test_no}. "
               "Return 'cells': every cell of that grid in reading order as 'number letter' strings, e.g. '1 B'.")
-    (cells,) = _need(client.call("key", [{"text": prompt}, llm.image_part(jpeg)], KEY_SCHEMA), "cells")
+    (cells,) = _ask(client, "key", [{"text": prompt}, llm.image_part(jpeg)], KEY_SCHEMA, "cells")
     out = {}
     for cell in cells:
         m = CELL.match(str(cell))
@@ -157,7 +162,7 @@ TRANSCRIPT_SCHEMA = {
 
 def read_transcript(jpeg, client):
     """([(first, last, text)], {question: marked letter}) of one transcript or solution page."""
-    raw_s, raw_m = _need(client.call("transcript", [{"text": TRANSCRIPT_PROMPT}, llm.image_part(jpeg)], TRANSCRIPT_SCHEMA), "segments", "marked")
+    raw_s, raw_m = _ask(client, "transcript", [{"text": TRANSCRIPT_PROMPT}, llm.image_part(jpeg)], TRANSCRIPT_SCHEMA, "segments", "marked")
     segments = []
     for s in raw_s:
         first, last = (_number(s.get("first")), _number(s.get("last"))) if isinstance(s, dict) else (None, None)

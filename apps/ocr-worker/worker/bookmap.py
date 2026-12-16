@@ -43,8 +43,14 @@ def _page(index, got):
     }
 
 
-def map_pages(thumbs, client):
-    """thumbs: JPEG bytes of every page, in order -> [{index, role, test_no, tests, rotation}]."""
+def _check(reply):
+    if not isinstance(reply, dict) or not isinstance(reply.get("pages"), list):
+        raise ValueError(f"page map reply lacks pages: {str(reply)[:200]}")
+
+
+def map_pages(thumbs, client, notes=None):
+    """thumbs: JPEG bytes of every page, in order -> [{index, role, test_no, tests, rotation}]. A batch
+    Gemini cannot answer is skipped (its pages become skip) and noted in notes, if given."""
     out = []
     for start in range(0, len(thumbs), BATCH):
         batch = thumbs[start : start + BATCH]
@@ -52,17 +58,26 @@ def map_pages(thumbs, client):
         for k, jpeg in enumerate(batch, 1):
             parts += [{"text": f"page {k}"}, llm.image_part(jpeg)]
         got = {}
-        for p in client.call("map", parts, SCHEMA).get("pages", []):
-            if isinstance(p.get("page"), int) and p.get("role") in ROLES:
+        try:
+            reply = client.call("map", parts, SCHEMA, check=_check)["pages"]
+        except ValueError:
+            reply = []
+            if notes is not None:
+                notes.append(f"Gemini không xem được trang {start + 1}–{start + len(batch)}; các trang này bị bỏ qua.")
+        for p in reply:
+            if isinstance(p, dict) and isinstance(p.get("page"), int) and p.get("role") in ROLES:
                 got.setdefault(p["page"], p)
         out += [_page(start + k - 1, got.get(k)) for k in range(1, len(batch) + 1)]
     return out
 
 
-def assign_tests(pages, folder_test):
+def assign_tests(pages, folder_test, notes=None):
     """Final test_no of each page (None = not part of one Test). A file in a "Test N" folder belongs to N.
-    Otherwise a divider sets the current Test until the next one; before the first divider the number
-    printed on the page is used (Gemini misreads numbers on other pages more often than on dividers)."""
+    Otherwise a divider sets the current Test until the next one (an unread divider number follows the
+    previous divider); before the first divider the number printed on the page counts only if no divider
+    contradicts it (Gemini misreads numbers on other pages more often than on dividers)."""
+    dividers = {p["test_no"] for p in pages if p["role"] == "divider" and p.get("test_no")}
+    has_dividers = any(p["role"] == "divider" for p in pages)
     out, current, seen_divider = [], None, False
     for p in pages:
         p = {**p, "tests": list(p.get("tests") or [])}
@@ -75,9 +90,15 @@ def assign_tests(pages, folder_test):
         elif folder_test:
             p["test_no"] = folder_test
         elif p["role"] == "divider":
-            current, seen_divider = p["test_no"], True
+            current = p["test_no"] or (current + 1 if current else None)
+            p["test_no"], seen_divider = current, True
+            if current is None and notes is not None:
+                notes.append(f"Trang {p['index'] + 1} mở đầu một Test nhưng không đọc được số Test; "
+                             "các trang sau nó tới Test kế tiếp bị bỏ qua.")
         elif seen_divider:
             p["test_no"] = current
+        elif has_dividers and p.get("test_no") not in dividers:
+            p["test_no"] = None
         out.append(p)
     return out
 

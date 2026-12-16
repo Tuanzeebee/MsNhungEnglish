@@ -78,12 +78,15 @@ def groups(pages):
     for p in ordered:
         for q in p.questions:
             questions.setdefault(q.number, Question(q.number, q.prompt, q.options, q.unclear, p.page_key, q.box))
-        blocks += [(p.page_key, b) for b in p.blocks]
+        for b in p.blocks:  # a picture/passage a lower priority already has is the same one, read twice
+            if not any(o.kind == b.kind and o.first <= b.last and b.first <= o.last and prio < p.priority
+                       for prio, _, o in blocks):
+                blocks.append((p.priority, p.page_key, b))
     if any(n <= 100 for n in questions):  # Part 1-2 print no text: placeholders, the audio carries them
         for n in range(1, 32):
             q = questions.get(n)
             questions[n] = Question(n, "", [], False, q.page_key if q else None, q.box if q else None)
-    passages = _passage_spans([b for _, b in blocks])
+    passages = _passage_spans([b for _, _, b in blocks])
     by_span = {}
     for n in sorted(questions):
         part = part_of(n)
@@ -93,7 +96,7 @@ def groups(pages):
     out = sorted(by_span.values(), key=lambda g: g.first)
     for g in out:
         texts = []
-        for key, b in blocks:
+        for _, key, b in blocks:
             if b.box is None or b.last < g.first or b.first > g.last:
                 continue
             if g.part in (6, 7) and b.kind == "passage":
