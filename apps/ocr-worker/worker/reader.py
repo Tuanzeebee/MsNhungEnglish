@@ -1,0 +1,172 @@
+"""Gemini readers for one page image each: a question page, one test's answer grid, a transcript or
+solution page. Replies are checked and normalized here; anything unusable raises ValueError.
+Pure apart from client.call."""
+
+import re
+from dataclasses import dataclass
+
+from worker import llm
+
+LETTERS = "ABCD"
+PAD = 0.015  # Gemini's boxes are tight: keep this share of the page around them
+
+
+@dataclass(frozen=True)
+class Box:
+    page: int
+    x: int
+    y: int
+    w: int
+    h: int
+
+
+@dataclass
+class PageQuestion:
+    number: int
+    prompt: str
+    options: list  # texts in letter order; "" where a letter was not read
+    unclear: bool
+    box: Box | None
+
+
+@dataclass
+class Block:
+    first: int
+    last: int
+    kind: str  # picture | passage
+    box: Box | None
+    text: str
+
+
+def box_px(box_2d, width, height, page, pad=PAD):
+    """Gemini's [ymin, xmin, ymax, xmax] (0-1000) as a padded pixel Box on a width x height page."""
+    if not isinstance(box_2d, list) or len(box_2d) != 4 or not all(isinstance(v, (int, float)) for v in box_2d):
+        return None
+    ymin, xmin, ymax, xmax = (min(max(v, 0), 1000) / 1000 for v in box_2d)
+    if ymax <= ymin or xmax <= xmin:
+        return None
+    x0, y0 = max(round((xmin - pad) * width), 0), max(round((ymin - pad) * height), 0)
+    x1, y1 = min(round((xmax + pad) * width), width), min(round((ymax + pad) * height), height)
+    return Box(page, x0, y0, x1 - x0, y1 - y0)
+
+
+def _need(reply, *keys):
+    if not isinstance(reply, dict) or any(not isinstance(reply.get(k), list) for k in keys):
+        raise ValueError(f"Gemini reply lacks {keys}: {str(reply)[:200]}")
+    return [reply[k] for k in keys]
+
+
+def _number(v):
+    return v if isinstance(v, int) and 1 <= v <= 200 else None
+
+
+def _options(raw):
+    slots = {}
+    for o in raw or []:
+        letter = str(o.get("letter", "")).strip().upper() if isinstance(o, dict) else ""
+        if len(letter) == 1 and letter in LETTERS:
+            slots.setdefault(LETTERS.index(letter), str(o.get("text", "")).strip())
+    return [slots.get(i, "") for i in range(max(slots) + 1)] if slots else []
+
+
+QUESTIONS_PROMPT = (
+    "This is one page of a scanned TOEIC test book. Return every question printed on it: its number, the prompt "
+    "(empty if none is printed), its options keyed by their printed letter with the text exactly as printed, "
+    "unclear=true when some words of the question cannot be read with confidence, and box_2d around the question "
+    "and its options. Also return 'blocks': every photograph, chart, table, form or reading passage on the page "
+    "with the question numbers it belongs to (first, last), kind (picture or passage), box_2d, and for a passage "
+    "its full text. Every box_2d is [ymin, xmin, ymax, xmax] normalized to 0-1000."
+)
+BOX = {"type": "array", "items": {"type": "integer"}}
+QUESTIONS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "questions": {"type": "array", "items": {"type": "object", "properties": {
+            "number": {"type": "integer"},
+            "prompt": {"type": "string"},
+            "unclear": {"type": "boolean"},
+            "box_2d": BOX,
+            "options": {"type": "array", "items": {"type": "object", "properties": {
+                "letter": {"type": "string", "enum": list(LETTERS)}, "text": {"type": "string"}}, "required": ["letter", "text"]}},
+        }, "required": ["number", "prompt", "options", "unclear"]}},
+        "blocks": {"type": "array", "items": {"type": "object", "properties": {
+            "first": {"type": "integer"},
+            "last": {"type": "integer"},
+            "kind": {"type": "string", "enum": ["picture", "passage"]},
+            "box_2d": BOX,
+            "text": {"type": "string"},
+        }, "required": ["first", "last", "kind", "box_2d"]}},
+    },
+    "required": ["questions", "blocks"],
+}
+
+
+def read_questions(jpeg, page, size, client):
+    """(questions, blocks) of one question page; size = (width, height) of the page image in pixels."""
+    raw_q, raw_b = _need(client.call("questions", [{"text": QUESTIONS_PROMPT}, llm.image_part(jpeg)], QUESTIONS_SCHEMA), "questions", "blocks")
+    w, h = size
+    questions = []
+    for q in raw_q:
+        n = _number(q.get("number")) if isinstance(q, dict) else None
+        if n:
+            questions.append(PageQuestion(n, str(q.get("prompt", "")).strip(), _options(q.get("options")),
+                                          bool(q.get("unclear")), box_px(q.get("box_2d"), w, h, page)))
+    blocks = []
+    for b in raw_b:
+        first, last = (_number(b.get("first")), _number(b.get("last"))) if isinstance(b, dict) else (None, None)
+        if first and last and first <= last and b.get("kind") in ("picture", "passage"):
+            blocks.append(Block(first, last, b["kind"], box_px(b.get("box_2d"), w, h, page), str(b.get("text") or "").strip()))
+    return questions, blocks
+
+
+KEY_SCHEMA = {"type": "object", "properties": {"cells": {"type": "array", "items": {"type": "string"}}}, "required": ["cells"]}
+CELL = re.compile(r"\s*(\d{1,3})\s*\(?\s*([A-Da-d])\s*\)?\s*$")
+
+
+def read_key(jpeg, test_no, client):
+    """{question: letter} of TEST test_no's grid on an answer-key page (one grid per call: a whole page in
+    one reply stops partway)."""
+    prompt = (f"This page is a TOEIC answer key with one grid per test. Read only the grid of TEST {test_no}. "
+              "Return 'cells': every cell of that grid in reading order as 'number letter' strings, e.g. '1 B'.")
+    (cells,) = _need(client.call("key", [{"text": prompt}, llm.image_part(jpeg)], KEY_SCHEMA), "cells")
+    out = {}
+    for cell in cells:
+        m = CELL.match(str(cell))
+        if m and _number(int(m.group(1))):
+            out.setdefault(int(m.group(1)), m.group(2).upper())
+    return out
+
+
+TRANSCRIPT_PROMPT = (
+    "This is one page of the transcript or the solutions of a TOEIC test. Return 'segments': the script of each "
+    "question or question group on the page (first and last question number, text as printed; skip translations "
+    "into other languages). Return 'marked': every question whose correct answer is shown on the page (printed "
+    "in red or bold, circled, or written as the answer) with that letter."
+)
+TRANSCRIPT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "segments": {"type": "array", "items": {"type": "object", "properties": {
+            "first": {"type": "integer"}, "last": {"type": "integer"}, "text": {"type": "string"}}, "required": ["first", "last", "text"]}},
+        "marked": {"type": "array", "items": {"type": "object", "properties": {
+            "number": {"type": "integer"}, "letter": {"type": "string", "enum": list(LETTERS)}}, "required": ["number", "letter"]}},
+    },
+    "required": ["segments", "marked"],
+}
+
+
+def read_transcript(jpeg, client):
+    """([(first, last, text)], {question: marked letter}) of one transcript or solution page."""
+    raw_s, raw_m = _need(client.call("transcript", [{"text": TRANSCRIPT_PROMPT}, llm.image_part(jpeg)], TRANSCRIPT_SCHEMA), "segments", "marked")
+    segments = []
+    for s in raw_s:
+        first, last = (_number(s.get("first")), _number(s.get("last"))) if isinstance(s, dict) else (None, None)
+        if first and last and first <= last and str(s.get("text", "")).strip():
+            segments.append((first, last, str(s["text"]).strip()))
+    marked = {}
+    for m in raw_m:
+        n = _number(m.get("number")) if isinstance(m, dict) else None
+        letter = str(m.get("letter", "")).upper() if isinstance(m, dict) else ""
+        if n and len(letter) == 1 and letter in LETTERS:
+            marked.setdefault(n, letter)
+    return segments, marked

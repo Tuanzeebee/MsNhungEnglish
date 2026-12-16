@@ -1,0 +1,83 @@
+import pytest
+
+from worker import reader
+from worker.reader import Box
+
+
+class Fake:
+    def __init__(self, reply):
+        self.reply, self.seen = reply, []
+
+    def call(self, kind, parts, schema, version=1):
+        self.seen.append((kind, parts))
+        return self.reply
+
+
+def test_box_px_scales_pads_and_clamps():
+    # [ymin, xmin, ymax, xmax] on a 0-1000 scale, 1000 x 2000 px page, 1.5% padding
+    assert reader.box_px([100, 200, 500, 600], 1000, 2000, page=3) == Box(3, 185, 170, 430, 860)
+    assert reader.box_px([0, 0, 1000, 1000], 1000, 2000, page=0) == Box(0, 0, 0, 1000, 2000)
+
+
+def test_box_px_rejects_empty():
+    assert reader.box_px([500, 500, 500, 900], 1000, 1000, page=0) is None
+    assert reader.box_px([600, 100, 200, 900], 1000, 1000, page=0) is None
+    assert reader.box_px([1, 2, 3], 1000, 1000, page=0) is None
+    assert reader.box_px(None, 1000, 1000, page=0) is None
+
+
+def test_read_questions_places_options_by_letter():
+    reply = {
+        "questions": [
+            {"number": 101, "prompt": "She ___ to work.", "unclear": False, "box_2d": [0, 0, 100, 1000],
+             "options": [{"letter": "B", "text": "goes"}, {"letter": "C", "text": "going"}, {"letter": "D", "text": "gone"}]},
+            {"number": 102, "prompt": "x", "unclear": True,
+             "options": [{"letter": "A", "text": "a"}, {"letter": "A", "text": "again"}, {"letter": "B", "text": "b"}]},
+            {"number": 999, "prompt": "not a TOEIC number", "unclear": False, "options": []},
+        ],
+        "blocks": [],
+    }
+    client = Fake(reply)
+    questions, blocks = reader.read_questions(b"jpg", page=2, size=(1000, 1000), client=client)
+    assert [q.number for q in questions] == [101, 102]
+    assert questions[0].options == ["", "goes", "going", "gone"]
+    assert questions[0].box == Box(2, 0, 0, 1000, 115)
+    assert questions[1].options == ["a", "b"] and questions[1].unclear
+    assert client.seen[0][0] == "questions"
+
+
+def test_read_questions_blocks():
+    reply = {"questions": [], "blocks": [
+        {"first": 62, "last": 64, "kind": "picture", "box_2d": [100, 500, 300, 800]},
+        {"first": 147, "last": 148, "kind": "passage", "box_2d": [0, 0, 500, 500], "text": "Dear staff,"},
+        {"first": 5, "last": 3, "kind": "picture", "box_2d": [0, 0, 10, 10]},
+    ]}
+    _, blocks = reader.read_questions(b"jpg", page=0, size=(1000, 1000), client=Fake(reply))
+    assert [(b.first, b.last, b.kind, b.text) for b in blocks] == [(62, 64, "picture", ""), (147, 148, "passage", "Dear staff,")]
+    assert blocks[0].box == Box(0, 485, 85, 330, 230)
+
+
+def test_read_key_parses_cells():
+    client = Fake({"cells": ["1 B", "2 (C)", "x", "300 A", "3 d", "1 A"]})
+    assert reader.read_key(b"jpg", 4, client) == {1: "B", 2: "C", 3: "D"}
+    assert "TEST 4" in client.seen[0][1][0]["text"]
+
+
+def test_read_transcript():
+    client = Fake({
+        "segments": [{"first": 32, "last": 34, "text": "M: Hello.\nW: Hi."}, {"first": 0, "last": 0, "text": "x"}],
+        "marked": [{"number": 32, "letter": "A"}, {"number": 33, "letter": "Z"}],
+    })
+    segments, marked = reader.read_transcript(b"jpg", client)
+    assert segments == [(32, 34, "M: Hello.\nW: Hi.")]
+    assert marked == {32: "A"}
+
+
+@pytest.mark.parametrize("fn", [
+    lambda c: reader.read_questions(b"jpg", 0, (10, 10), c),
+    lambda c: reader.read_key(b"jpg", 1, c),
+    lambda c: reader.read_transcript(b"jpg", c),
+])
+def test_read_page_rejects_bad_json(fn):
+    with pytest.raises(ValueError):
+        fn(Fake({"something": "else"}))
