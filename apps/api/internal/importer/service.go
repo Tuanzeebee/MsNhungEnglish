@@ -119,6 +119,9 @@ func (in *CreateInput) validate() ValidationErrors {
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput, createdBy int64) (Book, error) {
+	if !s.GeminiEnabled { // the worker reads every page with Gemini: without a key the book would never be read
+		return Book{}, ErrGemini
+	}
 	if errs := in.validate(); errs != nil {
 		return Book{}, errs
 	}

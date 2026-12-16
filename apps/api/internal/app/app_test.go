@@ -23,7 +23,8 @@ import (
 
 // Integration tests against a real Postgres. They need TEST_DATABASE_URL (make dev creates the
 // msnhung_test database) and skip otherwise. The database is wiped at the start.
-func setup(t *testing.T) (*App, *httptest.Server) {
+// setup builds the app on a freshly migrated test database; opts adjust the config (e.g. withGemini).
+func setup(t *testing.T, opts ...func(*config.Config)) (*App, *httptest.Server) {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -52,6 +53,9 @@ func setup(t *testing.T) (*App, *httptest.Server) {
 		DatabaseURL: url, JWTSecret: []byte("integration-test-secret-0123456789abc"),
 		AccessTTL: time.Minute, RefreshTTL: time.Hour, CORSOrigins: []string{"http://localhost:3000"}, S3: config.S3{Endpoint: "localhost:9000"},
 		Seed: config.Seed{TeacherEmail: "teacher@example.com", TeacherName: "Cô Test", TeacherPassword: "teacher-pass-123"},
+	}
+	for _, opt := range opts {
+		opt(&cfg)
 	}
 	a := New(cfg, pool)
 	h, err := a.Router()

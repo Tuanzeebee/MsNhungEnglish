@@ -199,7 +199,12 @@ export function DraftReview({ id }: { id: number }) {
 
   const retry = () =>
     run('retry', async () => {
-      if (!window.confirm('Chạy lại OCR sẽ bỏ mọi chỉnh sửa trên bản nháp này. Tiếp tục?')) return;
+      if (
+        !window.confirm(
+          'Đọc lại sẽ bỏ mọi chỉnh sửa trên bản nháp này (trang đã đọc không tốn thêm lượt Gemini). Tiếp tục?',
+        )
+      )
+        return;
       const { data: d, error } = await browserApi.POST('/v1/import-drafts/{id}/retry', path);
       if (error) return fail(error);
       apply(d);
@@ -409,7 +414,7 @@ export function DraftReview({ id }: { id: number }) {
 
                 {s.passage != null && (
                   <label className="block text-[13px] text-body">
-                    Đoạn văn (chữ OCR)
+                    Đoạn văn (Gemini đọc)
                     <textarea
                       className={`${field} mt-1`}
                       rows={6}
@@ -562,7 +567,7 @@ export function DraftReview({ id }: { id: number }) {
               onClick={retry}
               className={`${btn} border border-gray-300 bg-white text-brand-ink`}
             >
-              Chạy lại OCR
+              Đọc lại từ đầu
             </button>
           )}
           {editable && (

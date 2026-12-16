@@ -823,10 +823,23 @@ export interface components {
             size: number;
             /** @description Do worker điền */
             sha256?: string;
-            /** @description Do worker điền: exam_pdf, key_listening, key_reading, transcript, solution_lc, solution_rc, audio */
+            /** @description Do worker điền: doc (PDF/ảnh) hoặc audio */
             kind?: string;
             /** @description Do worker điền (0 = dùng chung cả sách) */
             test_no?: number;
+            /** @description Do worker điền (chỉ file doc): bản đồ trang do Gemini đọc */
+            pages?: {
+                /** @description Vị trí trang trong file (trang quét ngang được tách đôi) */
+                index?: number;
+                /** @enum {string} */
+                role?: "skip" | "divider" | "questions" | "transcript" | "solution" | "answer_key";
+                /** @description Test của trang (null = không thuộc Test nào) */
+                test_no?: number | null;
+                /** @description Các Test có bảng đáp án trên trang */
+                tests?: number[];
+                /** @enum {integer} */
+                rotation?: 0 | 90 | 180 | 270;
+            }[];
         };
         ImportCreate: {
             title: string;
@@ -1627,6 +1640,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description Chưa cấu hình Gemini (GEMINI_API_KEY); worker cần Gemini để đọc sách */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["ValidationFailed"];
         };
     };

@@ -162,7 +162,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrNotReady):
 		httpx.Error(w, http.StatusConflict, "conflict", "Bản nháp chưa sẵn sàng (đang lỗi hoặc chưa xử lý xong).")
 	case errors.Is(err, ErrGemini):
-		httpx.Error(w, http.StatusConflict, "conflict", "Chưa cấu hình Gemini (GEMINI_API_KEY) nên chưa dùng được tính năng AI.")
+		httpx.Error(w, http.StatusConflict, "conflict", "Chưa cấu hình Gemini (GEMINI_API_KEY) nên chưa nhập sách hay dùng tính năng AI được.")
 	default:
 		httpx.Internal(w, r, err)
 	}

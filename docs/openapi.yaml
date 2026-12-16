@@ -462,6 +462,11 @@ paths:
               schema: { $ref: '#/components/schemas/ImportBook' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Chưa cấu hình Gemini (GEMINI_API_KEY); worker cần Gemini để đọc sách
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
   /v1/imports/{id}:
     parameters: [{ $ref: '#/components/parameters/ID' }]
@@ -1203,8 +1208,33 @@ components:
         sha256: { type: string, description: 'Do worker điền' }
         kind:
           type: string
-          description: 'Do worker điền: exam_pdf, key_listening, key_reading, transcript, solution_lc, solution_rc, audio'
+          description: 'Do worker điền: doc (PDF/ảnh) hoặc audio'
         test_no: { type: integer, description: 'Do worker điền (0 = dùng chung cả sách)' }
+        pages:
+          type: array
+          description: 'Do worker điền (chỉ file doc): bản đồ trang do Gemini đọc'
+          items:
+            type: object
+            properties:
+              index:
+                {
+                  type: integer,
+                  description: 'Vị trí trang trong file (trang quét ngang được tách đôi)',
+                }
+              role:
+                { type: string, enum: [skip, divider, questions, transcript, solution, answer_key] }
+              test_no:
+                {
+                  type: [integer, 'null'],
+                  description: 'Test của trang (null = không thuộc Test nào)',
+                }
+              tests:
+                {
+                  type: array,
+                  items: { type: integer },
+                  description: 'Các Test có bảng đáp án trên trang',
+                }
+              rotation: { type: integer, enum: [0, 90, 180, 270] }
     ImportCreate:
       type: object
       required: [title, files]

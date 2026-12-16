@@ -49,7 +49,7 @@ export function ImportUpload() {
   const [files, setFiles] = useState<File[]>([]);
   const [title, setTitle] = useState('');
   const [autoGemini, setAutoGemini] = useState(false);
-  const [gemini, setGemini] = useState(false);
+  const [gemini, setGemini] = useState<boolean | null>(null); // null until GET /v1/imports answers
   const [books, setBooks] = useState<Schemas['ImportBook'][]>([]);
   const [sent, setSent] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -75,7 +75,7 @@ export function ImportUpload() {
     if (first && !title) {
       const name = first.webkitRelativePath
         ? first.webkitRelativePath.split('/')[0]
-        : first.name.replace(/\.zip$/i, '');
+        : first.name.replace(/\.(zip|pdf)$/i, '');
       setTitle(name.normalize('NFC'));
     }
   }
@@ -107,7 +107,7 @@ export function ImportUpload() {
       refs.push({ path: pathOf(f), key: data.key, size: f.size });
     }
     const { data, error } = await browserApi.POST('/v1/imports', {
-      body: { title: title.trim(), auto_gemini: gemini && autoGemini, files: refs },
+      body: { title: title.trim(), auto_gemini: !!gemini && autoGemini, files: refs },
     });
     if (!data) {
       setBusy(false);
@@ -125,35 +125,41 @@ export function ImportUpload() {
       </Link>
       <h1 className="mt-3 text-[26px] font-extrabold text-brand-ink">Nhập sách đề ETS</h1>
       <p className="mt-1 text-[14px] text-body max-w-[720px]">
-        Chọn cả thư mục sách (gồm các thư mục Test 1, Test 2…) hoặc một file .zip. Hệ thống tự xếp
-        file vào từng Test, đọc chữ (OCR) và tạo bản nháp đề 200 câu. Cô chỉ cần xem lại những chỗ
-        được đánh dấu.
+        Chọn cả thư mục sách (gồm các thư mục Test 1, Test 2…), một file PDF cả sách hoặc một file
+        .zip. Gemini xem từng trang, tìm các Test và tạo bản nháp đề 200 câu. Cô chỉ cần xem lại
+        những chỗ được đánh dấu.
       </p>
+      {gemini === false && (
+        <p className="mt-4 text-[14px] text-red-600 max-w-[720px]" role="alert">
+          Chưa cấu hình Gemini (GEMINI_API_KEY) nên chưa nhập sách được. Nhờ kỹ thuật thêm khóa vào
+          file .env của máy chủ rồi tải lại trang này.
+        </p>
+      )}
 
       <section className="mt-6 bg-white rounded-2xl p-6">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand">
+          <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
             <span className="block font-bold text-brand-ink">Chọn thư mục sách</span>
             <span className="block text-[13px] text-body mt-1">Ví dụ: “Đề ETS 2023”</span>
             <input
               type="file"
               multiple
               className="sr-only"
-              disabled={busy}
+              disabled={busy || !gemini}
               ref={(el) => el?.setAttribute('webkitdirectory', '')}
               onChange={(e) => pick(e.target.files)}
             />
           </label>
-          <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand">
-            <span className="block font-bold text-brand-ink">Hoặc chọn file .zip</span>
+          <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
+            <span className="block font-bold text-brand-ink">Hoặc chọn 1 file .zip / .pdf</span>
             <span className="block text-[13px] text-body mt-1">
-              Nén cả thư mục sách thành 1 file
+              Cả thư mục sách nén lại, hoặc PDF cả sách
             </span>
             <input
               type="file"
-              accept=".zip,application/zip"
+              accept=".zip,.pdf,application/zip,application/pdf"
               className="sr-only"
-              disabled={busy}
+              disabled={busy || !gemini}
               onChange={(e) => pick(e.target.files)}
             />
           </label>
@@ -210,7 +216,7 @@ export function ImportUpload() {
             <button
               type="button"
               onClick={start}
-              disabled={busy || !title.trim()}
+              disabled={busy || !title.trim() || !gemini}
               className="mt-5 h-11 px-6 rounded-md bg-brand text-white font-bold text-[15px] disabled:opacity-50"
             >
               {busy ? 'Đang tải lên…' : 'Tải lên'}

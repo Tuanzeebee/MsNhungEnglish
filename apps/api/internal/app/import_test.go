@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"msnhung/api/internal/config"
 )
 
 // teacherClient seeds the teacher account and returns a signed-in browser client.
@@ -53,8 +55,37 @@ func insertDraft(t *testing.T, a *App, bookID int64, testNo int, status, draft, 
 	return id
 }
 
-func TestImportAPI(t *testing.T) {
+func withGemini(c *config.Config) { c.GeminiEnabled = true }
+
+// Without GEMINI_API_KEY nothing can read the book: uploading and every AI action are refused.
+func TestImportNeedsGemini(t *testing.T) {
 	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	s, out := teacher.do("POST", "/v1/imports", map[string]any{
+		"title": "[Dữ liệu mẫu] ETS", "files": []map[string]any{{"path": "Test 3/ĐỀ.pdf", "key": "uploads/2026/12/abc.pdf", "size": 10}},
+	})
+	if s != 409 || !strings.Contains(string(out), "GEMINI_API_KEY") {
+		t.Fatalf("create without key: %d %s, want 409", s, out)
+	}
+	var list struct {
+		GeminiEnabled bool `json:"gemini_enabled"`
+	}
+	teacher.json("GET", "/v1/imports", nil, 200, &list)
+	if list.GeminiEnabled {
+		t.Fatal("gemini_enabled without key")
+	}
+	var book int64
+	if err := a.Pool.QueryRow(context.Background(), `INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id`).Scan(&book); err != nil {
+		t.Fatal(err)
+	}
+	d := insertDraft(t, a, book, 3, "ready", `{"exam":{"title":"T"},"sources":[]}`, "[]")
+	if s, out := teacher.do("POST", fmt.Sprintf("/v1/import-drafts/%d/gemini", d), map[string]string{"action": "fix"}); s != 409 {
+		t.Fatalf("gemini without key: %d %s, want 409", s, out)
+	}
+}
+
+func TestImportAPI(t *testing.T) {
+	a, srv := setup(t, withGemini)
 	teacher := teacherClient(t, a, srv.URL)
 
 	guest := newClient(t, srv.URL, false)
@@ -85,7 +116,7 @@ func TestImportAPI(t *testing.T) {
 		Books         []importBook
 	}
 	teacher.json("GET", "/v1/imports", nil, 200, &list)
-	if list.GeminiEnabled || len(list.Books) != 1 {
+	if !list.GeminiEnabled || len(list.Books) != 1 {
 		t.Fatalf("list: %+v", list)
 	}
 
@@ -102,11 +133,6 @@ func TestImportAPI(t *testing.T) {
 	teacher.json("GET", draftPath, nil, 200, &got)
 	if !strings.Contains(string(got.Draft), `"title"`) || len(got.Flags) != 1 {
 		t.Fatalf("draft: %s %+v", got.Draft, got.Flags)
-	}
-
-	// No GEMINI_API_KEY → the AI action is refused.
-	if s, out := teacher.do("POST", draftPath+"/gemini", map[string]string{"action": "fix"}); s != 409 {
-		t.Fatalf("gemini without key: %d %s, want 409", s, out)
 	}
 
 	// Saving clears the flags the teacher resolved.
@@ -139,7 +165,7 @@ func TestImportAPI(t *testing.T) {
 }
 
 func TestImportPublish(t *testing.T) {
-	a, srv := setup(t)
+	a, srv := setup(t, withGemini)
 	teacher := teacherClient(t, a, srv.URL)
 	book := createBook(t, teacher)
 
@@ -199,7 +225,7 @@ func TestImportPublish(t *testing.T) {
 }
 
 func TestImportDraftGuards(t *testing.T) {
-	a, srv := setup(t)
+	a, srv := setup(t, withGemini)
 	teacher := teacherClient(t, a, srv.URL)
 	book := createBook(t, teacher)
 	draft := `{"exam":{"title":"T","sections":[{"part":1,"image_urls":["x"],"questions":[]}]},` +
@@ -223,7 +249,7 @@ func TestImportDraftGuards(t *testing.T) {
 		GeminiEnabled *bool  `json:"gemini_enabled"`
 	}
 	teacher.json("GET", fmt.Sprintf("/v1/import-drafts/%d", d), nil, 200, &got)
-	if !strings.HasSuffix(got.PageBaseURL, "/") || got.GeminiEnabled == nil || *got.GeminiEnabled {
+	if !strings.HasSuffix(got.PageBaseURL, "/") || got.GeminiEnabled == nil || !*got.GeminiEnabled {
 		t.Fatalf("draft page_base_url/gemini_enabled: %+v", got)
 	}
 	recrop := fmt.Sprintf("/v1/import-drafts/%d/recrop", d)

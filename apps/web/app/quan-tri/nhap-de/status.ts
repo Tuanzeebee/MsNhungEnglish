@@ -1,15 +1,15 @@
 import type { Schemas } from '@/lib/api';
 
 export const BOOK_STATUS: Record<Schemas['ImportStatus'], string> = {
-  queued: 'Đang chờ phân loại',
-  running: 'Đang phân loại file',
-  ready: 'Đã phân loại',
+  queued: 'Đang chờ xem các trang',
+  running: 'Gemini đang xem các trang',
+  ready: 'Đã tìm các Test',
   failed: 'Lỗi',
 };
 
 export const DRAFT_STATUS: Record<Schemas['ImportDraftStatus'], string> = {
   queued: 'Đang chờ',
-  running: 'Đang đọc chữ',
+  running: 'Gemini đang đọc đề',
   ready: 'Sẵn sàng',
   failed: 'Lỗi',
   gemini_queued: 'Chờ Gemini',

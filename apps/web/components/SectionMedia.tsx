@@ -7,8 +7,8 @@ type Section = { passage?: string | null; image_urls: string[]; part?: number | 
 
 /**
  * A section's reading text and pictures. Pictures alone (TOEIC Part 1 photos, Part 3/4 graphics)
- * are shown as is. With a passage too (Part 6/7), the OCR text is shown and the scan of the
- * original is one click away ("Xem bản gốc"), in case the OCR got something wrong.
+ * are shown as is. With a passage too (Part 6/7), the text read from the scan is shown and the
+ * original is one click away ("Xem bản gốc"), in case the reading got something wrong.
  */
 export function SectionMedia({ section }: { section: Section }) {
   const [original, setOriginal] = useState(false);
