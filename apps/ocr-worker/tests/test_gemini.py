@@ -1,9 +1,8 @@
-import json
+from datetime import datetime, timezone
 
-import httpx
 import pytest
 
-from worker import gemini
+from worker import gemini, llm
 
 
 def q(prompt, options, correct=0):
@@ -18,29 +17,25 @@ def test_diff_note():
     assert gemini.diff_note(old, q(old["prompt"], ["often", "rarely"], correct=1)) == "Gemini đã sửa: đáp án A → B"
 
 
-def reply(obj):
-    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(obj)}]}}]})
+class Fake:
+    """llm.Client stand-in: call(kind, parts, schema) -> reply(parts, schema)."""
+
+    def __init__(self, reply):
+        self.reply = reply
+
+    def call(self, kind, parts, schema, version=1):
+        return self.reply(parts, schema)
 
 
-def test_call_gemini_retries(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    seen, waits = [], []
+def test_quota_stops_the_fix_instead_of_noting_it():
+    draft, flags = draft_with_flagged_question()
 
-    def handler(request):
-        seen.append(request)
-        return httpx.Response(429) if len(seen) == 1 else reply({"ok": True})
+    def out_of_quota(parts, schema):
+        raise llm.QuotaExhausted(datetime.now(timezone.utc))
 
-    out = gemini.call_gemini([{"text": "hi"}], {"type": "object"}, transport=httpx.MockTransport(handler), sleep=waits.append)
-    assert out == {"ok": True} and waits == [2]
-    assert seen[0].headers["x-goog-api-key"] == "test-key"
-    body = json.loads(seen[0].content)
-    assert body["generationConfig"]["responseMimeType"] == "application/json"
-
-    always = httpx.MockTransport(lambda r: httpx.Response(500))
-    waits.clear()
-    with pytest.raises(httpx.HTTPStatusError):
-        gemini.call_gemini([{"text": "hi"}], {}, transport=always, sleep=waits.append)
-    assert waits == [2, 8]
+    with pytest.raises(llm.QuotaExhausted):
+        gemini.run_fix(draft, flags, [], crop=lambda key, box: b"jpg", client=Fake(out_of_quota))
+    assert len(flags) == 1
 
 
 def draft_with_flagged_question():
@@ -59,7 +54,7 @@ def test_fix_keeps_flag_on_error():
     def broken(parts, schema):
         raise RuntimeError("quota")
 
-    gemini.run_fix(draft, flags, notes, crop=lambda key, box: b"jpg", call=broken)
+    gemini.run_fix(draft, flags, notes, crop=lambda key, box: b"jpg", client=Fake(broken))
     assert len(flags) == 1
     assert notes == [{"path": "sections[0].questions[0]", "text": "Gemini chưa kiểm tra được"}]
 
@@ -68,7 +63,7 @@ def fix_with(reply, flags=None):
     draft, default = draft_with_flagged_question()
     flags = default if flags is None else flags
     notes = []
-    gemini.run_fix(draft, flags, notes, crop=lambda key, box: b"jpg", call=lambda parts, schema: reply)
+    gemini.run_fix(draft, flags, notes, crop=lambda key, box: b"jpg", client=Fake(lambda parts, schema: reply))
     return draft["exam"]["sections"][0]["questions"][0], flags, notes
 
 
@@ -107,6 +102,6 @@ def test_fix_rejects_a_reply_with_the_wrong_number_of_options():
 def test_translate_writes_explanations():
     draft, _ = draft_with_flagged_question()
     notes = []
-    gemini.run_translate(draft, notes, call=lambda parts, schema: {"explanations": ["Chủ ngữ số ít (she) nên dùng goes."]})
+    gemini.run_translate(draft, notes, client=Fake(lambda parts, schema: {"explanations": ["Chủ ngữ số ít (she) nên dùng goes."]}))
     assert draft["exam"]["sections"][0]["questions"][0]["explanation"] == "Chủ ngữ số ít (she) nên dùng goes."
     assert notes == [{"path": "sections[0]", "text": "Đã dịch bằng Gemini — cần duyệt"}]
