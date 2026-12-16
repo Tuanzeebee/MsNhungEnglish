@@ -25,8 +25,10 @@ Mọi câu trả lời của Gemini được lưu ở S3 (`imports/cache/<sha256
 chạy lại một Test chỉ tốn lượt gọi cho trang mới.
 
 **Hết lượt Gemini:** lỗi 429 ngắn thì worker chờ rồi gọi lại. Hết lượt trong ngày (hoặc phải chờ quá 10 phút) thì
-việc quay về hàng đợi tới giờ được gọi lại, kèm thông báo "Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc
-HH:MM, phần đã đọc được giữ lại." Lỗi mạng/5xx được thử lại sau 2, 8, 30 giây.
+việc quay về hàng đợi tới lúc Google cấp lượt mới (nửa đêm giờ Thái Bình Dương, tức 15:00 giờ Việt Nam; 14:00 vào mùa
+hè), kèm thông báo "Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc HH:MM, phần đã đọc được giữ lại." Lỗi
+mạng/5xx được thử lại sau 2, 8, 30 giây; model vẫn quá tải (503) thì việc chờ 15 phút rồi đọc tiếp ("Gemini đang quá
+tải; …").
 
 Hàng đợi nằm trong Postgres (bảng `import_books`, `import_drafts`). Worker lấy việc bằng
 `FOR UPDATE SKIP LOCKED`, nên chạy nhiều worker cùng lúc vẫn không trùng việc. Nếu worker chết giữa chừng, việc đang
@@ -81,8 +83,8 @@ ocr-worker:
 ```
 
 Phần nặng là Gemini (ở máy chủ Google); worker chỉ vẽ ảnh trang và chạy whisper, máy chủ 2 vCPU là đủ. Với gói Gemini
-miễn phí, mỗi trang mất 25–110 giây và có hạn lượt mỗi ngày: một sách 10 Test (~170 trang) có thể phải chạy qua hai
-ngày. Gói miễn phí cũng cho phép Google dùng dữ liệu gửi lên để cải thiện sản phẩm; nên bật thanh toán trước khi nhập
+miễn phí, mỗi trang mất 25–110 giây và chỉ có khoảng 25–30 lượt gọi mỗi ngày (đo ngày 16/12/2026): một Test cần
+khoảng 30 lượt, một sách 10 Test (~170 trang) mất hơn một tuần. Gói miễn phí cũng cho phép Google dùng dữ liệu gửi lên để cải thiện sản phẩm; nên bật thanh toán trước khi nhập
 sách thật.
 
 ## Đo độ chính xác trên máy dev

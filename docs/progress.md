@@ -31,7 +31,7 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] G4 — Ghép nhóm câu theo số câu, bản nháp mới, bỏ Tesseract/parse/ocr
 - [x] G5 — Dây chuyền mới trong worker, cache S3, hoãn khi hết lượt, script accuracy `--cache --max-calls`
 - [x] G6 — API trả 409 khi chưa có khóa Gemini; web đổi chữ, khoá nút tải lên, nhận PDF cả sách
-- [ ] G7 — Review toàn nhánh + đo thật trên sách (LC.pdf, Test 3, Test 6)
+- [ ] G7 — Review toàn nhánh xong (6 lỗi quan trọng đã sửa). Đo thật chưa xong: gói Gemini miễn phí chỉ ~25–30 lượt/ngày; mới lập xong bản đồ LC.pdf (9 lượt, nằm trong cache). Đo tiếp: `python -m scripts.accuracy /book 3 6 --cache <thư mục> --max-calls N`
 
 ## Backlog — rà lại và làm sau
 
