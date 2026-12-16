@@ -12,7 +12,7 @@ import zipfile
 import psycopg
 
 from worker import db, gemini, s3
-from worker.classify import classify, fold, is_junk, kind_of
+from worker.classify import classify, fold, is_junk, useful
 
 log = logging.getLogger("ocr-worker")
 
@@ -51,7 +51,7 @@ def expand_zip(conn, book_id, f):
                 if info.is_dir() or is_junk(name):
                     continue
                 folded = fold(name).rsplit("/", 1)[-1]
-                if not kind_of(folded):  # not uploaded: listed as unrecognized
+                if not useful(folded):  # not uploaded: listed as unrecognized
                     out.append({"path": name, "key": "", "size": info.file_size})
                     continue
                 h = hashlib.sha256()

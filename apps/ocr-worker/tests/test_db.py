@@ -151,7 +151,7 @@ def test_book_job_classifies_and_creates_drafts(conn):
     assert status == "ready"
     assert unrecognized == ["Book/ETS 2023 LC.pdf"]
     kinds = sorted((f["test_no"], f["kind"]) for f in saved if f.get("kind"))
-    assert kinds == [(0, "key_listening"), (3, "exam_pdf"), (4, "audio")]
+    assert kinds == [(0, "doc"), (3, "doc"), (4, "audio")]
     assert all(f["key"].startswith(("uploads/", "imports/")) for f in saved if f.get("kind"))
     drafts = conn.execute("SELECT test_no, status FROM import_drafts WHERE book_id = %s ORDER BY test_no", (book,)).fetchall()
     assert drafts == [(3, "queued"), (4, "queued")]

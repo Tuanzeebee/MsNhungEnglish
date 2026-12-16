@@ -1,10 +1,12 @@
-"""Sorts an uploaded ETS book folder into tests and file kinds. Pure: no I/O, no heavy imports."""
+"""Sorts an uploaded ETS book folder into tests: audio by its Test folder, every PDF/image as a "doc" whose
+pages Gemini maps later (file names are unreliable). Pure: no I/O, no heavy imports."""
 
 import re
 import unicodedata
 
 TEST_DIR = re.compile(r"\btest\s*(\d{1,3})\b")
 AUDIO_EXT = (".mp3", ".m4a", ".wav")
+DOC_EXT = (".pdf", ".jpg", ".jpeg", ".png", ".webp")
 
 
 def fold(s):
@@ -20,33 +22,25 @@ def is_junk(path):
 
 
 def kind_of(name):
-    """File kind from a folded file name, or None."""
-    stem, _, ext = name.rpartition(".")
-    if "." + ext in AUDIO_EXT:
+    """"audio", "doc" or None, from the file name's extension."""
+    name = name.lower()
+    if name.endswith(AUDIO_EXT):
         return "audio"
-    words = set(re.findall(r"[a-z0-9]+", stem))
-    if "dap an" in stem:
-        if "listening" in words or "lc" in words:
-            return "key_listening"
-        if "reading" in words or "rc" in words:
-            return "key_reading"
-    if "transcript" in words:
-        return "transcript"
-    if "loi giai" in stem:
-        if "lc" in words or "listening" in words:
-            return "solution_lc"
-        if "rc" in words or "reading" in words:
-            return "solution_rc"
-    if ext == "pdf" and stem.strip() in ("de", "de thi"):
-        return "exam_pdf"
+    if name.endswith(DOC_EXT):
+        return "doc"
     return None
+
+
+def useful(name):
+    return kind_of(name) is not None
 
 
 def classify(files):
     """files: [{path, key, size, sha256?}] -> ({test_no: {kind: [file]}}, unrecognized_paths).
 
-    Returned files are copies with "kind" and "test_no" set. A file whose sha256 appears under
-    several tests (the book-wide answer keys) is kept once under test_no 0. Mac junk is dropped.
+    Returned files are copies with "kind" and "test_no" set. Audio must sit in a "Test N" folder; a doc
+    outside one (a whole-book PDF) gets test_no 0. A file whose sha256 appears under several tests (the
+    book-wide answer keys) is kept once under test_no 0. Mac junk is dropped.
     """
     tests, unrecognized, by_sha = {}, [], {}
     for f in files:
@@ -56,10 +50,10 @@ def classify(files):
         dirs, _, name = p.rpartition("/")
         m = TEST_DIR.search(dirs) or TEST_DIR.search(name)
         kind = kind_of(name) if f.get("key") else None
-        if not m or not kind:
+        if not kind or (kind == "audio" and not m):
             unrecognized.append(f["path"])
             continue
-        test_no = int(m.group(1))
+        test_no = int(m.group(1)) if m else 0
         tests.setdefault(test_no, {})
         sha = f.get("sha256")
         if sha and sha in by_sha:
