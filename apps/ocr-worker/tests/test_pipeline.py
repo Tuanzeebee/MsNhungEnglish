@@ -106,3 +106,24 @@ def test_run_stops_on_quota():
     files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)])]
     with pytest.raises(llm.QuotaExhausted):
         run(files, Fake({"questions": llm.QuotaExhausted(datetime.now(timezone.utc))}))
+
+
+def all_questions(numbers):
+    return {"questions": [{"number": n, "prompt": "Q?", "unclear": False, "box_2d": [0, 0, 10, 10],
+                           "options": [{"letter": L, "text": L.lower()} for L in "ABCD"]} for n in numbers], "blocks": []}
+
+
+def test_run_skips_book_pages_when_the_test_folder_has_every_printed_question():
+    files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)]), doc("Book/LC.png", 0, [page(0, "questions", 3)])]
+    client = Fake({"questions": all_questions(range(32, 201))})
+    draft, _, _, stored = run(files, client)
+    assert client.kinds == ["questions"]  # the whole-book copy of the same test is never sent
+    assert draft["pages"] == ["imports/x/pages/3-0.jpg"] and "pages/3-1.jpg" not in stored
+
+
+def test_run_reads_book_pages_for_what_the_folder_lacks():
+    files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)]), doc("Book/LC.png", 0, [page(0, "questions", 3)])]
+    client = Fake({"questions": all_questions(range(101, 201))})
+    draft, _, _, _ = run(files, client)
+    assert client.kinds == ["questions", "questions"]
+    assert len(draft["pages"]) == 2

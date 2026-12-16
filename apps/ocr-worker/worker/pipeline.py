@@ -33,7 +33,8 @@ class Job:
     index: int  # page index in its file
     jpeg: bytes
     size: tuple  # (width, height)
-    key: str | None  # stored page scan (question pages only)
+    from_book: bool  # a whole-book file's question page: read only for what the Test folder lacks
+    key: str | None = None  # stored page scan (question pages that were read)
 
 
 def map_book(files, read, client, heartbeat=lambda: None):
@@ -84,26 +85,36 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
         for index, img in pages.render_pages(read(f), f["path"], only=set(wanted)):
             p = wanted[index]
             img = pages.rotate(img, p.get("rotation", 0))
-            data = pages.jpeg(img)
-            key = store(f"pages/{test_no}-{len(jobs)}.jpg", data)[0] if p["role"] == "questions" else None
-            jobs.append(Job(p["role"], f, index, data, (img.shape[1], img.shape[0]), key))
+            from_book = p["role"] == "questions" and f.get("test_no") != test_no
+            jobs.append(Job(p["role"], f, index, pages.jpeg(img), (img.shape[1], img.shape[0]), from_book))
 
     results, missing = {}, []
-    with ThreadPoolExecutor(max(1, int(os.environ.get("GEMINI_CONCURRENCY", "3")))) as pool:
-        futures = {pool.submit(_read, job, pid, test_no, client): pid for pid, job in enumerate(jobs)}
-        for done, fut in enumerate(as_completed(futures), 1):
-            pid = futures[fut]
-            try:
-                results[pid] = fut.result()
-            except ValueError:  # an unusable reply for one page: the rest of the test still counts
-                job = jobs[pid]
-                log.exception("test %s: page %s of %s unreadable", test_no, job.index + 1, job.file["path"])
-                missing.append(f"Gemini không đọc được trang {job.index + 1} của {job.file['path']}; cô nhập tay phần này.")
-            except Exception:  # quota, call cap, network: stop the whole test (the cache keeps what was read)
-                for other in futures:
-                    other.cancel()
-                raise
-            progress(min(95, done * 95 // len(jobs)))
+
+    def read_all(pids):
+        with ThreadPoolExecutor(max(1, int(os.environ.get("GEMINI_CONCURRENCY", "3")))) as pool:
+            futures = {pool.submit(_read, jobs[pid], pid, test_no, client): pid for pid in pids}
+            for fut in as_completed(futures):
+                pid = futures[fut]
+                try:
+                    results[pid] = fut.result()
+                except ValueError:  # an unusable reply for one page: the rest of the test still counts
+                    job = jobs[pid]
+                    log.exception("test %s: page %s of %s unreadable", test_no, job.index + 1, job.file["path"])
+                    missing.append(f"Gemini không đọc được trang {job.index + 1} của {job.file['path']}; cô nhập tay phần này.")
+                except Exception:  # quota, call cap, network: stop the whole test (the cache keeps what was read)
+                    for other in futures:
+                        other.cancel()
+                    raise
+                progress(min(95, len(results) * 95 // max(1, len(jobs))))
+
+    # The Test folder's own pages first; the whole book's copy only if printed questions (32-200) are missing.
+    read_all([pid for pid, job in enumerate(jobs) if not job.from_book])
+    found = {q.number for pid, got in results.items() if jobs[pid].role == "questions" for q in got[0]}
+    if not set(range(32, 201)) <= found:
+        read_all([pid for pid, job in enumerate(jobs) if job.from_book])
+    for pid, job in enumerate(jobs):
+        if job.role == "questions" and pid in results:
+            job.key = store(f"pages/{test_no}-{pid}.jpg", job.jpeg)[0]
 
     stats = Stats()
     key_conflicts, mark_conflicts, reads, segments = set(), set(), [], []
@@ -114,7 +125,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
         if job.role == "answer_key":
             _merge(stats.key, got, key_conflicts)
         elif job.role == "questions":
-            reads.append(assemble.PageRead(job.key, 0 if job.file.get("test_no") == test_no else 1, *got))
+            reads.append(assemble.PageRead(job.key, 1 if job.from_book else 0, *got))
         else:
             segments += got[0] if job.role == "transcript" else []
             _merge(stats.marks, got[1], mark_conflicts)
