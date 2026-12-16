@@ -120,10 +120,7 @@ export function ImportUpload() {
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
-      <Link href="/quan-tri" className="text-[14px] text-brand font-bold">
-        ← Quản lý đề
-      </Link>
-      <h1 className="mt-3 text-[26px] font-extrabold text-brand-ink">Nhập sách đề ETS</h1>
+      <h1 className="text-[26px] font-extrabold text-brand-ink">Nhập sách đề ETS</h1>
       <p className="mt-1 text-[14px] text-body max-w-[720px]">
         Chọn cả thư mục sách (gồm các thư mục Test 1, Test 2…), một file PDF cả sách hoặc một file
         .zip. Gemini xem từng trang, tìm các Test và tạo bản nháp đề 200 câu. Cô chỉ cần xem lại

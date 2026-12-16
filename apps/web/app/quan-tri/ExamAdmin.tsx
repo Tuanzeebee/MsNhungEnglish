@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
-import { browserApi, type ExamSummary, type FullExam, type Schemas, type User } from '@/lib/api';
+import { browserApi, type ExamSummary, type FullExam, type Schemas } from '@/lib/api';
 import { LETTERS } from '@/lib/format';
 
 type ExamInput = Schemas['ExamInput'];
@@ -85,7 +85,6 @@ function toPayload(f: ExamInput): ExamInput {
 }
 
 export function ExamAdmin() {
-  const [me, setMe] = useState<User | null | undefined>(undefined);
   const [exams, setExams] = useState<ExamSummary[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ExamInput>(blankExam);
@@ -105,37 +104,8 @@ export function ExamAdmin() {
   );
 
   useEffect(() => {
-    browserApi
-      .GET('/v1/me')
-      .then(({ data }) => {
-        setMe(data ?? null);
-        if (data && data.role !== 'student') loadExams();
-      })
-      .catch(() => setMe(null));
+    loadExams();
   }, [loadExams]);
-
-  if (me === undefined)
-    return (
-      <main className="mx-auto max-w-site px-4 py-8">
-        <div className="h-[400px] rounded-2xl bg-white/70 animate-pulse" />
-      </main>
-    );
-  if (!me || me.role === 'student')
-    return (
-      <main className="mx-auto max-w-[520px] px-4 py-16 text-center">
-        <div className="bg-white rounded-2xl p-10">
-          <p className="font-bold text-brand-ink">Trang này chỉ dành cho giáo viên.</p>
-          {!me && (
-            <Link
-              href="/dang-nhap?next=/quan-tri"
-              className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
-            >
-              Đăng nhập
-            </Link>
-          )}
-        </div>
-      </main>
-    );
 
   const set = (patch: Partial<ExamInput>) => setForm((f) => ({ ...f, ...patch }));
   const setSection = (si: number, patch: Partial<SectionInput>) =>
@@ -211,14 +181,6 @@ export function ExamAdmin() {
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
-      <div className="mb-4 flex justify-end">
-        <Link
-          href="/quan-tri/nhap-de"
-          className="inline-flex h-10 px-4 items-center rounded-md bg-white text-brand font-bold text-[14px] shadow-sm hover:bg-brand-sky"
-        >
-          Nhập đề ETS (cả sách)
-        </Link>
-      </div>
       <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
         <section className="bg-white rounded-2xl shadow-sm p-6">
           <div className="flex items-center justify-between">
@@ -366,7 +328,7 @@ export function ExamAdmin() {
           </div>
         </section>
 
-        <aside className="bg-white rounded-2xl shadow-sm p-5 lg:sticky lg:top-24">
+        <aside className="bg-white rounded-2xl shadow-sm p-5 lg:sticky lg:top-8">
           <h2 className="font-extrabold text-brand-ink">Đề đã tạo ({exams.length})</h2>
           <div className="mt-4 space-y-3">
             {exams.map((e) => (

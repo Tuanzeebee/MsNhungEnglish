@@ -1,0 +1,138 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Icon, type IconName } from '@/components/Icon';
+import { Logo } from '@/components/Logo';
+import { browserApi, type User } from '@/lib/api';
+
+// Add a line here when a new admin section gets its page.
+const NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = [
+  { href: '/quan-tri', label: 'Quản lý đề', icon: 'list', exact: true },
+  { href: '/quan-tri/nhap-de', label: 'Nhập đề ETS', icon: 'book' },
+];
+
+/** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */
+export function AdminShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [me, setMe] = useState<User | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    browserApi
+      .GET('/v1/me')
+      .then(({ data }) => setMe(data ?? null))
+      .catch(() => setMe(null));
+  }, []);
+
+  async function logout() {
+    await browserApi.POST('/v1/auth/logout');
+    window.location.reload(); // full load drops the signed-in state, like Header
+  }
+
+  const staff = me && me.role !== 'student';
+
+  const sidebar = (
+    <nav aria-label="Quản trị" className="flex h-full flex-col bg-brand-ink text-white">
+      <Link href="/" className="px-5 py-4" aria-label="Về trang chủ">
+        <Logo light />
+      </Link>
+      <p className="px-5 pt-2 pb-2 text-[11px] font-bold tracking-[0.2em] text-white/50">
+        QUẢN TRỊ
+      </p>
+      <ul className="flex-1 px-3 space-y-1">
+        {NAV.map((n) => {
+          const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+          return (
+            <li key={n.href}>
+              <Link
+                href={n.href}
+                onClick={() => setOpen(false)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-3 rounded-lg px-3 h-11 text-[14px] font-bold ${active ? 'bg-brand text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+              >
+                <Icon name={n.icon} className="w-5 h-5" />
+                {n.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="border-t border-white/10 p-3 space-y-1">
+        <Link
+          href="/"
+          className="flex items-center gap-3 rounded-lg px-3 h-10 text-[13px] font-bold text-white/75 hover:bg-white/10 hover:text-white"
+        >
+          <Icon name="chevronRight" className="w-4 h-4" />
+          Xem trang web
+        </Link>
+        {me && (
+          <div className="flex items-center justify-between gap-2 px-3 pt-2">
+            <span className="text-[13px] font-bold truncate">{me.name}</span>
+            <button
+              onClick={logout}
+              className="shrink-0 h-8 px-3 rounded-md bg-white/10 text-[12px] font-bold hover:bg-white/20"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        )}
+      </div>
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen bg-brand-soft">
+      <aside className="hidden md:block fixed inset-y-0 left-0 w-60 z-40">{sidebar}</aside>
+
+      <div className="md:hidden sticky top-0 z-40 flex items-center justify-between bg-brand-ink px-4 h-14">
+        <Link href="/" aria-label="Về trang chủ">
+          <Logo light />
+        </Link>
+        <button
+          onClick={() => setOpen(true)}
+          className="p-2 text-white"
+          aria-label="Mở menu quản trị"
+          aria-expanded={open}
+        >
+          <Icon name="menu" className="w-6 h-6" strokeWidth={2} />
+        </button>
+      </div>
+      {open && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div className="w-64 max-w-[80%]">{sidebar}</div>
+          <button
+            className="flex-1 bg-black/40"
+            aria-label="Đóng menu"
+            onClick={() => setOpen(false)}
+          />
+        </div>
+      )}
+
+      <div className="md:pl-60">
+        {me === undefined ? (
+          <main className="mx-auto max-w-site px-4 py-8">
+            <div className="h-[400px] rounded-2xl bg-white/70 animate-pulse" />
+          </main>
+        ) : staff ? (
+          children
+        ) : (
+          <main className="mx-auto max-w-[520px] px-4 py-16 text-center">
+            <div className="bg-white rounded-2xl p-10">
+              <p className="font-bold text-brand-ink">Trang này chỉ dành cho giáo viên.</p>
+              {!me && (
+                <Link
+                  href={`/dang-nhap?next=${encodeURIComponent(pathname)}`}
+                  className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                >
+                  Đăng nhập
+                </Link>
+              )}
+            </div>
+          </main>
+        )}
+      </div>
+    </div>
+  );
+}
