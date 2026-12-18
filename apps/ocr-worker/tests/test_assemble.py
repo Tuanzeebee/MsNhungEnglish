@@ -94,3 +94,18 @@ def test_groups_a_printed_table_is_the_graphic_of_its_listening_group():
     assert [(i.kind, i.box) for i in g.images] == [("photo", table.box)] and g.passage is None
     g = assemble.groups([page("p1", [pq(68), pq(69), pq(70)], [table])])[-1]  # nobody asks about a graphic: a script?
     assert g.images == []
+
+
+def test_groups_never_show_a_script_as_the_graphic():
+    """A transcript page taken for a question page: its script, answers in colour, must not reach students."""
+    ask = pq(69, "Look at the graphic. What stage is next?")
+    for text in ("M-Cn Hello.\nW-Br Hi.", "W: Hello.\nM: Hi."):
+        script = Block(68, 70, "passage", Box(0, 0, 0, 9, 9), text)
+        assert assemble.groups([page("p1", [pq(68), ask, pq(70)], [script])])[-1].images == []
+
+
+def test_groups_a_picture_is_enough_for_a_listening_group():
+    picture = Block(69, 69, "picture", Box(0, 0, 0, 9, 9), "")
+    table = Block(68, 70, "passage", Box(1, 0, 0, 9, 9), "Stage 1 Framing")
+    pages = [page("p1", [pq(68), pq(69, "Look at the graphic. Which?"), pq(70)], [picture]), page("p2", [], [table], priority=1)]
+    assert [i.page_key for i in assemble.groups(pages)[-1].images] == ["p1"]

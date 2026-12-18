@@ -83,14 +83,21 @@ def test_read_questions_blocks():
     assert blocks[0].box == Box(0, 485, 85, 330, 230)
 
 
-def test_a_blank_answer_sheet_gives_no_answers():
+@pytest.mark.parametrize(("question_1", "style"), [
+    ("ⓐ ⓑ ⓒ ⓓ", "choices_unmarked"),
+    ("ⓐ ⓑ ⓒ ⓓ", "one_letter"),  # the style contradicts what it copied
+    ("(a) (b) (c) (d)", "choices_one_marked"),  # at best somebody's own answers
+    ("(D)", "one_letter"),  # not the letter it then gave question 1
+    ("", "one_letter"),
+])
+def test_an_answer_sheet_gives_no_answers(question_1, style):
     """The model fills in letters for an empty bubble sheet; they must not become the test's answers."""
-    client = Fake({"question_1": "ⓐ ⓑ ⓒ ⓓ", "style": "choices_unmarked", "cells": ["1 A", "2 B"]})
+    client = Fake({"question_1": question_1, "style": style, "cells": ["1 A", "2 B"]})
     assert reader.read_key(b"jpg", 3, client) == {}
 
 
 def test_read_key_parses_cells():
-    client = Fake({"cells": ["1 B", "2 (C)", "x", "300 A", "3 d", "1 A"]})
+    client = Fake({"question_1": "(B)", "style": "one_letter", "cells": ["1 B", "2 (C)", "x", "300 A", "3 d", "1 A"]})
     assert reader.read_key(b"jpg", 4, client) == {1: "B", 2: "C", 3: "D"}
     assert "TEST 4" in client.seen[0][1][0]["text"]
 

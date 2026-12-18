@@ -27,7 +27,7 @@ Vì vậy worker gửi ảnh `detail: "original"`, yêu cầu khung theo pixel v
 
 Hai điều học được về model này:
 
-- Gặp phiếu tô trống, model **bịa** ra 100 đáp án. Hỏi thẳng "có trống không" vẫn sai 1/6 lần. Bắt chép lại những gì in cạnh câu 1 rồi mới phân loại kiểu bảng thì đúng 24/24 lần. Sửa `KEY_PROMPT` thì phải thử lại với phiếu trống.
+- Gặp phiếu tô trống, model **bịa** ra 100 đáp án. Hỏi thẳng "có trống không" vẫn sai 1/6 lần. Bắt chép lại những gì in cạnh câu 1 rồi mới phân loại kiểu bảng thì đúng 24/24 lần; code còn đối chiếu chữ chép lại với ô đầu tiên và bỏ cả bảng nếu không khớp. Sửa `KEY_PROMPT` thì phải thử lại với phiếu trống.
 - Trang transcript in lại cả câu hỏi bị xếp thành trang đề, nên prompt bản đồ nói rõ trang đề là trang không để lộ đáp án.
 
 ## Hệ quả

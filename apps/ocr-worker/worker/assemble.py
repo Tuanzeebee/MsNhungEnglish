@@ -3,11 +3,13 @@
 A TOEIC test is numbered the same way every time, so parts and most groups come from the numbers:
 Part 1–2 and 5 one question per group, Part 3–4 three, Part 6 four, Part 7 as its passages say."""
 
+import re
 from dataclasses import dataclass, field
 
 from worker.reader import Block, Box, PageQuestion
 
 PARTS = ((1, 6), (7, 31), (32, 70), (71, 100), (101, 130), (131, 146), (147, 200))
+SPEAKER = re.compile(r"\b[MW]-[A-Z][a-z]\b|^\s*[MW]\d?\s*:", re.M)  # "M-Cn", "W:": a script, which gives answers away
 FIXED = {3: (32, 3), 4: (71, 3), 6: (131, 4)}  # part: (first number, group size)
 
 
@@ -98,7 +100,9 @@ def groups(pages):
     out = sorted(by_span.values(), key=lambda g: g.first)
     for g in out:
         texts = []
-        asks_graphic = g.part in (3, 4) and any("graphic" in q.prompt.lower() for q in g.questions)
+        # A printed table may be read as a passage: in Part 3-4 it stands in for a picture nobody found.
+        tables_too = (g.part in (3, 4) and any("look at the graphic" in q.prompt.lower() for q in g.questions)
+                      and not any(b.kind == "picture" and b.box and b.first <= g.last and g.first <= b.last for _, _, b in blocks))
         for _, key, b in blocks:
             if b.box is None or b.last < g.first or b.first > g.last:
                 continue
@@ -106,7 +110,7 @@ def groups(pages):
                 if (b.first, b.last) in passages or g.part == 6:
                     g.images.append(Image(key, b.box, "passage"))
                     texts += [b.text] if b.text else []
-            elif g.part in (1, 3, 4, 7) and b.kind == "picture" or asks_graphic:  # a printed table reads as a passage
+            elif (g.part in (1, 3, 4, 7) and b.kind == "picture") or (tables_too and not SPEAKER.search(b.text)):
                 g.images.append(Image(key, b.box, "photo"))
         g.passage = "\n\n".join(texts) if texts else None
     return out

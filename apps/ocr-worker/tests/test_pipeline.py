@@ -72,7 +72,7 @@ def test_run_reads_pages_of_this_test():
         "questions": {"questions": [{"number": 147, "prompt": "Why?", "unclear": False, "box_2d": [0, 0, 100, 150],
                                      "options": [{"letter": L, "text": L.lower()} for L in "ABCD"]}],
                       "blocks": [{"first": 147, "last": 147, "kind": "passage", "box_2d": [0, 150, 200, 270], "text": "Memo"}]},
-        "key": {"cells": ["147 C"]},
+        "key": {"question_1": "(C)", "style": "one_letter", "cells": ["147 C"]},
     })
     draft, flags, stats, stored = run(files, client)
     assert sorted(client.kinds) == ["key", "questions"]
@@ -87,7 +87,7 @@ def test_run_reads_pages_of_this_test():
 
 def test_run_drops_conflicting_answer_cells():
     files = [doc("Book/k1.png", 0, [page(0, "answer_key", tests=[3])]), doc("Book/k2.png", 0, [page(0, "answer_key", tests=[3])])]
-    replies = iter([{"cells": ["1 A", "2 B"]}, {"cells": ["1 A", "2 C"]}])
+    replies = iter([{"question_1": "(A)", "style": "one_letter", "cells": ["1 A", x]} for x in ("2 B", "2 C")])
 
     class Two(Fake):
         def call(self, kind, parts, schema, version=1, check=None):

@@ -3,6 +3,7 @@ solution page. Replies are checked and normalized here; anything unusable raises
 Pure apart from client.call."""
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from worker import llm
@@ -156,17 +157,19 @@ CELL = re.compile(r"\s*(\d{1,3})\s*\(?\s*([A-Da-d])\s*\)?\s*$")
 
 def read_key(jpeg, test_no, client):
     """{question: letter} of TEST test_no's grid on an answer-key page (one grid per call: a whole page in
-    one reply stops partway). {} for an empty answer sheet, which the page map's thumbnails pass off as a key."""
+    one reply stops partway). {} for an answer sheet, which the page map's thumbnails pass off as a key: the model
+    makes up letters for it, so its own words must add up (one letter beside question 1, the same as cell 1)."""
     parts = [{"text": KEY_PROMPT.format(test_no=test_no)}, llm.image_part(jpeg)]
     reply = client.call("key", parts, KEY_SCHEMA, check=lambda r: _need(r, "cells"))
     (cells,) = _need(reply, "cells")
-    if reply.get("style") == "choices_unmarked":
-        return {}
     out = {}
     for cell in cells:
         m = CELL.match(str(cell))
         if m and _number(int(m.group(1))):
             out.setdefault(int(m.group(1)), m.group(2).upper())
+    copied = re.findall("[A-D]", unicodedata.normalize("NFKC", str(reply.get("question_1"))).upper())  # ⓐ -> a
+    if not out or reply.get("style") != "one_letter" or copied != [out[min(out)]]:
+        return {}
     return out
 
 

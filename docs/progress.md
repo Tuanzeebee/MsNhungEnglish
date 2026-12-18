@@ -38,7 +38,7 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] O1 — Thử 2 model trên trang thật, chọn `gpt-5.6-luna`; worker đọc sách bằng OpenAI, khung cắt theo pixel
 - [x] O2 — Đổi tên gemini → ai ở DB (migration 00009), API, web, worker
 - [x] O3 — `ocr-worker` trong `docker-compose.prod.yml`, CI build image worker, tài liệu
-- [x] O4 — Review toàn nhánh (0 Critical, 1 Important, đã sửa) và đo Test 3, Test 6 bằng khóa thật (18/12/2026, `gpt-5.6-luna`). Chi phí đo 0,40 USD, cộng phần thử ở O1 0,21 USD
+- [x] O4 — Review toàn nhánh (0 Critical, 3 Important, đã sửa) và đo Test 3, Test 6 bằng khóa thật (18/12/2026, `gpt-5.6-luna`). Chi phí đo 0,40 USD, cộng phần thử ở O1 0,21 USD
 
   | Lượt đo                                             | Test 3: câu không cờ | Test 6: câu không cờ | Test 6: hai nguồn đáp án khớp |
   | --------------------------------------------------- | -------------------- | -------------------- | ----------------------------- |
