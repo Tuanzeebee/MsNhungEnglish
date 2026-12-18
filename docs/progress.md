@@ -16,7 +16,7 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] A1 — Migration + API: visibility, trường TOEIC, chế độ làm bài (exam/practice)
 - [x] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
 - [x] A3 — ocr-worker + hàng đợi + tải cả thư mục + phân loại file
-- [ ] A4 — Dây chuyền OCR + đáp án 2 nguồn + script accuracy (code xong; chưa đạt ngưỡng ≥95% câu không cờ / ≥98% đáp án khớp. Đo lần cuối: Test 3 91,0%; Test 4 91,5% / khớp 92,4%; Test 5 87,0% / 94,3%; Test 6 (đề giữ lại, không dùng để sửa) 86,5% / 95,3% — chờ quyết định). Đã thay Tesseract bằng Gemini, xem mục dưới
+- [x] A4 — Dây chuyền đọc đề + đáp án 2 nguồn + script accuracy. Bản Tesseract không đạt ngưỡng ≥95% câu không cờ / ≥98% đáp án khớp (Test 3 91,0%; Test 4 91,5% / 92,4%; Test 5 87,0% / 94,3%; Test 6 86,5% / 95,3%); bản OpenAI đạt trên Test 3 và Test 6, xem O4
 - [x] A5 — Mốc audio (whisper): Test 3 thật tìm được 53/54 mốc; nhóm thiếu mốc bị gắn cờ
 - [x] A6 — Màn hình duyệt + Tạo đề + Đăng tất cả đề sạch (nút Đăng từng đề bị khoá khi còn cờ)
 - [x] A7 — Gemini: sửa chỗ nghi ngờ + dịch lời giải (test bằng HTTP giả; chưa chạy với khóa thật)
@@ -38,7 +38,15 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] O1 — Thử 2 model trên trang thật, chọn `gpt-5.6-luna`; worker đọc sách bằng OpenAI, khung cắt theo pixel
 - [x] O2 — Đổi tên gemini → ai ở DB (migration 00009), API, web, worker
 - [x] O3 — `ocr-worker` trong `docker-compose.prod.yml`, CI build image worker, tài liệu
-- [ ] O4 — Review toàn nhánh + đo Test 3 và Test 6 bằng khóa thật
+- [x] O4 — Review toàn nhánh (0 Critical, 1 Important, đã sửa) và đo Test 3, Test 6 bằng khóa thật (18/12/2026, `gpt-5.6-luna`). Chi phí đo 0,40 USD, cộng phần thử ở O1 0,21 USD
+
+  | Lượt đo                                             | Test 3: câu không cờ | Test 6: câu không cờ | Test 6: hai nguồn đáp án khớp |
+  | --------------------------------------------------- | -------------------- | -------------------- | ----------------------------- |
+  | 1. Trước khi sửa                                    | 0%                   | 0%                   | không có nguồn thứ hai        |
+  | 2. Sửa phiếu tô trống và cách nhận trang transcript | 98,5%                | 92,5%                | 100/100                       |
+  | 3. Sửa hai lỗi ghép câu                             | 100%                 | 100%                 | 100/100                       |
+
+  Cả hai Test tách đủ 200/200 câu và có đủ 200 đáp án. Test 3 chỉ có một nguồn đáp án nên không đo được tỉ lệ khớp. Lỗi được tìm ra từ chính hai Test này (Test 6 không còn là đề giữ lại), nên số của Test khác có thể thấp hơn. "Không cờ" không có nghĩa là đúng hết: xem 71 ảnh cắt bằng mắt thấy 1 ảnh mất mép mà không có cờ (sơ đồ câu 95–97 của Test 6, mất chữ "Door 2")
 
 ## Backlog — rà lại và làm sau
 

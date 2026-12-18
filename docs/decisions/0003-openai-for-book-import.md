@@ -18,6 +18,18 @@ Cả hai model đọc đúng 22/22 câu và 100/100 đáp án của bảng Test 
 
 Vì vậy worker gửi ảnh `detail: "original"`, yêu cầu khung theo pixel và chỉnh mép trái/phải của khung câu hỏi theo nét mực.
 
+## Đo trên sách thật (Test 3 và Test 6, 18/12/2026)
+
+- Sau khi sửa lỗi: cả hai Test tách đủ 200/200 câu, 100% câu không bị cờ, đủ 200 đáp án. Test 6 có hai nguồn đáp án, khớp 100/100. Lượt đo đầu tiên là 0% vì các lỗi bên dưới; số từng lượt nằm ở `docs/progress.md` (O4).
+- Chữ câu 32–100 của Test 6 đọc từ hai bản in khác nhau (đề và transcript) cho cùng nội dung ở cả 69 câu.
+- Xem bằng mắt 71 ảnh cắt: 1 ảnh mất mép phải, không có cờ.
+- Chi phí đo: 0,40 USD cho 241 lượt gọi (1,128 triệu token vào, 148 nghìn token ra, nhân giá ở phần Hệ quả). Đọc mới hoàn toàn hai Test, kể cả bản đồ của PDF cả sách, hết 0,24 USD, tức khoảng 0,12 USD mỗi Test; một sách 10 Test ước khoảng 1–1,5 USD.
+
+Hai điều học được về model này:
+
+- Gặp phiếu tô trống, model **bịa** ra 100 đáp án. Hỏi thẳng "có trống không" vẫn sai 1/6 lần. Bắt chép lại những gì in cạnh câu 1 rồi mới phân loại kiểu bảng thì đúng 24/24 lần. Sửa `KEY_PROMPT` thì phải thử lại với phiếu trống.
+- Trang transcript in lại cả câu hỏi bị xếp thành trang đề, nên prompt bản đồ nói rõ trang đề là trang không để lộ đáp án.
+
 ## Hệ quả
 
 - Mất tiền theo token. Giá lúc chọn (USD cho 1 triệu token vào / ra): luna 0,20 / 1,20; mini 0,75 / 4,50. Mỗi lời gọi bị chặn ở 16.000 token ra.
