@@ -118,7 +118,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     # The Test folder's own pages first; the whole book's copy only for what they lack: questions when a
     # printed one (32-200) is still missing, transcripts/solutions when the folder has none.
     read_all([pid for pid, job in enumerate(jobs) if not job.from_book])
-    found = {q.number for pid, got in results.items() if jobs[pid].role == "questions" for q in got[0]}
+    found = {q.number for pid, got in results.items() if jobs[pid].role == "questions" for q in got[0] if q.options}
     has_sources = any(job.role in SOURCES and not job.from_book for job in jobs)
     read_all([pid for pid, job in enumerate(jobs) if job.from_book and (
         (job.role == "questions" and not set(range(32, 201)) <= found) or (job.role in SOURCES and not has_sources))])

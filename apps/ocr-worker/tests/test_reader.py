@@ -83,6 +83,12 @@ def test_read_questions_blocks():
     assert blocks[0].box == Box(0, 485, 85, 330, 230)
 
 
+def test_a_blank_answer_sheet_gives_no_answers():
+    """The model fills in letters for an empty bubble sheet; they must not become the test's answers."""
+    client = Fake({"question_1": "ⓐ ⓑ ⓒ ⓓ", "style": "choices_unmarked", "cells": ["1 A", "2 B"]})
+    assert reader.read_key(b"jpg", 3, client) == {}
+
+
 def test_read_key_parses_cells():
     client = Fake({"cells": ["1 B", "2 (C)", "x", "300 A", "3 d", "1 A"]})
     assert reader.read_key(b"jpg", 4, client) == {1: "B", 2: "C", 3: "D"}

@@ -132,16 +132,36 @@ def read_questions(jpeg, page, size, client, snap=lambda box: box):
     return questions, blocks
 
 
-KEY_SCHEMA = {"type": "object", "properties": {"cells": {"type": "array", "items": {"type": "string"}}}, "required": ["cells"]}
+KEY_PROMPT = (
+    "This page is a TOEIC answer key or an answer sheet with one grid per test. Look only at the grid of TEST {test_no}. "
+    "Return 'question_1': everything printed beside the first question number of that grid, exactly as printed. "
+    "Return 'style': one_letter when each question shows only its answer letter; choices_one_marked when each question "
+    "shows all its choices (a b c d) with one filled in; choices_unmarked when each question shows all its choices and "
+    "none is filled in: an empty answer sheet that gives no answers. Return 'cells': every cell of that grid in reading "
+    "order as 'number letter' strings, e.g. '1 B'; empty for choices_unmarked."
+)
+# Copying question 1 before judging the style is what works: asked only "is it blank?", the model still made up 100
+# answers for an empty bubble sheet in 1 of 6 reads (0 of 24 this way).
+KEY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "question_1": {"type": "string"},
+        "style": {"type": "string", "enum": ["one_letter", "choices_one_marked", "choices_unmarked"]},
+        "cells": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["question_1", "style", "cells"],
+}
 CELL = re.compile(r"\s*(\d{1,3})\s*\(?\s*([A-Da-d])\s*\)?\s*$")
 
 
 def read_key(jpeg, test_no, client):
     """{question: letter} of TEST test_no's grid on an answer-key page (one grid per call: a whole page in
-    one reply stops partway)."""
-    prompt = (f"This page is a TOEIC answer key with one grid per test. Read only the grid of TEST {test_no}. "
-              "Return 'cells': every cell of that grid in reading order as 'number letter' strings, e.g. '1 B'.")
-    (cells,) = _ask(client, "key", [{"text": prompt}, llm.image_part(jpeg)], KEY_SCHEMA, "cells")
+    one reply stops partway). {} for an empty answer sheet, which the page map's thumbnails pass off as a key."""
+    parts = [{"text": KEY_PROMPT.format(test_no=test_no)}, llm.image_part(jpeg)]
+    reply = client.call("key", parts, KEY_SCHEMA, check=lambda r: _need(r, "cells"))
+    (cells,) = _need(reply, "cells")
+    if reply.get("style") == "choices_unmarked":
+        return {}
     out = {}
     for cell in cells:
         m = CELL.match(str(cell))

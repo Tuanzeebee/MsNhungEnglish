@@ -78,3 +78,19 @@ def test_groups_keep_one_copy_of_a_picture_or_passage_read_twice():
     assert [(i.page_key, i.kind) for i in by_first[62].images] == [("folder", "photo")]
     assert [(i.page_key, i.kind) for i in by_first[147].images] == [("folder", "passage")]
     assert by_first[147].passage == "Memo"
+
+
+def test_groups_a_number_named_in_a_heading_does_not_hide_its_question():
+    """"Questions 181-185 refer to…" is read as five empty questions; the real ones are on the next page."""
+    heading = page("p1", [pq(n, "", ()) for n in range(181, 186)], [Block(181, 185, "passage", Box(0, 0, 0, 9, 9), "Memo")])
+    (g,) = assemble.groups([heading, page("p2", [pq(n) for n in range(181, 186)])])
+    assert [(q.prompt, q.page_key) for q in g.questions] == [("Question?", "p2")] * 5
+
+
+def test_groups_a_printed_table_is_the_graphic_of_its_listening_group():
+    table = Block(68, 70, "passage", Box(0, 0, 0, 9, 9), "Stage 1 Framing")
+    ask = pq(69, "Look at the graphic. What stage is next?")
+    g = assemble.groups([page("p1", [pq(68), ask, pq(70)], [table])])[-1]
+    assert [(i.kind, i.box) for i in g.images] == [("photo", table.box)] and g.passage is None
+    g = assemble.groups([page("p1", [pq(68), pq(69), pq(70)], [table])])[-1]  # nobody asks about a graphic: a script?
+    assert g.images == []

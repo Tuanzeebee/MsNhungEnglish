@@ -137,6 +137,15 @@ def test_run_reads_book_pages_for_what_the_folder_lacks():
     assert len(draft["pages"]) == 2
 
 
+def test_run_reads_book_pages_for_questions_only_named_in_the_folder():
+    reply = all_questions(range(32, 201))
+    reply["questions"][-1] = {"number": 200, "prompt": "", "options": [], "unclear": False, "box_2d": None}
+    files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)]), doc("Book/LC.png", 0, [page(0, "questions", 3)])]
+    client = Fake({"questions": reply})
+    run(files, client)
+    assert client.kinds == ["questions", "questions"]
+
+
 def test_run_reads_a_book_transcript_only_without_one_in_the_folder():
     reply = {"segments": [{"first": 32, "last": 34, "text": "M: Hi."}], "marked": []}
     files = [doc("Test 3/script.png", 3, [page(0, "transcript", 3)]), doc("Book/LC.png", 0, [page(0, "transcript", 3)])]

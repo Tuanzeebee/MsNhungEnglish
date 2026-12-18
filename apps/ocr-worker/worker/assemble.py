@@ -77,7 +77,9 @@ def groups(pages):
     questions, blocks = {}, []
     for p in ordered:
         for q in p.questions:
-            questions.setdefault(q.number, Question(q.number, q.prompt, q.options, q.unclear, p.page_key, q.box))
+            held = questions.get(q.number)
+            if held is None or (q.options and not held.options):  # a heading ("Questions 181-185 refer to…") only names it
+                questions[q.number] = Question(q.number, q.prompt, q.options, q.unclear, p.page_key, q.box)
         for b in p.blocks:  # a picture/passage a lower priority already has is the same one, read twice
             if not any(o.kind == b.kind and o.first <= b.last and b.first <= o.last and prio < p.priority
                        for prio, _, o in blocks):
@@ -96,6 +98,7 @@ def groups(pages):
     out = sorted(by_span.values(), key=lambda g: g.first)
     for g in out:
         texts = []
+        asks_graphic = g.part in (3, 4) and any("graphic" in q.prompt.lower() for q in g.questions)
         for _, key, b in blocks:
             if b.box is None or b.last < g.first or b.first > g.last:
                 continue
@@ -103,7 +106,7 @@ def groups(pages):
                 if (b.first, b.last) in passages or g.part == 6:
                     g.images.append(Image(key, b.box, "passage"))
                     texts += [b.text] if b.text else []
-            elif g.part in (1, 3, 4, 7) and b.kind == "picture":
+            elif g.part in (1, 3, 4, 7) and b.kind == "picture" or asks_graphic:  # a printed table reads as a passage
                 g.images.append(Image(key, b.box, "photo"))
         g.passage = "\n\n".join(texts) if texts else None
     return out

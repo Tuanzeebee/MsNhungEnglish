@@ -13,8 +13,10 @@ PROMPT = (
     "Each image is one page of a scanned TOEIC test book, in order; the text before each image gives its page "
     "number. For every page return its role: skip (cover, introduction or analysis pages, contents, blank page, "
     "blank answer bubble sheet, anything else), divider (a big 'TEST 01' page that opens a test), questions "
-    "(test questions or directions of a part), transcript (script of the listening audio), solution (explanations "
-    "or solutions), answer_key (a grid of question numbers with answer letters). test_no: the test number printed "
+    "(the test as students take it: questions or directions of a part, nothing that gives an answer away), "
+    "transcript (script of the listening audio, speakers marked M-Cn, W-Br…, also when the questions are printed "
+    "again with it, with translations, vocabulary, explanations or the right choice in colour), solution "
+    "(explanations or solutions without an audio script), answer_key (a grid of question numbers with answer letters). test_no: the test number printed "
     "on the page, if any. tests: for answer_key pages, every test number whose grid is on the page. rotation: "
     "degrees the page must be turned clockwise to be upright (0, 90, 180 or 270)."
 )
