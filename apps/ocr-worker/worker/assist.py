@@ -4,6 +4,7 @@ run_fix / run_translate take the client and the crop as arguments, so tests use 
 import difflib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 from worker import llm
 
@@ -83,19 +84,35 @@ def run_fix(draft, flags, notes, crop, client=None, tick=lambda: None):
     """Asks the model about every flagged question. Its text corrections are applied and noted; flags
     stay for the teacher. Only when it changes nothing and agrees with the answer are the OCR-text
     and option-count flags cleared; answer flags never are. Failure: note "AI chưa kiểm tra được".
-    crop(page_key, box) -> JPEG bytes of the question's area on the page scan."""
+    crop(page_key, box) -> JPEG bytes of the question's area on the page scan. The questions are asked
+    side by side (a book without an answer key flags ~170); notes keep their order, tick() runs here."""
     client = client or llm.default()
     sections = draft["exam"]["sections"]
     src = {(s["section"], s["question"]): s for s in draft.get("sources", []) if s.get("kind") == "question"}
     paths = sorted({f["path"] for f in flags if f["kind"] in FIX_KINDS and ".questions[" in f["path"]}, key=_indexes)
-    for path in paths:
-        si, qi = _indexes(path)
-        s = src.get((si, qi))
-        if not s or si >= len(sections) or qi >= len(sections[si]["questions"]):
-            continue  # no scan of this question (Part 1-2): nothing to show the model
+
+    def ask(si, qi, s):
+        n = 3 if sections[si].get("part") == 2 else 4
+        return fix_question(crop(s["page_key"], s["box"]), sections[si]["questions"][qi], client, n)
+
+    with ThreadPoolExecutor(llm.concurrency()) as pool:
+        asked = []
+        for path in paths:
+            si, qi = _indexes(path)
+            s = src.get((si, qi))
+            if s and si < len(sections) and qi < len(sections[si]["questions"]):  # else no scan (Part 1-2): nothing to show
+                asked.append((path, si, qi, pool.submit(ask, si, qi, s)))
         try:
-            n = 3 if sections[si].get("part") == 2 else 4
-            new, note, letter = fix_question(crop(s["page_key"], s["box"]), sections[si]["questions"][qi], client, n)
+            _apply_fixes(asked, sections, flags, notes, tick)
+        except BaseException:  # out of quota, or the job is no longer ours: make no more paid calls
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
+def _apply_fixes(asked, sections, flags, notes, tick):
+    for path, si, qi, answer in asked:
+        try:
+            new, note, letter = answer.result()
         except (llm.QuotaExhausted, llm.CallCapReached):
             raise
         except Exception:

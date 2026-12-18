@@ -48,7 +48,6 @@ export function ImportUpload() {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [title, setTitle] = useState('');
-  const [autoAi, setAutoAi] = useState(false);
   const [ai, setAi] = useState<boolean | null>(null); // null until GET /v1/imports answers
   const [books, setBooks] = useState<Schemas['ImportBook'][]>([]);
   const [sent, setSent] = useState(0);
@@ -107,7 +106,7 @@ export function ImportUpload() {
       refs.push({ path: pathOf(f), key: data.key, size: f.size });
     }
     const { data, error } = await browserApi.POST('/v1/imports', {
-      body: { title: title.trim(), auto_ai: !!ai && autoAi, files: refs },
+      body: { title: title.trim(), auto_ai: true, files: refs },
     });
     if (!data) {
       setBusy(false);
@@ -183,17 +182,6 @@ export function ImportUpload() {
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            {ai && (
-              <label className="mt-3 flex items-center gap-2 text-[14px] text-brand-ink">
-                <input
-                  type="checkbox"
-                  checked={autoAi}
-                  disabled={busy}
-                  onChange={(e) => setAutoAi(e.target.checked)}
-                />
-                Tự nhờ AI sửa các chỗ nghi ngờ
-              </label>
-            )}
             {busy && (
               <div className="mt-4" aria-live="polite">
                 <div

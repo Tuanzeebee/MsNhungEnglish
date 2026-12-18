@@ -105,3 +105,27 @@ def test_translate_writes_explanations():
     assist.run_translate(draft, notes, client=Fake(lambda parts, schema: {"explanations": ["Chủ ngữ số ít (she) nên dùng goes."]}))
     assert draft["exam"]["sections"][0]["questions"][0]["explanation"] == "Chủ ngữ số ít (she) nên dùng goes."
     assert notes == [{"path": "sections[0]", "text": "Đã dịch bằng AI — cần duyệt"}]
+
+
+def test_flagged_questions_are_checked_side_by_side_and_noted_in_order(monkeypatch):
+    """A book without an answer key flags ~170 questions: one call at a time took minutes at 99%."""
+    import threading
+
+    monkeypatch.setenv("OPENAI_CONCURRENCY", "2")
+    together = threading.Barrier(2, timeout=5)  # breaks unless two calls are in flight at once
+    main_thread, ticks = threading.get_ident(), []
+
+    class Pair:
+        def call(self, kind, parts, schema, version=1, check=None):
+            together.wait()
+            return {"prompt": "Q", "options": ["a", "b", "c", "d"], "answer": "A"}
+
+    q = {"prompt": "Q", "explanation": "", "options": [{"content": c, "is_correct": c == "a"} for c in "abcd"]}
+    draft = {"exam": {"sections": [{"part": 5, "questions": [dict(q) for _ in range(4)]}]},
+             "sources": [{"section": 0, "question": i, "kind": "question", "page_key": "p", "box": [0, 0, 1, 1]} for i in range(4)]}
+    flags = [{"path": f"sections[0].questions[{i}]", "kind": "low_conf", "message": "Đáp án chỉ có 1 nguồn"} for i in range(4)]
+    notes = []
+    assist.run_fix(draft, flags, notes, lambda key, box: b"jpg", Pair(), tick=lambda: ticks.append(threading.get_ident()))
+    assert [n["path"] for n in notes] == [f["path"] for f in flags]
+    assert all("không thấy lỗi" in n["text"] for n in notes)
+    assert ticks == [main_thread] * 4  # the heartbeat uses the worker's only database connection

@@ -105,4 +105,4 @@ Ngoài việc đọc sách, hai nút ở màn hình duyệt cũng dùng AI:
 
 - **AI kiểm tra**: với mỗi câu có cờ chữ chưa rõ/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ đang có. Chữ AI sửa được áp vào câu, kèm ghi chú "AI đã sửa: …", nhưng cờ vẫn giữ để cô xem lại. AI không bao giờ đổi đáp án (ảnh không có audio/đoạn văn); nếu AI nghĩ khác thì ghi chú "AI nghĩ đáp án là X". Chỉ khi AI không sửa gì và đồng ý đáp án thì cờ "chữ chưa rõ"/số lựa chọn mới được gỡ; cờ về đáp án luôn giữ. AI trả sai số lựa chọn hoặc lỗi mạng thì giữ nguyên câu và ghi "AI chưa kiểm tra được".
 - **Dịch lời giải**: với từng nhóm câu, AI viết lời giải tiếng Việt (dựa trên transcript hoặc đoạn văn và đáp án đúng) vào ô lời giải, ghi chú "Đã dịch bằng AI — cần duyệt".
-- Tick "tự chạy AI" khi tải sách thì bước kiểm tra chạy ngay sau khi đọc xong.
+- Bước kiểm tra luôn tự chạy ngay sau khi đọc xong (thanh tiến độ đứng ở 99%), mỗi câu có cờ là một lượt gọi. Sách không có bảng đáp án thì gần như câu nào cũng có cờ, nên bước này lâu hơn.
