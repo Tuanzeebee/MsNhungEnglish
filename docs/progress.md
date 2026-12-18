@@ -48,6 +48,8 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
   Cả hai Test tách đủ 200/200 câu và có đủ 200 đáp án. Test 3 chỉ có một nguồn đáp án nên không đo được tỉ lệ khớp. Lỗi được tìm ra từ chính hai Test này (Test 6 không còn là đề giữ lại), nên số của Test khác có thể thấp hơn. "Không cờ" không có nghĩa là đúng hết: xem 71 ảnh cắt bằng mắt thấy 1 ảnh mất mép mà không có cờ (sơ đồ câu 95–97 của Test 6, mất chữ "Door 2")
 
+- [x] O5 — Trang nhập đề chọn Reading / Listening / Cả sách (migration 00010); đề thiếu đáp án thì AI tự giải, cô duyệt. Đo trên Test 3 và 6: AI giải đúng 388/400 câu, 5 câu sai không được báo
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Quy đổi điểm TOEIC (5–990) theo bảng trong sách; tạm thời chỉ hiện số câu đúng (không bịa số liệu)

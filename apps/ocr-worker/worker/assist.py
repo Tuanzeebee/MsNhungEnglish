@@ -1,5 +1,5 @@
-"""AI fix-up of flagged questions and Vietnamese explanations. Requests go through an llm.Client;
-run_fix / run_translate take the client and the crop as arguments, so tests use fakes."""
+"""AI fix-up of flagged questions, answers for tests without a key, and Vietnamese explanations. Requests go through an llm.Client;
+run_fix / run_solve / run_translate take the client and the crop as arguments, so tests use fakes."""
 
 import difflib
 import json
@@ -8,7 +8,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from worker import llm
 
-FIX_KINDS = {"low_conf", "answer_mismatch", "answer_missing", "option_count"}  # questions shown to the model
 OCR_TEXT_FLAG = "chưa rõ"  # the only low_conf messages the model may clear (draft.py; older drafts say "chữ OCR chưa rõ")
 LETTERS = "ABCD"
 
@@ -27,6 +26,20 @@ FIX_PROMPT = (
     "rephrase anything. Keep the option order and return every option of the image. 'answer' is the "
     "letter you think is correct.\n"
 )
+SOLVE_SCHEMA = {
+    "type": "object",
+    "properties": {"answers": {"type": "array", "items": {"type": "object", "properties": {
+        "id": {"type": "integer"}, "answer": {"type": "string", "enum": list(LETTERS)}, "sure": {"type": "boolean"},
+    }, "required": ["id", "answer", "sure"]}}},
+    "required": ["answers"],
+}
+SOLVE_PROMPT = (
+    "You are taking a TOEIC test. Answer every question below from its passage, its script (what is said in the audio, "
+    "perhaps misheard in places) and the pictures, if any. When the options are only letters, they are read aloud in the "
+    "script. Return for each question its id, the letter of the right option, and sure=false when the material does not "
+    "settle it.\n"
+)
+SOLVE_BATCH = 10  # Part 5 sentences per call: they need no shared context
 TRANSLATE_SCHEMA = {
     "type": "object",
     "properties": {"explanations": {"type": "array", "items": {"type": "string"}}},
@@ -81,7 +94,7 @@ def _indexes(path):
 
 
 def run_fix(draft, flags, notes, crop, client=None, tick=lambda: None):
-    """Asks the model about every flagged question. Its text corrections are applied and noted; flags
+    """Asks the model to read again every question whose text or two answers are in doubt. Its text corrections are applied and noted; flags
     stay for the teacher. Only when it changes nothing and agrees with the answer are the OCR-text
     and option-count flags cleared; answer flags never are. Failure: note "AI chưa kiểm tra được".
     crop(page_key, box) -> JPEG bytes of the question's area on the page scan. The questions are asked
@@ -89,18 +102,23 @@ def run_fix(draft, flags, notes, crop, client=None, tick=lambda: None):
     client = client or llm.default()
     sections = draft["exam"]["sections"]
     src = {(s["section"], s["question"]): s for s in draft.get("sources", []) if s.get("kind") == "question"}
-    paths = sorted({f["path"] for f in flags if f["kind"] in FIX_KINDS and ".questions[" in f["path"]}, key=_indexes)
+    paths = sorted({f["path"] for f in flags if (f["kind"] == "answer_mismatch" or _text_flag(f)) and ".questions[" in f["path"]}, key=_indexes)
 
     def ask(si, qi, s):
-        n = 3 if sections[si].get("part") == 2 else 4
-        return fix_question(crop(s["page_key"], s["box"]), sections[si]["questions"][qi], client, n)
+        old = sections[si]["questions"][qi]
+        new, note, letter = fix_question(crop(s["page_key"], s["box"]), old, client)
+        if sections[si].get("part") == 6:  # a blank in the passage: its prompt is ours, not the page's
+            new = {**new, "prompt": old["prompt"]}
+            note = diff_note(old, new)
+        return new, note, letter
 
     with ThreadPoolExecutor(llm.concurrency()) as pool:
         asked = []
         for path in paths:
             si, qi = _indexes(path)
             s = src.get((si, qi))
-            if s and si < len(sections) and qi < len(sections[si]["questions"]):  # else no scan (Part 1-2): nothing to show
+            # Parts 1-2 print no text, only our placeholders: there is nothing to correct.
+            if s and si < len(sections) and qi < len(sections[si]["questions"]) and sections[si].get("part") not in (1, 2):
                 asked.append((path, si, qi, pool.submit(ask, si, qi, s)))
         try:
             _apply_fixes(asked, sections, flags, notes, tick)
@@ -132,6 +150,78 @@ def _apply_fixes(asked, sections, flags, notes, tick):
 
 def _text_flag(f):
     return f["kind"] == "option_count" or (f["kind"] == "low_conf" and OCR_TEXT_FLAG in f["message"])
+
+
+def run_solve(draft, flags, crop, client=None, heard=None, tick=lambda: None):
+    """Answers the questions that have none (answer_missing) from their passage, script or picture, and returns how
+    many. heard: {section index: what whisper heard}, for listening groups without a printed script. The teacher gets
+    one flag for the lot plus one for each answer the model is not sure of; a question it cannot answer keeps its flag."""
+    client = client or llm.default()
+    heard, sections = heard or {}, draft["exam"]["sections"]
+    missing = {f["path"]: f for f in flags if f["kind"] == "answer_missing"}
+    todo, part5 = [], []
+    for si, s in enumerate(sections):
+        wanted = [(si, qi) for qi in range(len(s["questions"])) if f"sections[{si}].questions[{qi}]" in missing]
+        if not wanted:
+            continue
+        if s.get("part") == 5:
+            part5 += wanted
+        elif s.get("passage") or s.get("transcript") or heard.get(si) or (s.get("part") in (6, 7) and s.get("image_urls")):
+            todo.append(wanted)  # else a listening group nobody heard: nothing to solve it from
+    todo += [part5[i : i + SOLVE_BATCH] for i in range(0, len(part5), SOLVE_BATCH)]
+
+    def ask(wanted):
+        groups, pictures = [], []
+        for k, (si, qi) in enumerate(wanted, 1):
+            s = sections[si]
+            if not groups or groups[-1][0] != si:
+                script = s.get("transcript") or heard.get(si)
+                groups.append((si, {**({"passage": s["passage"]} if s.get("passage") else {}), **({"script": script} if script else {}), "questions": []}))
+                if not s.get("passage"):  # a passage was read as text; photos and charts were not
+                    pictures += [crop(x["page_key"], x["box"]) for x in draft["sources"] if x["section"] == si and x["kind"] != "question"]
+            q = s["questions"][qi]
+            groups[-1][1]["questions"].append({"id": k, "prompt": q["prompt"], "options": dict(zip(LETTERS, (o["content"] for o in q["options"])))})
+        text = SOLVE_PROMPT + json.dumps([g for _, g in groups], ensure_ascii=False)
+        return client.call("solve", [{"text": text}, *map(llm.image_part, pictures)], SOLVE_SCHEMA)["answers"]
+
+    solved = 0
+    with ThreadPoolExecutor(llm.concurrency()) as pool:
+        asked = [(wanted, pool.submit(ask, wanted)) for wanted in todo]
+        try:
+            for wanted, reply in asked:
+                try:
+                    answers = reply.result()
+                except (llm.QuotaExhausted, llm.CallCapReached):
+                    raise
+                except Exception:  # the questions keep their flag
+                    answers = []
+                finally:
+                    tick()
+                for a in answers:
+                    if 1 <= a["id"] <= len(wanted):
+                        si, qi = wanted[a["id"] - 1]
+                        solved += _answer_with(sections[si]["questions"][qi], a, flags, missing, f"sections[{si}].questions[{qi}]")
+        except BaseException:  # out of quota, or the job is no longer ours: make no more paid calls
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        finally:
+            if solved:
+                flags.append({"path": "", "kind": "low_conf", "message": f"AI đã tự giải {solved} câu không có đáp án và có thể giải sai. "
+                              "Cô xem lướt rồi bấm “Đã kiểm tra”."})
+    return solved
+
+
+def _answer_with(question, a, flags, missing, path):
+    """Marks a["answer"] as the question's answer and settles its flag; 0 when it is no option or already answered."""
+    i = LETTERS.find(a["answer"])
+    if path not in missing or _answer(question) or not 0 <= i < len(question["options"]):
+        return 0
+    question["options"][i]["is_correct"] = True
+    f = missing.pop(path)
+    at = flags.index(f)
+    flags[at : at + 1] = [] if a["sure"] else [{"path": path, "kind": "low_conf", "message":
+                          f"{f['message'].split(':')[0]}: AI chọn {a['answer']} nhưng không chắc, cô xem lại."}]
+    return 1
 
 
 def translate_group(context, questions, client):

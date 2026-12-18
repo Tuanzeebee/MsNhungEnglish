@@ -23,13 +23,14 @@ func (q *Queries) ClaimPublish(ctx context.Context, id int64) (int64, error) {
 }
 
 const createImportBook = `-- name: CreateImportBook :one
-INSERT INTO import_books (title, auto_ai, files, created_by)
-VALUES ($1, $2, $3, $4)
-RETURNING id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at
+INSERT INTO import_books (title, kind, auto_ai, files, created_by)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at, kind
 `
 
 type CreateImportBookParams struct {
 	Title     string
+	Kind      string
 	AutoAi    bool
 	Files     []byte
 	CreatedBy *int64
@@ -38,6 +39,7 @@ type CreateImportBookParams struct {
 func (q *Queries) CreateImportBook(ctx context.Context, arg CreateImportBookParams) (ImportBook, error) {
 	row := q.db.QueryRow(ctx, createImportBook,
 		arg.Title,
+		arg.Kind,
 		arg.AutoAi,
 		arg.Files,
 		arg.CreatedBy,
@@ -54,12 +56,13 @@ func (q *Queries) CreateImportBook(ctx context.Context, arg CreateImportBookPara
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.HeartbeatAt,
+		&i.Kind,
 	)
 	return i, err
 }
 
 const getImportBook = `-- name: GetImportBook :one
-SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at FROM import_books WHERE id = $1
+SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at, kind FROM import_books WHERE id = $1
 `
 
 func (q *Queries) GetImportBook(ctx context.Context, id int64) (ImportBook, error) {
@@ -76,6 +79,7 @@ func (q *Queries) GetImportBook(ctx context.Context, id int64) (ImportBook, erro
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.HeartbeatAt,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -175,7 +179,7 @@ func (q *Queries) ListCleanDraftIDs(ctx context.Context, bookID int64) ([]int64,
 }
 
 const listImportBooks = `-- name: ListImportBooks :many
-SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at FROM import_books ORDER BY id DESC LIMIT 100
+SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at, kind FROM import_books ORDER BY id DESC LIMIT 100
 `
 
 func (q *Queries) ListImportBooks(ctx context.Context) ([]ImportBook, error) {
@@ -198,6 +202,7 @@ func (q *Queries) ListImportBooks(ctx context.Context) ([]ImportBook, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.HeartbeatAt,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}

@@ -10,10 +10,11 @@ import numpy as np
 
 from worker import assemble, bookmap, crops, llm, pages, reader
 from worker.answers import merge_answers
-from worker.draft import build_draft
+from worker.draft import HALVES, build_draft
 from worker.markers import apply_markers, find_markers
 
 log = logging.getLogger("ocr-worker")
+NO_KEY = "Không tìm thấy bảng đáp án của Test {}."  # dropped once the AI has solved the test
 SOURCES = ("transcript", "solution")  # second answer source: answers marked on these pages
 
 
@@ -23,6 +24,8 @@ class Stats:
     marks: dict = field(default_factory=dict)
     answers: dict = field(default_factory=dict)
     marks_found: int = 0  # audio marks
+    heard: dict = field(default_factory=dict)  # {section index: what whisper heard}, to solve questions without a key
+    notes: list = field(default_factory=list)  # for the teacher, nothing to fix
 
 
 @dataclass
@@ -81,9 +84,10 @@ def _read(job, pid, test_no, client):
     return reader.read_transcript(job.jpeg, client)
 
 
-def run(test_no, book_title, files, read, store, audio_url, client, progress=lambda pct: None, transcribe=None):
+def run(test_no, book_title, files, read, store, audio_url, client, progress=lambda pct: None, transcribe=None, half=None):
     """files: this test's files (shared test-0 files included), docs carrying "pages"; read(file) -> bytes;
-    store(name, jpeg) -> (key, public_url); transcribe(mp3, heartbeat) -> [markers.Word] or None.
+    store(name, jpeg) -> (key, public_url); transcribe(mp3, heartbeat) -> [markers.Word] or None;
+    half: "reading" / "listening" when only that half is wanted (reading by itself when there is no audio).
     Returns (draft, flags, stats). Raises llm.QuotaExhausted / CallCapReached: whatever was read is cached."""
     jobs = []
     for f in files:
@@ -97,6 +101,9 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
             jobs.append(Job(p["role"], f, index, pages.jpeg(img), (img.shape[1], img.shape[0]), from_book))
 
     results, missing = {}, []
+    audio = [f for f in files if f.get("kind") == "audio"]
+    first, last, _ = HALVES[half or (None if audio else "reading")]  # without audio only the reading half can be used
+    printed = set(range(max(32, first), last + 1))
 
     def read_all(pids):
         with ThreadPoolExecutor(llm.concurrency()) as pool:
@@ -116,12 +123,12 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
                 progress(min(95, len(results) * 95 // max(1, len(jobs))))
 
     # The Test folder's own pages first; the whole book's copy only for what they lack: questions when a
-    # printed one (32-200) is still missing, transcripts/solutions when the folder has none.
+    # printed one is still missing, transcripts/solutions when the folder has none.
     read_all([pid for pid, job in enumerate(jobs) if not job.from_book])
     found = {q.number for pid, got in results.items() if jobs[pid].role == "questions" for q in got[0] if q.options}
     has_sources = any(job.role in SOURCES and not job.from_book for job in jobs)
     read_all([pid for pid, job in enumerate(jobs) if job.from_book and (
-        (job.role == "questions" and not set(range(32, 201)) <= found) or (job.role in SOURCES and not has_sources))])
+        (job.role == "questions" and not printed <= found) or (job.role in SOURCES and not has_sources))])
     for pid, job in enumerate(jobs):
         if job.role == "questions" and pid in results:
             job.key = store(f"pages/{test_no}-{pid}.jpg", job.jpeg)[0]
@@ -144,6 +151,13 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     for n in mark_conflicts:
         stats.marks.pop(n, None)
 
+    if not half and not audio and any(q.number > 100 for r in reads for q in r.questions):
+        half = "reading"
+        stats.notes.append("Sách không có file audio nên đề chỉ gồm phần Reading (câu 101–200). Muốn có Listening, hãy tải lại sách kèm file audio.")
+    first, last, _ = HALVES[half]
+    for r in reads:
+        r.questions = [q for q in r.questions if first <= q.number <= last]
+        r.blocks = [b for b in r.blocks if b.first <= last and b.last >= first]
     groups = assemble.groups(reads)
     numbers = sorted(q.number for g in groups for q in g.questions)
     stats.answers, answer_flags = merge_answers(stats.key, stats.marks, numbers)
@@ -155,19 +169,20 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
             n_crop += 1
             _, image.url = store(f"crops/{test_no}-{n_crop}.jpg", pages.jpeg(crops.crop(_image(page_jpeg[image.page_key]), image.box), quality=90))
 
-    audio = [f for f in files if f.get("kind") == "audio"]
-    if not audio:
+    if not audio and half != "reading":
         missing.insert(0, "Thiếu file audio (.mp3).")
     if not reads:
         missing.append(f"Không tìm thấy trang đề của Test {test_no} trong các file đã tải lên.")
-    elif not any(n > 100 for n in numbers):
+    elif half == "listening" and not numbers:
+        missing.append("Không tìm thấy câu Listening (câu 1–100) trong file đề.")
+    elif half != "listening" and not any(n > 100 for n in numbers):
         missing.append("Thiếu đề Reading: phần Reading (câu 101–200) cần nhập tay.")
     if not any(job.role == "answer_key" for job in jobs):
-        missing.append(f"Không tìm thấy bảng đáp án của Test {test_no}.")
+        missing.append(NO_KEY.format(test_no))
     draft, flags = build_draft(
         test_no=test_no, book_title=book_title, groups=groups, answers=stats.answers,
         transcripts=assemble.transcripts(segments, groups), audio_url=audio_url, missing=missing,
-        answer_flags=answer_flags, pages=[job.key for job in jobs if job.key],
+        answer_flags=answer_flags, pages=[job.key for job in jobs if job.key], half=half,
     )
 
     # Audio marks for Part 1–4 from the narrator's "Number 7." / "Questions 32 through 34".
@@ -181,4 +196,9 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
         marks, missing_marks = find_markers(words, listening)
         apply_markers(draft, flags, [g.first for g in groups], marks, missing_marks)
         stats.marks_found = len(marks)
+        span = None
+        for si, g in enumerate(groups):  # a group without a mark was said somewhere in the group before it
+            span = marks.get(g.first, span) if g.part <= 4 else None
+            if span:
+                stats.heard[si] = " ".join(w.text for w in words if span[0] <= w.start_ms < span[1])
     return draft, flags, stats

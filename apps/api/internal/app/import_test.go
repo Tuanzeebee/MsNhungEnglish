@@ -23,6 +23,7 @@ func teacherClient(t *testing.T, a *App, base string) *client {
 
 type importBook struct {
 	ID     int64
+	Kind   string
 	Status string
 	Drafts []struct {
 		ID        int64
@@ -111,6 +112,15 @@ func TestImportAPI(t *testing.T) {
 		t.Fatalf("bad key: %d, want 422", s)
 	}
 
+	if book.Kind != "book" {
+		t.Fatalf("default kind %q, want book", book.Kind)
+	}
+	if s, _ := teacher.do("POST", "/v1/imports", map[string]any{
+		"title": "x", "kind": "writing", "files": []map[string]any{{"path": "a.pdf", "key": "uploads/a.pdf", "size": 1}},
+	}); s != 422 {
+		t.Fatalf("bad kind: %d, want 422", s)
+	}
+
 	var list struct {
 		AIEnabled bool `json:"ai_enabled"`
 		Books     []importBook
@@ -118,6 +128,14 @@ func TestImportAPI(t *testing.T) {
 	teacher.json("GET", "/v1/imports", nil, 200, &list)
 	if !list.AIEnabled || len(list.Books) != 1 {
 		t.Fatalf("list: %+v", list)
+	}
+	var half importBook
+	teacher.json("POST", "/v1/imports", map[string]any{
+		"title": "[Dữ liệu mẫu] LC", "kind": "listening",
+		"files": []map[string]any{{"path": "a.pdf", "key": "uploads/a.pdf", "size": 1}, {"path": "a.mp3", "key": "uploads/a.mp3", "size": 1}},
+	}, 201, &half)
+	if half.Kind != "listening" {
+		t.Fatalf("kind %q, want listening", half.Kind)
 	}
 
 	d := insertDraft(t, a, book.ID, 3, "ready", `{"exam":{"title":"T"},"sources":[]}`, `[{"path":"sections[0]","kind":"low_conf","message":"x"}]`)

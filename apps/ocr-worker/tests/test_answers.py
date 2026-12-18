@@ -17,7 +17,14 @@ def test_complete_key_grid_needs_no_second_source():
 
 def test_incomplete_key_grid_still_flags_single_source():
     key = {n: "A" for n in range(1, 200)}  # 200 is missing
-    _, flags = merge_answers(key, {}, [4])
-    assert [(f["number"], f["kind"]) for f in flags] == [(4, "low_conf")]
+    _, flags = merge_answers(key, {}, [104])
+    assert [(f["number"], f["kind"]) for f in flags] == [(104, "low_conf")]
 
 
+
+
+def test_a_complete_reading_grid_is_enough_for_reading():
+    """Only the Reading key was uploaded: its 100 answers are as good as with the Listening key beside it."""
+    answers, flags = merge_answers({n: "A" for n in range(101, 201)}, {}, [4, 101, 200])
+    assert answers == {101: "A", 200: "A"}
+    assert [(f["number"], f["kind"]) for f in flags] == [(4, "answer_missing")]

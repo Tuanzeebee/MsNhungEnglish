@@ -2,6 +2,8 @@
 skip) and which Test it belongs to. The model looks at small thumbnails in batches; assign_tests applies the
 rules that make its answer trustworthy. Pure apart from client.call."""
 
+from collections import Counter
+
 from worker import llm
 
 ROLES = ("skip", "divider", "questions", "transcript", "solution", "answer_key")
@@ -103,6 +105,34 @@ def assign_tests(pages, folder_test, notes=None):
             p["test_no"] = None
         out.append(p)
     return out
+
+
+def settle(files):
+    """For files picked one by one (a Reading or Listening upload): -> (files, notes) with the test, its key and its
+    audio under one number, whatever their names say. A PDF with dividers of several tests stays as it was mapped; then
+    an audio file without a number is dropped with a note, for nothing tells whose it is."""
+    docs = [f for f in files if f["kind"] == "doc"]
+    pages = [p for f in docs for p in f["pages"]]
+    content = [p for p in pages if p["role"] in CONTENT]
+    if len({p["test_no"] for p in pages if p["role"] == "divider" and p["test_no"]}) > 1:
+        lost = [f for f in files if f["kind"] == "audio" and not f["test_no"]]
+        return [f for f in files if f not in lost], [
+            f"{f['path']}: file đề có nhiều Test nên không biết audio này của Test nào; cô tải từng Test một." for f in lost]
+    notes = []
+    printed = Counter(p["test_no"] for p in content if p["test_no"])  # the model misreads the odd number: the majority wins
+    keys = {t for p in pages if p["role"] == "answer_key" for t in p["tests"]}
+    if not printed and len(keys) > 1:
+        notes.append("Bảng đáp án có nhiều Test nhưng file đề không ghi số Test, nên máy không dùng bảng đáp án này.")
+    n = printed.most_common(1)[0][0] if printed else keys.pop() if len(keys) == 1 else 1
+
+    def place(p):
+        if p["role"] in CONTENT:
+            return {**p, "test_no": n}
+        if p["role"] == "answer_key":
+            return {**p, "tests": [] if notes else p["tests"] or [n]}
+        return p
+
+    return [{**f, "test_no": n, **({"pages": [place(p) for p in f["pages"]]} if f["kind"] == "doc" else {})} for f in files], notes
 
 
 def tests_of(files):

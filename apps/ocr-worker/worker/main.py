@@ -14,7 +14,7 @@ from datetime import timedelta, timezone
 import psycopg
 
 from worker import assist, db, llm, s3
-from worker.classify import classify, fold, is_junk, useful
+from worker.classify import classify, fold, is_junk, kind_of, useful
 
 log = logging.getLogger("ocr-worker")
 VN = timezone(timedelta(hours=7))  # the teacher's clock, for the "reads on at HH:MM" message
@@ -112,10 +112,18 @@ def process_book(conn, book):
         files.append(f)
     tests, unrecognized = classify(files)
     placed = [x for groups in tests.values() for group in groups.values() for x in group]
+    loose = book.get("kind", "book") != "book"  # files picked one by one, not a book folder
+    if loose:
+        audio = [f for f in files if f["path"] in unrecognized and f.get("key") and kind_of(fold(f["path"])) == "audio"]
+        placed += [{**f, "kind": "audio", "test_no": 0} for f in audio]
+        unrecognized = [p for p in unrecognized if p not in {f["path"] for f in audio}]
     from worker import bookmap, pipeline  # heavy imports (OpenCV, PyMuPDF) only where pages are read
 
     notes = []  # pages the map could not place, listed with the unrecognized files
     placed = pipeline.map_book(placed, lambda f: s3.get(f["key"]), client(), lambda: db.book_heartbeat(conn, book["id"]), notes)
+    if loose:
+        placed, more = bookmap.settle(placed)
+        notes += more
     db.finish_book(conn, book["id"], placed, unrecognized + notes, sorted(bookmap.tests_of(placed)))
 
 
@@ -131,6 +139,14 @@ def crop_jpeg(page_key, box):
     return pages.jpeg(crops.crop(img, Box(0, *box)), quality=90)
 
 
+def solve(test_no, draft, flags, heard, tick):
+    """Lets the AI answer what has no answer; a solved test no longer misses its key."""
+    from worker import pipeline
+
+    if assist.run_solve(draft, flags, crop_jpeg, client(), heard, tick):
+        flags[:] = [f for f in flags if f["message"] != pipeline.NO_KEY.format(test_no)]
+
+
 def process_ai(conn, job):
     draft, flags, notes = job["draft"], list(job["flags"] or []), list(job["notes"] or [])
     done = [0]
@@ -143,6 +159,7 @@ def process_ai(conn, job):
         assist.run_translate(draft, notes, client(), tick=tick)
     else:
         assist.run_fix(draft, flags, notes, crop_jpeg, client(), tick=tick)
+        solve(job["test_no"], draft, flags, {}, tick)
     db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
@@ -164,7 +181,7 @@ def process_draft(conn, job):
         return key, s3.put(key, data, "image/jpeg")
 
     audio = [f for f in files if f["kind"] == "audio"]
-    draft, flags, _ = pipeline.run(
+    draft, flags, stats = pipeline.run(
         job["test_no"], book["title"], files,
         read=lambda f: s3.get(f["key"]),
         store=store,
@@ -172,11 +189,14 @@ def process_draft(conn, job):
         client=client(),
         progress=lambda pct: db.heartbeat(conn, job["id"], pct),
         transcribe=transcribe_words,
+        half=book["kind"] if book["kind"] != "book" else None,
     )
-    notes = []
+    notes = [{"path": "", "text": text} for text in stats.notes]
     if book.get("auto_ai") and os.environ.get("OPENAI_API_KEY") and draft:
+        tick = lambda: db.heartbeat(conn, job["id"], 99)
         try:
-            assist.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
+            assist.run_fix(draft, flags, notes, crop_jpeg, client(), tick=tick)
+            solve(job["test_no"], draft, flags, stats.heard, tick)
         except llm.QuotaExhausted:  # the reading is done: hand it over rather than wait for the optional check
             notes.append({"path": "", "text": 'AI chưa tự kiểm tra được vì hết lượt; cô bấm "AI kiểm tra" sau.'})
     db.finish_draft(conn, job["id"], draft, flags, notes)

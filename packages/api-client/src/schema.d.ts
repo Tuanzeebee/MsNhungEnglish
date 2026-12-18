@@ -843,6 +843,7 @@ export interface components {
         };
         ImportCreate: {
             title: string;
+            kind?: components["schemas"]["ImportKind"];
             /** @default false */
             auto_ai: boolean;
             files: {
@@ -852,6 +853,12 @@ export interface components {
                 size: number;
             }[];
         };
+        /**
+         * @description book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100
+         * @default book
+         * @enum {string}
+         */
+        ImportKind: "book" | "reading" | "listening";
         /** @enum {string} */
         ImportStatus: "queued" | "running" | "ready" | "failed";
         /** @enum {string} */
@@ -860,6 +867,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             title: string;
+            kind: components["schemas"]["ImportKind"];
             status: components["schemas"]["ImportStatus"];
             auto_ai: boolean;
             files: components["schemas"]["ImportFile"][];

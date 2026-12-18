@@ -1,6 +1,6 @@
 -- name: CreateImportBook :one
-INSERT INTO import_books (title, auto_ai, files, created_by)
-VALUES (@title, @auto_ai, @files, @created_by)
+INSERT INTO import_books (title, kind, auto_ai, files, created_by)
+VALUES (@title, @kind, @auto_ai, @files, @created_by)
 RETURNING *;
 
 -- name: ListImportBooks :many

@@ -100,3 +100,37 @@ def test_assign_tests_ignores_a_stray_number_before_the_first_divider():
     # a directions page the model tagged "TEST 15" must not create a Test 15
     pages = [page("questions", 15), page("questions", 1), page("divider", 1), page("questions")]
     assert numbers(bookmap.assign_tests(pages, 0)) == [None, 1, 1, 1]
+
+
+def loose(path, *pages, test_no=0):
+    return {"path": path, "kind": "doc", "test_no": test_no, "pages": list(pages)}
+
+
+MP3 = {"path": "nghe.mp3", "kind": "audio", "test_no": 0}
+
+
+def test_settle_puts_loose_files_of_one_test_together():
+    files = [loose("de.pdf", page("questions", 5), page("questions"), page("questions", 5), page("questions", 15)),  # 15: misread
+             loose("dap an.pdf", page("answer_key")), MP3]
+    out, notes = bookmap.settle(files)
+    assert numbers(out[0]["pages"]) == [5] * 4 and out[1]["pages"][0]["tests"] == [5]
+    assert [f["test_no"] for f in out] == [5, 5, 5] and notes == []
+    assert bookmap.tests_of(out) == {5}
+
+
+def test_settle_numbers_a_test_without_a_number():
+    assert bookmap.settle([loose("de.pdf", page("questions")), MP3])[0][1]["test_no"] == 1
+    out, _ = bookmap.settle([loose("de.pdf", page("questions")), loose("key.pdf", page("answer_key", tests=[7]))])
+    assert numbers(out[0]["pages"]) == [7]  # the key names it
+
+
+def test_settle_never_guesses_which_key_belongs_to_an_unnumbered_test():
+    out, notes = bookmap.settle([loose("de.pdf", page("questions")), loose("key.pdf", page("answer_key", tests=[1, 2]))])
+    assert out[1]["pages"][0]["tests"] == [] and "số Test" in notes[0]
+
+
+def test_settle_keeps_a_file_with_several_tests_apart():
+    pages = [page("divider", 1), page("questions", 1), page("divider", 2), page("questions", 2)]
+    out, notes = bookmap.settle([loose("ca sach.pdf", *pages), MP3])
+    assert bookmap.tests_of(out) == {1, 2}
+    assert len(out) == 1 and "nghe.mp3" in notes[0]  # whose audio is it? the teacher is told

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -123,9 +124,90 @@ def test_flagged_questions_are_checked_side_by_side_and_noted_in_order(monkeypat
     q = {"prompt": "Q", "explanation": "", "options": [{"content": c, "is_correct": c == "a"} for c in "abcd"]}
     draft = {"exam": {"sections": [{"part": 5, "questions": [dict(q) for _ in range(4)]}]},
              "sources": [{"section": 0, "question": i, "kind": "question", "page_key": "p", "box": [0, 0, 1, 1]} for i in range(4)]}
-    flags = [{"path": f"sections[0].questions[{i}]", "kind": "low_conf", "message": "Đáp án chỉ có 1 nguồn"} for i in range(4)]
+    flags = [{"path": f"sections[0].questions[{i}]", "kind": "low_conf", "message": "Câu 1: chữ chưa rõ"} for i in range(4)]
     notes = []
     assist.run_fix(draft, flags, notes, lambda key, box: b"jpg", Pair(), tick=lambda: ticks.append(threading.get_ident()))
-    assert [n["path"] for n in notes] == [f["path"] for f in flags]
+    assert [n["path"] for n in notes] == [f"sections[0].questions[{i}]" for i in range(4)]
+    assert flags == []  # the text was confirmed
     assert all("không thấy lỗi" in n["text"] for n in notes)
     assert ticks == [main_thread] * 4  # the heartbeat uses the worker's only database connection
+
+
+def test_fix_leaves_placeholders_and_questions_that_only_lack_an_answer_alone():
+    """Parts 1-2 print no text: asked to match the scan, the model wrote "[Option A not visible]" over them."""
+    sections = [{"part": 1, "questions": [q("", list("ABCD"))]}, {"part": 5, "questions": [q("She ___.", list("wxyz"))]}]
+    draft = {"exam": {"sections": sections},
+             "sources": [{"section": i, "question": 0, "kind": "question", "page_key": "p", "box": [0, 0, 1, 1]} for i in (0, 1)]}
+    flags = [{"path": "sections[0].questions[0]", "kind": "low_conf", "message": "Câu 1: chữ chưa rõ"},
+             {"path": "sections[1].questions[0]", "kind": "answer_missing", "message": "Câu 101: Không tìm thấy đáp án"}]
+    assist.run_fix(draft, flags, [], lambda key, box: b"jpg", Fake(lambda *_: pytest.fail("nothing to correct")))
+
+
+def test_fix_keeps_the_prompt_of_a_part_6_blank():
+    draft = {"exam": {"sections": [{"part": 6, "questions": [q("Chọn đáp án cho chỗ trống số 131.", ["go", "", "c", "d"])]}]},
+             "sources": [{"section": 0, "question": 0, "kind": "question", "page_key": "p", "box": [0, 0, 1, 1]}]}
+    flags = [{"path": "sections[0].questions[0]", "kind": "option_count", "message": "Câu 131: tách được 3 lựa chọn, cần 4."}]
+    assist.run_fix(draft, flags, [], lambda key, box: b"jpg", Fake(lambda *_: {"prompt": "131.", "options": list("abcd"), "answer": "A"}))
+    got = draft["exam"]["sections"][0]["questions"][0]
+    assert got["prompt"] == "Chọn đáp án cho chỗ trống số 131." and [o["content"] for o in got["options"]] == list("abcd")
+
+
+def unanswered():
+    """Part 3 without a script, Part 5 x 2, Part 7 with its passage: no question has an answer."""
+    none = lambda prompt: {**q(prompt, ["w", "x", "y", "z"]), "options": [{"content": c, "is_correct": False} for c in "wxyz"]}
+    sections = [{"part": 3, "transcript": "", "questions": [none("What?")]}, {"part": 5, "questions": [none("A ___")]},
+                {"part": 5, "questions": [none("B ___")]}, {"part": 7, "passage": "Memo", "questions": [none("Why?"), none("Who?")]}]
+    paths = [(si, qi) for si, s in enumerate(sections) for qi in range(len(s["questions"]))]
+    flags = [{"path": f"sections[{si}].questions[{qi}]", "kind": "answer_missing", "message": f"Câu {n}: Không tìm thấy đáp án"}
+             for n, (si, qi) in zip((32, 101, 102, 147, 148), paths)]
+    return {"exam": {"sections": sections}, "sources": []}, flags
+
+
+def letters(draft):
+    return ["".join("ABCD"[i] for i, o in enumerate(x["options"]) if o["is_correct"]) for s in draft["exam"]["sections"] for x in s["questions"]]
+
+
+def test_solve_fills_missing_answers_and_leaves_one_line_to_approve():
+    draft, flags = unanswered()
+    seen = []
+
+    def solver(parts, schema):
+        groups = json.loads(parts[0]["text"].split("\n", 1)[1])
+        seen.append(groups)
+        ids = [x["id"] for g in groups for x in g["questions"]]
+        return {"answers": [{"id": i, "answer": "B", "sure": i != 2} for i in ids]}
+
+    assist.run_solve(draft, flags, lambda key, box: b"jpg", Fake(solver))
+    assert letters(draft) == ["", "B", "B", "B", "B"]  # Part 3 has no script: nothing to solve it from
+    assert sorted(len(g) for g in seen) == [1, 2]  # Part 5 questions share a call
+    assert any(g[0].get("passage") == "Memo" for g in seen)
+    assert [(f["path"], f["kind"]) for f in flags] == [
+        ("sections[0].questions[0]", "answer_missing"),
+        ("sections[2].questions[0]", "low_conf"), ("sections[3].questions[1]", "low_conf"),  # not sure
+        ("", "low_conf")]
+    assert flags[1]["message"] == "Câu 102: AI chọn B nhưng không chắc, cô xem lại."
+    assert flags[-1]["message"].startswith("AI đã tự giải 4 câu")
+
+
+def test_solve_uses_what_whisper_heard_and_never_touches_a_known_answer():
+    draft, flags = unanswered()
+    draft["exam"]["sections"][3]["questions"][0]["options"][3]["is_correct"] = True
+    flags = [f for f in flags if f["message"][:7] != "Câu 147"]
+    seen = []
+
+    def solver(parts, schema):
+        groups = json.loads(parts[0]["text"].split("\n", 1)[1])
+        seen.append(groups)
+        return {"answers": [{"id": x["id"], "answer": "A", "sure": True} for g in groups for x in g["questions"]]}
+
+    assist.run_solve(draft, flags, lambda key, box: b"jpg", Fake(solver), heard={0: "M: Hello."})
+    assert letters(draft) == ["A", "A", "A", "D", "A"]
+    assert any(g[0].get("script") == "M: Hello." for g in seen)
+    assert [f["path"] for f in flags] == [""]
+
+
+def test_solve_keeps_the_flag_when_the_reply_is_useless():
+    draft, flags = unanswered()
+    before = [dict(f) for f in flags]
+    assist.run_solve(draft, flags, lambda key, box: b"jpg", Fake(lambda *_: {"answers": [{"id": 1, "answer": "E", "sure": True}, {"id": 99, "answer": "A", "sure": True}]}))
+    assert flags == before and set(letters(draft)) == {""}

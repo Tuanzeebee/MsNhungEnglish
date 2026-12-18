@@ -78,6 +78,7 @@ type ImportBook struct {
 	CreatedBy    *int64
 	CreatedAt    time.Time
 	HeartbeatAt  *time.Time
+	Kind         string
 }
 
 type ImportDraft struct {

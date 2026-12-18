@@ -1,17 +1,20 @@
 """Builds the exam draft ({exam, sources, pages}) and its review flags from assembled groups. Pure."""
 
 LETTERS = "ABCD"
+HALVES = {"listening": (1, 100, 45), "reading": (101, 200, 75), None: (1, 200, 120)}  # first, last question, minutes
 
 
 def _box(b):
     return [b.x, b.y, b.w, b.h]
 
 
-def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, missing, answer_flags, pages):
+def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, missing, answer_flags, pages, half=None):
     """groups: assemble.Group list (images carry their stored url); answers: {n: letter};
     transcripts: {group.first: text}; missing: Vietnamese missing-file messages;
-    answer_flags: merge_answers flags ({number, kind, message}); pages: S3 keys of every page scan."""
+    answer_flags: merge_answers flags ({number, kind, message}); pages: S3 keys of every page scan;
+    half: "listening" / "reading" when groups hold only that half of the test."""
     flags, sources, sections = [], [], []
+    first_question, last_question, minutes = HALVES[half]
     seen = set()
     where = {}  # question number -> path
 
@@ -64,17 +67,17 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
     for f in answer_flags:
         if f["number"] in where:
             flag(where[f["number"]], f["kind"], f"Câu {f['number']}: {f['message']}")
-    for n in range(1, 201):
+    for n in range(first_question, last_question + 1):
         if n not in where:
             flag("", "missing_question", f"Không tách được câu {n}.")
     for message in missing:
         flag("", "missing_file", message)
 
     exam = {
-        "title": f"{book_title} – Test {test_no}",
+        "title": f"{book_title} – Test {test_no}" + (f" ({half.capitalize()})" if half else ""),
         "skill": "TOEIC",
         "level": "Trung cấp",
-        "minutes": 120,
+        "minutes": minutes,
         "cover": "blue",
         "visibility": "members",
         "published": True,

@@ -1,7 +1,19 @@
 # ocr-worker: nhập sách đề ETS
 
-`apps/ocr-worker` là một service Python chạy nền. Giáo viên tải cả thư mục sách, một file PDF cả sách hoặc một file
-`.zip` ở trang **Quản trị → Nhập đề ETS** (`/quan-tri/nhap-de`). Worker gửi ảnh trang cho **OpenAI** đọc (vì sao: ADR
+`apps/ocr-worker` là một service Python chạy nền. Ở trang **Quản trị → Nhập đề ETS** (`/quan-tri/nhap-de`), giáo viên
+chọn một trong ba loại (cột `import_books.kind`):
+
+| Loại      | File cần có                            | Bản nháp                                            |
+| --------- | -------------------------------------- | --------------------------------------------------- |
+| Reading   | File đề; đáp án nếu có                 | Câu 101–200, 75 phút                                |
+| Listening | File đề và 1 file audio; đáp án nếu có | Câu 1–100, 45 phút                                  |
+| Cả sách   | Thư mục, `.zip` hoặc PDF cả sách       | Mỗi Test 200 câu; không có audio thì chỉ có Reading |
+
+Với Reading/Listening, file không cần nằm trong thư mục `Test N`: worker lấy số Test in nhiều nhất trên các trang đề (không
+có thì theo bảng đáp án, không có nữa thì là Test 1) và gom đề, đáp án, audio về Test đó. File đề có nhiều trang mở đầu
+"TEST 0N" thì vẫn tách từng Test, và audio bị liệt kê lại vì không biết của Test nào.
+
+Worker gửi ảnh trang cho **OpenAI** đọc (vì sao: ADR
 0003), nên bắt buộc có `OPENAI_API_KEY`; không có khóa thì API trả 409 và web khoá nút tải lên.
 
 1. **Xếp file:** audio (`.mp3/.m4a/.wav`) phải nằm trong thư mục `Test N`. Mọi PDF/ảnh (`.pdf/.jpg/.jpeg/.png/.webp`)
@@ -103,6 +115,14 @@ Một Test audio ~45 phút mất khoảng 5–15 phút CPU tuỳ máy.
 
 Ngoài việc đọc sách, hai nút ở màn hình duyệt cũng dùng AI:
 
-- **AI kiểm tra**: với mỗi câu có cờ chữ chưa rõ/đáp án/số lựa chọn, worker gửi ảnh vùng câu hỏi và chữ đang có. Chữ AI sửa được áp vào câu, kèm ghi chú "AI đã sửa: …", nhưng cờ vẫn giữ để cô xem lại. AI không bao giờ đổi đáp án (ảnh không có audio/đoạn văn); nếu AI nghĩ khác thì ghi chú "AI nghĩ đáp án là X". Chỉ khi AI không sửa gì và đồng ý đáp án thì cờ "chữ chưa rõ"/số lựa chọn mới được gỡ; cờ về đáp án luôn giữ. AI trả sai số lựa chọn hoặc lỗi mạng thì giữ nguyên câu và ghi "AI chưa kiểm tra được".
+- **AI kiểm tra**: với mỗi câu có cờ chữ chưa rõ, số lựa chọn hoặc đáp án lệch (trừ Part 1–2, đề không in chữ), worker gửi ảnh vùng câu hỏi và chữ đang có. Chữ AI sửa được áp vào câu, kèm ghi chú "AI đã sửa: …", nhưng cờ vẫn giữ để cô xem lại. AI không bao giờ đổi đáp án (ảnh không có audio/đoạn văn); nếu AI nghĩ khác thì ghi chú "AI nghĩ đáp án là X". Chỉ khi AI không sửa gì và đồng ý đáp án thì cờ "chữ chưa rõ"/số lựa chọn mới được gỡ; cờ về đáp án luôn giữ. AI trả sai số lựa chọn hoặc lỗi mạng thì giữ nguyên câu và ghi "AI chưa kiểm tra được".
 - **Dịch lời giải**: với từng nhóm câu, AI viết lời giải tiếng Việt (dựa trên transcript hoặc đoạn văn và đáp án đúng) vào ô lời giải, ghi chú "Đã dịch bằng AI — cần duyệt".
-- Bước kiểm tra luôn tự chạy ngay sau khi đọc xong (thanh tiến độ đứng ở 99%), mỗi câu có cờ là một lượt gọi. Sách không có bảng đáp án thì gần như câu nào cũng có cờ, nên bước này lâu hơn.
+- **Tự giải câu thiếu đáp án:** chạy ngay sau bước trên. AI giải từ đoạn văn, transcript (không có thì lời thoại whisper nghe được) và ảnh, rồi điền đáp án. Cô thấy một cờ chung "AI đã tự giải N câu…" và một cờ riêng cho mỗi câu AI không chắc, nên đề vẫn phải có cô duyệt mới nằm trong nhóm "đã sạch". Đáp án đọc được từ bảng đáp án không bao giờ bị thay. Câu nghe không có lời thoại thì giữ cờ "Không tìm thấy đáp án".
+- Cả hai bước luôn tự chạy ngay sau khi đọc xong (thanh tiến độ đứng ở 99%).
+
+Đo ngày 2026-12-18, xoá đáp án của Test 3 và Test 6 rồi cho AI giải lại (Listening chỉ dùng lời thoại whisper):
+
+| Test | Reading đúng | Listening đúng | Câu sai mà AI không báo "không chắc" |
+| ---- | ------------ | -------------- | ------------------------------------ |
+| 3    | 96/100       | 99/100         | 164, 29                              |
+| 6    | 99/100       | 94/100         | 184, 3, 97                           |

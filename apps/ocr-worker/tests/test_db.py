@@ -213,6 +213,27 @@ def test_book_job_classifies_and_creates_drafts(conn, monkeypatch):
     assert drafts == [(3, "queued"), (4, "queued")]
 
 
+def test_a_listening_upload_needs_no_test_folders(conn, monkeypatch):
+    """Loose files "de.pdf" + "nghe.mp3": the audio used to be dropped for not sitting in a "Test N" folder."""
+    from psycopg.types.json import Jsonb
+
+    from worker import main, pipeline
+
+    page = {"index": 0, "role": "questions", "test_no": 5, "tests": [], "rotation": 0}
+    monkeypatch.setattr(pipeline, "map_book", lambda files, read, client, hb, notes: [
+        {**f, "pages": [page]} if f["kind"] == "doc" else f for f in files])
+    files = [{"path": "de.pdf", "key": "uploads/a.pdf", "size": 1, "sha256": "a"}, {"path": "nghe.mp3", "key": "uploads/b.mp3", "size": 1, "sha256": "b"}]
+    book = conn.execute("INSERT INTO import_books (title, files, kind) VALUES ('[Dữ liệu mẫu]', %s, 'listening') RETURNING id", (Jsonb(files),)).fetchone()[0]
+    assert main.run_once(conn) is True
+    saved, unrecognized = conn.execute("SELECT files, unrecognized FROM import_books WHERE id = %s", (book,)).fetchone()
+    assert [(f["kind"], f["test_no"]) for f in saved] == [("doc", 5), ("audio", 5)] and unrecognized == []
+    halves = []
+    monkeypatch.setattr(pipeline, "run", lambda *a, half=None, **kw: halves.append(half) or (
+        {"exam": {"title": "T", "sections": []}, "sources": [], "pages": []}, [], pipeline.Stats()))
+    assert main.run_once(conn) is True
+    assert halves == ["listening"]
+
+
 def test_auto_check_out_of_quota_still_finishes_the_draft(conn, monkeypatch):
     from datetime import datetime, timezone
 
@@ -222,7 +243,7 @@ def test_auto_check_out_of_quota_still_finishes_the_draft(conn, monkeypatch):
         raise llm.QuotaExhausted(datetime.now(timezone.utc))
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
-    monkeypatch.setattr(pipeline, "run", lambda *a, **kw: ({"exam": {"title": "T", "sections": []}, "sources": [], "pages": []}, [], None))
+    monkeypatch.setattr(pipeline, "run", lambda *a, **kw: ({"exam": {"title": "T", "sections": []}, "sources": [], "pages": []}, [], pipeline.Stats()))
     monkeypatch.setattr(assist, "run_fix", no_quota)
     book = conn.execute("INSERT INTO import_books (title, status, files, auto_ai) VALUES ('[Dữ liệu mẫu]', 'ready', '[]', true) RETURNING id").fetchone()[0]
     d = conn.execute("INSERT INTO import_drafts (book_id, test_no) VALUES (%s, 3) RETURNING id", (book,)).fetchone()[0]
@@ -230,6 +251,31 @@ def test_auto_check_out_of_quota_still_finishes_the_draft(conn, monkeypatch):
     status, notes = conn.execute("SELECT status, notes FROM import_drafts WHERE id = %s", (d,)).fetchone()
     assert status == "ready"
     assert notes == [{"path": "", "text": "AI chưa tự kiểm tra được vì hết lượt; cô bấm \"AI kiểm tra\" sau."}]
+
+
+def test_a_test_without_a_key_comes_out_solved_with_one_line_to_approve(conn, monkeypatch):
+    from worker import main, pipeline
+
+    class Solver:
+        def call(self, kind, parts, schema, version=1, check=None):
+            assert kind == "solve"
+            return {"answers": [{"id": 1, "answer": "C", "sure": True}]}
+
+    question = {"prompt": "A ___", "explanation": "", "options": [{"content": c, "is_correct": False} for c in "wxyz"]}
+    draft = {"exam": {"title": "T", "sections": [{"part": 5, "questions": [question]}]}, "sources": [], "pages": []}
+    flags = [{"path": "sections[0].questions[0]", "kind": "answer_missing", "message": "Câu 101: Không tìm thấy đáp án"},
+             {"path": "", "kind": "missing_file", "message": pipeline.NO_KEY.format(3)}]
+    stats = pipeline.Stats(notes=["Không có audio."])
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(pipeline, "run", lambda *a, **kw: (draft, flags, stats))
+    monkeypatch.setattr(main, "client", Solver)
+    book = conn.execute("INSERT INTO import_books (title, status, files, auto_ai) VALUES ('[Dữ liệu mẫu]', 'ready', '[]', true) RETURNING id").fetchone()[0]
+    d = conn.execute("INSERT INTO import_drafts (book_id, test_no) VALUES (%s, 3) RETURNING id", (book,)).fetchone()[0]
+    assert main.run_once(conn) is True
+    status, saved, left, notes = conn.execute("SELECT status, draft, flags, notes FROM import_drafts WHERE id = %s", (d,)).fetchone()
+    assert status == "ready" and [f["path"] for f in left] == [""] and "AI đã tự giải 1 câu" in left[0]["message"]
+    assert [o["is_correct"] for o in saved["exam"]["sections"][0]["questions"][0]["options"]] == [False, False, True, False]
+    assert {"path": "", "text": "Không có audio."} in notes
 
 
 def test_a_book_imported_by_the_old_ocr_asks_for_a_new_upload(conn):

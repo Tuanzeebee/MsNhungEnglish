@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +44,7 @@ type FileRef struct {
 
 type CreateInput struct {
 	Title  string    `json:"title"`
+	Kind   string    `json:"kind"` // book (default) | reading | listening
 	AutoAI bool      `json:"auto_ai"`
 	Files  []FileRef `json:"files"`
 }
@@ -50,6 +52,7 @@ type CreateInput struct {
 type Book struct {
 	ID           int64           `json:"id"`
 	Title        string          `json:"title"`
+	Kind         string          `json:"kind"`
 	Status       string          `json:"status"`
 	AutoAI       bool            `json:"auto_ai"`
 	Files        json.RawMessage `json:"files"`
@@ -101,6 +104,12 @@ func (in *CreateInput) validate() ValidationErrors {
 	if n := len([]rune(in.Title)); n == 0 || n > 200 {
 		errs["title"] = "Tên sách cần từ 1 đến 200 ký tự."
 	}
+	if in.Kind == "" {
+		in.Kind = "book"
+	}
+	if !slices.Contains([]string{"book", "reading", "listening"}, in.Kind) {
+		errs["kind"] = "Loại đề phải là book, reading hoặc listening."
+	}
 	if len(in.Files) == 0 || len(in.Files) > maxFiles {
 		errs["files"] = fmt.Sprintf("Cần từ 1 đến %d file.", maxFiles)
 	}
@@ -129,7 +138,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput, createdBy int64) (
 	if err != nil {
 		return Book{}, err
 	}
-	b, err := s.q.CreateImportBook(ctx, store.CreateImportBookParams{Title: in.Title, AutoAi: in.AutoAI, Files: files, CreatedBy: &createdBy})
+	b, err := s.q.CreateImportBook(ctx, store.CreateImportBookParams{Title: in.Title, Kind: in.Kind, AutoAi: in.AutoAI, Files: files, CreatedBy: &createdBy})
 	if err != nil {
 		return Book{}, err
 	}
@@ -375,7 +384,7 @@ func asIndex(v any) (int, bool) {
 }
 
 func toBook(b store.ImportBook) Book {
-	return Book{ID: b.ID, Title: b.Title, Status: b.Status, AutoAI: b.AutoAi, Files: b.Files, Unrecognized: b.Unrecognized, Error: b.Error, CreatedAt: b.CreatedAt}
+	return Book{ID: b.ID, Title: b.Title, Kind: b.Kind, Status: b.Status, AutoAI: b.AutoAi, Files: b.Files, Unrecognized: b.Unrecognized, Error: b.Error, CreatedAt: b.CreatedAt}
 }
 
 func notFound(err error) error {

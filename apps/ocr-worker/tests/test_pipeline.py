@@ -8,6 +8,7 @@ cv2 = pytest.importorskip("cv2")  # Docker-only, like the pipeline itself
 import numpy as np  # noqa: E402
 
 from worker import llm, pipeline  # noqa: E402
+from worker.markers import Word  # noqa: E402
 
 
 def png(w=200, h=300):
@@ -82,7 +83,7 @@ def test_run_reads_pages_of_this_test():
     assert section["image_urls"] == ["https://cdn.example.com/crops/3-1.jpg"]
     assert draft["pages"] == ["imports/x/pages/3-0.jpg"]
     assert stats.key == {147: "C"}
-    assert "Thiếu file audio (.mp3)." in {f["message"] for f in flags if f["kind"] == "missing_file"}
+    assert any("không có file audio" in n for n in stats.notes) and not any("audio" in f["message"] for f in flags)
 
 
 def test_run_drops_conflicting_answer_cells():
@@ -131,7 +132,7 @@ def test_run_skips_book_pages_when_the_test_folder_has_every_printed_question():
 
 def test_run_reads_book_pages_for_what_the_folder_lacks():
     files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)]), doc("Book/LC.png", 0, [page(0, "questions", 3)])]
-    client = Fake({"questions": all_questions(range(101, 201))})
+    client = Fake({"questions": all_questions(range(101, 200))})  # 200 is missing
     draft, _, _, _ = run(files, client)
     assert client.kinds == ["questions", "questions"]
     assert len(draft["pages"]) == 2
@@ -184,3 +185,56 @@ def test_huge_scans_are_scaled_down_before_they_are_sent():
     pipeline.run(3, "[Dữ liệu mẫu]", files, lambda f: png(6000, 8000), lambda name, data: (name, name), audio_url=None,
                  client=Sized({"questions": {"questions": [], "blocks": []}}))
     assert "3000 pixels wide and 4000 pixels high" in seen[0]
+
+
+AUDIO = {"path": "Test 3/a.mp3", "key": "a", "kind": "audio", "test_no": 3}
+
+
+def test_run_without_audio_makes_a_reading_exam():
+    """Nobody can take the listening half without its audio: the rest must still be publishable."""
+    files = [doc("de.png", 3, [page(0, "questions", 3)])]
+    draft, flags, stats, _ = run(files, Fake({"questions": all_questions(range(32, 201))}))
+    exam = draft["exam"]
+    assert {s["part"] for s in exam["sections"]} == {5, 6, 7} and sum(len(s["questions"]) for s in exam["sections"]) == 100
+    assert exam["minutes"] == 75 and exam["title"].endswith("(Reading)")
+    assert not [f for f in flags if f["kind"] == "missing_question"]
+    assert len(stats.notes) == 1
+
+
+def test_run_keeps_listening_pages_without_audio_when_there_is_nothing_else():
+    draft, flags, stats, _ = run([doc("lc.png", 3, [page(0, "questions", 3)])], Fake({"questions": all_questions(range(32, 101))}))
+    assert len([q for s in draft["exam"]["sections"] for q in s["questions"]]) == 100 and stats.notes == []
+    assert "Thiếu file audio (.mp3)." in {f["message"] for f in flags}
+
+
+def test_run_reports_what_whisper_heard_for_each_group():
+    words = [Word(w, i * 1000, i * 1000 + 500) for i, w in enumerate("Number 7. Where is it? Number 8. Who called? Questions 32 through 34 refer. Hello.".split())]
+    files = [doc("de.png", 3, [page(0, "questions", 3)]), AUDIO]
+    draft, _, stats, _ = run(files, Fake({"questions": all_questions(range(32, 201))}), transcribe=lambda mp3, beat: words)
+    sections = draft["exam"]["sections"]
+    assert stats.heard[6] == "Number 7. Where is it?" and stats.heard[7].startswith("Number 8. Who called?")
+    group = next(i for i, s in enumerate(sections) if s["part"] == 3)
+    assert stats.heard[group] == "Questions 32 through 34 refer. Hello."
+    assert stats.heard[8] == stats.heard[7]  # no mark of its own: it was said somewhere in the group before it
+    assert sections[6]["transcript"] == ""  # a hearing, not the printed script
+
+
+def test_run_listening_only_leaves_the_reading_half_out():
+    files = [doc("de.png", 3, [page(0, "questions", 3)]), AUDIO]
+    draft, flags, stats, _ = run(files, Fake({"questions": all_questions(range(32, 201))}), half="listening")
+    exam = draft["exam"]
+    assert {s["part"] for s in exam["sections"]} == {1, 2, 3, 4} and sum(len(s["questions"]) for s in exam["sections"]) == 100
+    assert exam["minutes"] == 45 and exam["title"].endswith("(Listening)") and stats.notes == []
+    assert not [f for f in flags if f["kind"] == "missing_question" or "Reading" in f["message"]]
+
+
+def test_run_reading_only_ignores_the_audio():
+    files = [doc("de.png", 3, [page(0, "questions", 3)]), AUDIO]
+    draft, _, stats, _ = run(files, Fake({"questions": all_questions(range(32, 201))}), half="reading", transcribe=lambda *_: pytest.fail("no listening"))
+    assert draft["exam"]["minutes"] == 75 and {s["part"] for s in draft["exam"]["sections"]} == {5, 6, 7} and stats.notes == []
+
+
+def test_run_says_so_when_the_chosen_half_is_not_in_the_file():
+    files = [doc("de.png", 3, [page(0, "questions", 3)]), AUDIO]
+    _, flags, _, _ = run(files, Fake({"questions": all_questions(range(101, 201))}), half="listening")
+    assert any("Không tìm thấy câu Listening" in f["message"] for f in flags)
