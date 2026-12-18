@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import { BookOverview } from './BookOverview';
 
 export const metadata: Metadata = { title: 'Sách đề ETS' };
+// AdminShell renders this page only after it knows the user is staff, so prerender can't see it.
+export const instant = false;
 
 export default function Page({ params }: PageProps<'/quan-tri/nhap-de/[id]'>) {
   return (
