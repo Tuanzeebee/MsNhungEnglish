@@ -13,7 +13,7 @@ from datetime import timedelta, timezone
 
 import psycopg
 
-from worker import db, gemini, llm, s3
+from worker import assist, db, llm, s3
 from worker.classify import classify, fold, is_junk, useful
 
 log = logging.getLogger("ocr-worker")
@@ -22,14 +22,14 @@ _client = None
 
 
 def client():
-    """Gemini client whose replies are cached in S3: a retried or deferred job pays only for new pages."""
+    """AI client whose replies are cached in S3: a retried or deferred job pays only for new pages."""
     global _client
     if _client is None:
 
         def cache_get(key):
             try:
                 return json.loads(s3.get(f"imports/cache/{key}.json"))
-            except Exception:  # missing (the usual case) or unreadable: ask Gemini
+            except Exception:  # missing (the usual case) or unreadable: ask the model
                 return None
 
         def cache_put(key, value):
@@ -119,7 +119,7 @@ def process_book(conn, book):
 
 
 def crop_jpeg(page_key, box):
-    """JPEG of box [x, y, w, h] on a stored page scan (what Gemini is shown for one question)."""
+    """JPEG of box [x, y, w, h] on a stored page scan (what the model is shown for one question)."""
     import cv2
     import numpy as np
 
@@ -130,7 +130,7 @@ def crop_jpeg(page_key, box):
     return pages.jpeg(crops.crop(img, Box(0, *box)), quality=90)
 
 
-def process_gemini(conn, job):
+def process_ai(conn, job):
     draft, flags, notes = job["draft"], list(job["flags"] or []), list(job["notes"] or [])
     done = [0]
 
@@ -138,10 +138,10 @@ def process_gemini(conn, job):
         done[0] += 1
         db.heartbeat(conn, job["id"], min(99, done[0]))
 
-    if job["gemini_action"] == "translate":
-        gemini.run_translate(draft, notes, client(), tick=tick)
+    if job["ai_action"] == "translate":
+        assist.run_translate(draft, notes, client(), tick=tick)
     else:
-        gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=tick)
+        assist.run_fix(draft, flags, notes, crop_jpeg, client(), tick=tick)
     db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
@@ -149,12 +149,12 @@ def process_draft(conn, job):
     from worker import pipeline  # heavy imports (OpenCV, PyMuPDF, whisper) only where pages are read
     from worker.audio import transcribe_words
 
-    if job["status"] == "gemini_running":
-        return process_gemini(conn, job)
+    if job["status"] == "ai_running":
+        return process_ai(conn, job)
     book = db.get_book(conn, job["book_id"])
     files = files_for(book, job["test_no"])
     if any(f["kind"] not in ("doc", "audio") for f in files):  # sorted by the OCR worker: no page map
-        db.fail_draft(conn, job["id"], "Sách này được nhập bằng bản cũ (đọc chữ OCR). Cô hãy tải lại sách để Gemini đọc.")
+        db.fail_draft(conn, job["id"], "Sách này được nhập bằng bản cũ (đọc chữ OCR). Cô hãy tải lại sách để AI đọc.")
         return
     prefix = f"imports/{book['id']}-{secrets.token_hex(6)}"
 
@@ -173,11 +173,11 @@ def process_draft(conn, job):
         transcribe=transcribe_words,
     )
     notes = []
-    if book.get("auto_gemini") and os.environ.get("OPENAI_API_KEY") and draft:
+    if book.get("auto_ai") and os.environ.get("OPENAI_API_KEY") and draft:
         try:
-            gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
+            assist.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
         except llm.QuotaExhausted:  # the reading is done: hand it over rather than wait for the optional check
-            notes.append({"path": "", "text": 'Gemini chưa tự kiểm tra được vì hết lượt; cô bấm "Gemini kiểm tra" sau.'})
+            notes.append({"path": "", "text": 'AI chưa tự kiểm tra được vì hết lượt; cô bấm "AI kiểm tra" sau.'})
     db.finish_draft(conn, job["id"], draft, flags, notes)
 
 
@@ -188,7 +188,7 @@ def run_once(conn):
         try:
             process_book(conn, book)
         except llm.QuotaExhausted as e:
-            log.info("book %s: Gemini quota, back at %s", book["id"], e.retry_at)
+            log.info("book %s put off (%s) until %s", book["id"], e.reason, e.retry_at)
             db.defer_book(conn, book["id"], e.retry_at, quota_message(e))
         except Exception:
             log.error("book %s failed:\n%s", book["id"], traceback.format_exc())
@@ -199,7 +199,7 @@ def run_once(conn):
         try:
             process_draft(conn, job)
         except llm.QuotaExhausted as e:
-            log.info("draft %s: Gemini quota, back at %s", job["id"], e.retry_at)
+            log.info("draft %s put off (%s) until %s", job["id"], e.reason, e.retry_at)
             db.defer_draft(conn, job["id"], e.retry_at, quota_message(e))
         except db.JobLost:
             log.info("draft %s is no longer running here (reclaimed, retried or published): dropped", job["id"])

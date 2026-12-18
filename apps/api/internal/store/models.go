@@ -71,7 +71,7 @@ type ImportBook struct {
 	ID           int64
 	Title        string
 	Status       string
-	AutoGemini   bool
+	AutoAi       bool
 	Files        []byte
 	Unrecognized []byte
 	Error        *string
@@ -81,19 +81,19 @@ type ImportBook struct {
 }
 
 type ImportDraft struct {
-	ID           int64
-	BookID       int64
-	TestNo       int32
-	Status       string
-	GeminiAction *string
-	Progress     int32
-	Draft        []byte
-	Flags        []byte
-	Notes        []byte
-	Error        *string
-	HeartbeatAt  *time.Time
-	ExamID       *int64
-	UpdatedAt    time.Time
+	ID          int64
+	BookID      int64
+	TestNo      int32
+	Status      string
+	AiAction    *string
+	Progress    int32
+	Draft       []byte
+	Flags       []byte
+	Notes       []byte
+	Error       *string
+	HeartbeatAt *time.Time
+	ExamID      *int64
+	UpdatedAt   time.Time
 }
 
 type Lead struct {

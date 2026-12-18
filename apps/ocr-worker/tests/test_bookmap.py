@@ -76,12 +76,12 @@ def test_tests_of():
     assert bookmap.tests_of(files) == {1, 2, 3, 5}
 
 
-def test_map_pages_skips_a_batch_gemini_cannot_answer():
+def test_map_pages_skips_a_batch_the_model_cannot_answer():
     replies = [{"pages": [{"page": 1, "role": "divider", "test_no": 1}]}, {"oops": True}]
     notes = []
     out = bookmap.map_pages([b"jpg"] * 25, FakeClient(replies), notes)
     assert out[0]["role"] == "divider" and all(p["role"] == "skip" for p in out[20:])
-    assert notes == ["Gemini không xem được trang 21–25; các trang này bị bỏ qua."]
+    assert notes == ["AI không xem được trang 21–25; các trang này bị bỏ qua."]
 
 
 def test_assign_tests_unread_divider_follows_the_previous_one():
@@ -97,6 +97,6 @@ def test_assign_tests_notes_a_divider_it_cannot_number():
 
 
 def test_assign_tests_ignores_a_stray_number_before_the_first_divider():
-    # a directions page Gemini tagged "TEST 15" must not create a Test 15
+    # a directions page the model tagged "TEST 15" must not create a Test 15
     pages = [page("questions", 15), page("questions", 1), page("divider", 1), page("questions")]
     assert numbers(bookmap.assign_tests(pages, 0)) == [None, 1, 1, 1]

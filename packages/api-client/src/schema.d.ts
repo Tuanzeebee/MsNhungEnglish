@@ -435,7 +435,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/import-drafts/{id}/gemini": {
+    "/v1/import-drafts/{id}/ai": {
         parameters: {
             query?: never;
             header?: never;
@@ -446,8 +446,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Nhờ Gemini sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có GEMINI_API_KEY) */
-        post: operations["geminiImportDraft"];
+        /** Nhờ AI sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có OPENAI_API_KEY) */
+        post: operations["aiImportDraft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -827,7 +827,7 @@ export interface components {
             kind?: string;
             /** @description Do worker điền (0 = dùng chung cả sách) */
             test_no?: number;
-            /** @description Do worker điền (chỉ file doc): bản đồ trang do Gemini đọc */
+            /** @description Do worker điền (chỉ file doc): bản đồ trang do AI đọc */
             pages?: {
                 /** @description Vị trí trang trong file (trang quét ngang được tách đôi) */
                 index?: number;
@@ -844,7 +844,7 @@ export interface components {
         ImportCreate: {
             title: string;
             /** @default false */
-            auto_gemini: boolean;
+            auto_ai: boolean;
             files: {
                 path: string;
                 key: string;
@@ -855,13 +855,13 @@ export interface components {
         /** @enum {string} */
         ImportStatus: "queued" | "running" | "ready" | "failed";
         /** @enum {string} */
-        ImportDraftStatus: "queued" | "running" | "ready" | "failed" | "gemini_queued" | "gemini_running" | "published";
+        ImportDraftStatus: "queued" | "running" | "ready" | "failed" | "ai_queued" | "ai_running" | "published";
         ImportBook: {
             /** Format: int64 */
             id: number;
             title: string;
             status: components["schemas"]["ImportStatus"];
-            auto_gemini: boolean;
+            auto_ai: boolean;
             files: components["schemas"]["ImportFile"][];
             /** @description Đường dẫn file không phân loại được */
             unrecognized: string[];
@@ -872,8 +872,8 @@ export interface components {
             drafts?: components["schemas"]["ImportDraftSummary"][];
         };
         ImportList: {
-            /** @description false khi chưa có GEMINI_API_KEY: ẩn mọi nút AI */
-            gemini_enabled: boolean;
+            /** @description false khi chưa có OPENAI_API_KEY: ẩn mọi nút AI */
+            ai_enabled: boolean;
             books: components["schemas"]["ImportBook"][];
         };
         ImportDraftSummary: {
@@ -927,7 +927,7 @@ export interface components {
             /** @description page_base_url + sources[].page_key = URL ảnh trang gốc */
             page_base_url: string;
             /** @description false: ẩn các nút AI */
-            gemini_enabled: boolean;
+            ai_enabled: boolean;
             test_no: number;
             status: components["schemas"]["ImportDraftStatus"];
             draft: components["schemas"]["ImportDraftContent"] | null;
@@ -1640,7 +1640,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Chưa cấu hình Gemini (GEMINI_API_KEY); worker cần Gemini để đọc sách */
+            /** @description Chưa cấu hình AI (OPENAI_API_KEY); worker cần AI để đọc sách */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1786,7 +1786,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    geminiImportDraft: {
+    aiImportDraft: {
         parameters: {
             query?: never;
             header?: never;

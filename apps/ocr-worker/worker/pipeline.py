@@ -1,4 +1,4 @@
-"""ETS book → page map (book job) and one test → exam draft (draft job), read by Gemini. I/O is passed in
+"""ETS book → page map (book job) and one test → exam draft (draft job), read by the AI model. I/O is passed in
 so scripts/accuracy.py can run it on a local folder without the database or S3. Docker-only (OpenCV)."""
 
 import logging
@@ -108,7 +108,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
                 except ValueError:  # an unusable reply for one page: the rest of the test still counts
                     job = jobs[pid]
                     log.exception("test %s: page %s of %s unreadable", test_no, job.index + 1, job.file["path"])
-                    missing.append(f"Gemini không đọc được trang {job.index + 1} của {job.file['path']}; cô nhập tay phần này.")
+                    missing.append(f"AI không đọc được trang {job.index + 1} của {job.file['path']}; cô nhập tay phần này.")
                 except Exception:  # quota, call cap, network: stop the whole test (the cache keeps what was read)
                     for other in futures:
                         other.cancel()

@@ -201,7 +201,7 @@ export function DraftReview({ id }: { id: number }) {
     run('retry', async () => {
       if (
         !window.confirm(
-          'Đọc lại sẽ bỏ mọi chỉnh sửa trên bản nháp này (trang đã đọc không tốn thêm lượt Gemini). Tiếp tục?',
+          'Đọc lại sẽ bỏ mọi chỉnh sửa trên bản nháp này (trang đã đọc không tốn thêm lượt AI). Tiếp tục?',
         )
       )
         return;
@@ -210,10 +210,10 @@ export function DraftReview({ id }: { id: number }) {
       apply(d);
     });
 
-  const gemini = (action: 'fix' | 'translate') =>
-    run('gemini', async () => {
+  const askAi = (action: 'fix' | 'translate') =>
+    run('ai', async () => {
       if (dirty && !(await save())) return;
-      const { data: d, error } = await browserApi.POST('/v1/import-drafts/{id}/gemini', {
+      const { data: d, error } = await browserApi.POST('/v1/import-drafts/{id}/ai', {
         ...path,
         body: { action },
       });
@@ -419,7 +419,7 @@ export function DraftReview({ id }: { id: number }) {
 
                 {s.passage != null && (
                   <label className="block text-[13px] text-body">
-                    Đoạn văn (Gemini đọc)
+                    Đoạn văn (AI đọc)
                     <textarea
                       className={`${field} mt-1`}
                       rows={6}
@@ -545,20 +545,20 @@ export function DraftReview({ id }: { id: number }) {
           >
             {showAll ? 'Chỉ câu bị đánh dấu' : 'Xem tất cả câu'}
           </button>
-          {data.gemini_enabled && editable && (
+          {data.ai_enabled && editable && (
             <>
               <button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => gemini('fix')}
+                onClick={() => askAi('fix')}
                 className={`${btn} bg-tint-blue text-brand`}
               >
-                Gemini kiểm tra
+                AI kiểm tra
               </button>
               <button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => gemini('translate')}
+                onClick={() => askAi('translate')}
                 className={`${btn} bg-tint-blue text-brand`}
               >
                 Dịch lời giải

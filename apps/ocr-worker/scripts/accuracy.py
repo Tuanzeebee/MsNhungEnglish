@@ -1,9 +1,9 @@
-"""Reads a local ETS book folder with Gemini (no database, no S3) and prints per-test accuracy.
+"""Reads a local ETS book folder with the AI model (no database, no S3) and prints per-test accuracy.
 
     python -m scripts.accuracy /book [test numbers...] [--out DIR] [--cache DIR] [--max-calls N] [--audio]
 
-Only the wanted tests' folders and the book-wide files are mapped and read. --cache keeps every Gemini reply
-as JSON so a rerun costs no calls; --max-calls stops after N real requests (the free tier is small).
+Only the wanted tests' folders and the book-wide files are mapped and read. --cache keeps every reply
+as JSON so a rerun costs no calls; --max-calls stops after N real requests (every call costs money).
 --out writes each test's draft JSON and crops there, for a look by hand. --audio also transcribes the test
 audio with whisper and reports the audio marks found. Run it on the real ETS folder on a dev machine only;
 never commit its output (copyrighted material)."""
@@ -89,7 +89,7 @@ def main(argv):
             report(test_no, title, [f for f in placed if f["test_no"] in (0, test_no)], client, out, transcribe)
     except (llm.CallCapReached, llm.QuotaExhausted) as e:
         print(f"\nstopped: {e}. Rerun with the same --cache to go on where it stopped.")
-    print(f"\nGemini calls made: {client.calls}")
+    print(f"\nAI calls made: {client.calls} ({client.model}); tokens billed: {client.tokens['input']} in, {client.tokens['output']} out")
 
 
 def report(test_no, title, mine, client, out, transcribe):

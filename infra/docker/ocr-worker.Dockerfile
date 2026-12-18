@@ -1,4 +1,4 @@
-# Import worker (dev and prod): reads ETS books with Gemini, audio marks with whisper. Build from the repo root:
+# Import worker (dev and prod): reads ETS books with an AI model (OpenAI), audio marks with whisper. Build from the repo root:
 #   docker build -f infra/docker/ocr-worker.Dockerfile -t msnhung-ocr-worker .
 FROM python:3.12-slim
 

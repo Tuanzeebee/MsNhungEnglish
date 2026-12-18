@@ -48,8 +48,8 @@ export function ImportUpload() {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [title, setTitle] = useState('');
-  const [autoGemini, setAutoGemini] = useState(false);
-  const [gemini, setGemini] = useState<boolean | null>(null); // null until GET /v1/imports answers
+  const [autoAi, setAutoAi] = useState(false);
+  const [ai, setAi] = useState<boolean | null>(null); // null until GET /v1/imports answers
   const [books, setBooks] = useState<Schemas['ImportBook'][]>([]);
   const [sent, setSent] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ export function ImportUpload() {
   useEffect(() => {
     browserApi.GET('/v1/imports').then(({ data }) => {
       if (!data) return;
-      setGemini(data.gemini_enabled);
+      setAi(data.ai_enabled);
       setBooks(data.books);
     });
   }, []);
@@ -107,7 +107,7 @@ export function ImportUpload() {
       refs.push({ path: pathOf(f), key: data.key, size: f.size });
     }
     const { data, error } = await browserApi.POST('/v1/imports', {
-      body: { title: title.trim(), auto_gemini: !!gemini && autoGemini, files: refs },
+      body: { title: title.trim(), auto_ai: !!ai && autoAi, files: refs },
     });
     if (!data) {
       setBusy(false);
@@ -123,13 +123,13 @@ export function ImportUpload() {
       <h1 className="text-[26px] font-extrabold text-brand-ink">Nhập sách đề ETS</h1>
       <p className="mt-1 text-[14px] text-body max-w-[720px]">
         Chọn cả thư mục sách (gồm các thư mục Test 1, Test 2…), một file PDF cả sách hoặc một file
-        .zip. Gemini xem từng trang, tìm các Test và tạo bản nháp đề 200 câu. Cô chỉ cần xem lại
-        những chỗ được đánh dấu.
+        .zip. AI xem từng trang, tìm các Test và tạo bản nháp đề 200 câu. Cô chỉ cần xem lại những
+        chỗ được đánh dấu.
       </p>
-      {gemini === false && (
+      {ai === false && (
         <p className="mt-4 text-[14px] text-red-600 max-w-[720px]" role="alert">
-          Chưa cấu hình Gemini (GEMINI_API_KEY) nên chưa nhập sách được. Nhờ kỹ thuật thêm khóa vào
-          file .env của máy chủ rồi tải lại trang này.
+          Chưa cấu hình AI (OPENAI_API_KEY) nên chưa nhập sách được. Nhờ kỹ thuật thêm khóa vào file
+          .env của máy chủ rồi tải lại trang này.
         </p>
       )}
 
@@ -142,7 +142,7 @@ export function ImportUpload() {
               type="file"
               multiple
               className="sr-only"
-              disabled={busy || !gemini}
+              disabled={busy || !ai}
               ref={(el) => el?.setAttribute('webkitdirectory', '')}
               onChange={(e) => pick(e.target.files)}
             />
@@ -156,7 +156,7 @@ export function ImportUpload() {
               type="file"
               accept=".zip,.pdf,application/zip,application/pdf"
               className="sr-only"
-              disabled={busy || !gemini}
+              disabled={busy || !ai}
               onChange={(e) => pick(e.target.files)}
             />
           </label>
@@ -183,15 +183,15 @@ export function ImportUpload() {
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            {gemini && (
+            {ai && (
               <label className="mt-3 flex items-center gap-2 text-[14px] text-brand-ink">
                 <input
                   type="checkbox"
-                  checked={autoGemini}
+                  checked={autoAi}
                   disabled={busy}
-                  onChange={(e) => setAutoGemini(e.target.checked)}
+                  onChange={(e) => setAutoAi(e.target.checked)}
                 />
-                Tự nhờ Gemini sửa các chỗ nghi ngờ
+                Tự nhờ AI sửa các chỗ nghi ngờ
               </label>
             )}
             {busy && (
@@ -213,7 +213,7 @@ export function ImportUpload() {
             <button
               type="button"
               onClick={start}
-              disabled={busy || !title.trim() || !gemini}
+              disabled={busy || !title.trim() || !ai}
               className="mt-5 h-11 px-6 rounded-md bg-brand text-white font-bold text-[15px] disabled:opacity-50"
             >
               {busy ? 'Đang tải lên…' : 'Tải lên'}

@@ -1,5 +1,5 @@
 """Page map of each uploaded PDF/image: what every page is (questions, transcript, answer grid, divider,
-skip) and which Test it belongs to. Gemini looks at small thumbnails in batches; assign_tests applies the
+skip) and which Test it belongs to. The model looks at small thumbnails in batches; assign_tests applies the
 rules that make its answer trustworthy. Pure apart from client.call."""
 
 from worker import llm
@@ -50,7 +50,7 @@ def _check(reply):
 
 def map_pages(thumbs, client, notes=None):
     """thumbs: JPEG bytes of every page, in order -> [{index, role, test_no, tests, rotation}]. A batch
-    Gemini cannot answer is skipped (its pages become skip) and noted in notes, if given."""
+    the model cannot answer is skipped (its pages become skip) and noted in notes, if given."""
     out = []
     for start in range(0, len(thumbs), BATCH):
         batch = thumbs[start : start + BATCH]
@@ -63,7 +63,7 @@ def map_pages(thumbs, client, notes=None):
         except ValueError:
             reply = []
             if notes is not None:
-                notes.append(f"Gemini không xem được trang {start + 1}–{start + len(batch)}; các trang này bị bỏ qua.")
+                notes.append(f"AI không xem được trang {start + 1}–{start + len(batch)}; các trang này bị bỏ qua.")
         for p in reply:
             if isinstance(p, dict) and isinstance(p.get("page"), int) and p.get("role") in ROLES:
                 got.setdefault(p["page"], p)
@@ -75,7 +75,7 @@ def assign_tests(pages, folder_test, notes=None):
     """Final test_no of each page (None = not part of one Test). A file in a "Test N" folder belongs to N.
     Otherwise a divider sets the current Test until the next one (an unread divider number follows the
     previous divider); before the first divider the number printed on the page counts only if no divider
-    contradicts it (Gemini misreads numbers on other pages more often than on dividers)."""
+    contradicts it (the model misreads numbers on other pages more often than on dividers)."""
     dividers = {p["test_no"] for p in pages if p["role"] == "divider" and p.get("test_no")}
     has_dividers = any(p["role"] == "divider" for p in pages)
     out, current, seen_divider = [], None, False

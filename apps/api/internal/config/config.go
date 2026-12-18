@@ -21,9 +21,9 @@ type Config struct {
 	S3           S3
 	SMTP         SMTP
 	Seed         Seed
-	// GeminiEnabled: GEMINI_API_KEY is set. Only the ocr-worker calls Gemini; the API just shows or
-	// hides the AI buttons.
-	GeminiEnabled bool
+	// AIEnabled: OPENAI_API_KEY is set. Only the ocr-worker calls the model; the API just refuses imports
+	// and hides the AI buttons without it.
+	AIEnabled bool
 }
 
 type S3 struct {
@@ -62,7 +62,7 @@ func Load() (Config, error) {
 			PublicURL: env("S3_PUBLIC_URL", "http://localhost:9000/msnhung"),
 			UseSSL:    boolean("S3_USE_SSL", false),
 		},
-		GeminiEnabled: os.Getenv("GEMINI_API_KEY") != "",
+		AIEnabled: os.Getenv("OPENAI_API_KEY") != "",
 		SMTP: SMTP{
 			Host:         os.Getenv("SMTP_HOST"),
 			Port:         env("SMTP_PORT", "1025"),

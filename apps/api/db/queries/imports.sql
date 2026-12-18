@@ -1,6 +1,6 @@
 -- name: CreateImportBook :one
-INSERT INTO import_books (title, auto_gemini, files, created_by)
-VALUES (@title, @auto_gemini, @files, @created_by)
+INSERT INTO import_books (title, auto_ai, files, created_by)
+VALUES (@title, @auto_ai, @files, @created_by)
 RETURNING *;
 
 -- name: ListImportBooks :many
@@ -30,12 +30,12 @@ UPDATE import_drafts SET draft = @draft, updated_at = now()
 WHERE id = @id AND status IN ('ready', 'failed');
 
 -- name: RetryImportDraft :execrows
-UPDATE import_drafts SET status = 'queued', progress = 0, error = NULL, gemini_action = NULL,
+UPDATE import_drafts SET status = 'queued', progress = 0, error = NULL, ai_action = NULL,
   heartbeat_at = NULL, updated_at = now()
 WHERE id = $1 AND status IN ('ready', 'failed');
 
--- name: QueueGemini :execrows
-UPDATE import_drafts SET status = 'gemini_queued', gemini_action = @action, error = NULL, updated_at = now()
+-- name: QueueAI :execrows
+UPDATE import_drafts SET status = 'ai_queued', ai_action = @action, error = NULL, updated_at = now()
 WHERE id = @id AND status = 'ready';
 
 -- name: ClaimPublish :execrows

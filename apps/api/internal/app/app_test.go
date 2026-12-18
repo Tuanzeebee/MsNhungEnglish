@@ -23,7 +23,7 @@ import (
 
 // Integration tests against a real Postgres. They need TEST_DATABASE_URL (make dev creates the
 // msnhung_test database) and skip otherwise. The database is wiped at the start.
-// setup builds the app on a freshly migrated test database; opts adjust the config (e.g. withGemini).
+// setup builds the app on a freshly migrated test database; opts adjust the config (e.g. withAI).
 func setup(t *testing.T, opts ...func(*config.Config)) (*App, *httptest.Server) {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")

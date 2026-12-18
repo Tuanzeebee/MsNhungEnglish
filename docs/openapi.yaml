@@ -463,7 +463,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: Chưa cấu hình Gemini (GEMINI_API_KEY); worker cần Gemini để đọc sách
+          description: Chưa cấu hình AI (OPENAI_API_KEY); worker cần AI để đọc sách
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -553,12 +553,12 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /v1/import-drafts/{id}/gemini:
+  /v1/import-drafts/{id}/ai:
     parameters: [{ $ref: '#/components/parameters/ID' }]
     post:
       tags: [imports]
-      operationId: geminiImportDraft
-      summary: Nhờ Gemini sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có GEMINI_API_KEY)
+      operationId: aiImportDraft
+      summary: Nhờ AI sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có OPENAI_API_KEY)
       requestBody:
         required: true
         content:
@@ -1212,7 +1212,7 @@ components:
         test_no: { type: integer, description: 'Do worker điền (0 = dùng chung cả sách)' }
         pages:
           type: array
-          description: 'Do worker điền (chỉ file doc): bản đồ trang do Gemini đọc'
+          description: 'Do worker điền (chỉ file doc): bản đồ trang do AI đọc'
           items:
             type: object
             properties:
@@ -1241,7 +1241,7 @@ components:
       additionalProperties: false
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
-        auto_gemini: { type: boolean, default: false }
+        auto_ai: { type: boolean, default: false }
         files:
           type: array
           minItems: 1
@@ -1259,15 +1259,15 @@ components:
       enum: [queued, running, ready, failed]
     ImportDraftStatus:
       type: string
-      enum: [queued, running, ready, failed, gemini_queued, gemini_running, published]
+      enum: [queued, running, ready, failed, ai_queued, ai_running, published]
     ImportBook:
       type: object
-      required: [id, title, status, auto_gemini, files, unrecognized, error, created_at]
+      required: [id, title, status, auto_ai, files, unrecognized, error, created_at]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
         status: { $ref: '#/components/schemas/ImportStatus' }
-        auto_gemini: { type: boolean }
+        auto_ai: { type: boolean }
         files: { type: array, items: { $ref: '#/components/schemas/ImportFile' } }
         unrecognized:
           type: array
@@ -1281,10 +1281,10 @@ components:
           items: { $ref: '#/components/schemas/ImportDraftSummary' }
     ImportList:
       type: object
-      required: [gemini_enabled, books]
+      required: [ai_enabled, books]
       properties:
-        gemini_enabled:
-          { type: boolean, description: 'false khi chưa có GEMINI_API_KEY: ẩn mọi nút AI' }
+        ai_enabled:
+          { type: boolean, description: 'false khi chưa có OPENAI_API_KEY: ẩn mọi nút AI' }
         books: { type: array, items: { $ref: '#/components/schemas/ImportBook' } }
     ImportDraftSummary:
       type: object
@@ -1361,14 +1361,14 @@ components:
           error,
           exam_id,
           page_base_url,
-          gemini_enabled,
+          ai_enabled,
         ]
       properties:
         id: { type: integer, format: int64 }
         book_id: { type: integer, format: int64 }
         page_base_url:
           { type: string, description: 'page_base_url + sources[].page_key = URL ảnh trang gốc' }
-        gemini_enabled: { type: boolean, description: 'false: ẩn các nút AI' }
+        ai_enabled: { type: boolean, description: 'false: ẩn các nút AI' }
         test_no: { type: integer }
         status: { $ref: '#/components/schemas/ImportDraftStatus' }
         draft:

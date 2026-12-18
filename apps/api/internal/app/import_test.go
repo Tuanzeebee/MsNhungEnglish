@@ -37,7 +37,7 @@ func createBook(t *testing.T, c *client) importBook {
 	t.Helper()
 	var b importBook
 	c.json("POST", "/v1/imports", map[string]any{
-		"title": "[Dữ liệu mẫu] ETS 2023", "auto_gemini": false,
+		"title": "[Dữ liệu mẫu] ETS 2023", "auto_ai": false,
 		"files": []map[string]any{{"path": "Đề ETS 2023/Test 3/ĐỀ.pdf", "key": "uploads/2026/12/abc.pdf", "size": 10}},
 	}, 201, &b)
 	return b
@@ -55,37 +55,37 @@ func insertDraft(t *testing.T, a *App, bookID int64, testNo int, status, draft, 
 	return id
 }
 
-func withGemini(c *config.Config) { c.GeminiEnabled = true }
+func withAI(c *config.Config) { c.AIEnabled = true }
 
-// Without GEMINI_API_KEY nothing can read the book: uploading and every AI action are refused.
-func TestImportNeedsGemini(t *testing.T) {
+// Without OPENAI_API_KEY nothing can read the book: uploading and every AI action are refused.
+func TestImportNeedsAI(t *testing.T) {
 	a, srv := setup(t)
 	teacher := teacherClient(t, a, srv.URL)
 	s, out := teacher.do("POST", "/v1/imports", map[string]any{
 		"title": "[Dữ liệu mẫu] ETS", "files": []map[string]any{{"path": "Test 3/ĐỀ.pdf", "key": "uploads/2026/12/abc.pdf", "size": 10}},
 	})
-	if s != 409 || !strings.Contains(string(out), "GEMINI_API_KEY") {
+	if s != 409 || !strings.Contains(string(out), "OPENAI_API_KEY") {
 		t.Fatalf("create without key: %d %s, want 409", s, out)
 	}
 	var list struct {
-		GeminiEnabled bool `json:"gemini_enabled"`
+		AIEnabled bool `json:"ai_enabled"`
 	}
 	teacher.json("GET", "/v1/imports", nil, 200, &list)
-	if list.GeminiEnabled {
-		t.Fatal("gemini_enabled without key")
+	if list.AIEnabled {
+		t.Fatal("ai_enabled without key")
 	}
 	var book int64
 	if err := a.Pool.QueryRow(context.Background(), `INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id`).Scan(&book); err != nil {
 		t.Fatal(err)
 	}
 	d := insertDraft(t, a, book, 3, "ready", `{"exam":{"title":"T"},"sources":[]}`, "[]")
-	if s, out := teacher.do("POST", fmt.Sprintf("/v1/import-drafts/%d/gemini", d), map[string]string{"action": "fix"}); s != 409 {
-		t.Fatalf("gemini without key: %d %s, want 409", s, out)
+	if s, out := teacher.do("POST", fmt.Sprintf("/v1/import-drafts/%d/ai", d), map[string]string{"action": "fix"}); s != 409 {
+		t.Fatalf("AI action without key: %d %s, want 409", s, out)
 	}
 }
 
 func TestImportAPI(t *testing.T) {
-	a, srv := setup(t, withGemini)
+	a, srv := setup(t, withAI)
 	teacher := teacherClient(t, a, srv.URL)
 
 	guest := newClient(t, srv.URL, false)
@@ -112,11 +112,11 @@ func TestImportAPI(t *testing.T) {
 	}
 
 	var list struct {
-		GeminiEnabled bool `json:"gemini_enabled"`
-		Books         []importBook
+		AIEnabled bool `json:"ai_enabled"`
+		Books     []importBook
 	}
 	teacher.json("GET", "/v1/imports", nil, 200, &list)
-	if !list.GeminiEnabled || len(list.Books) != 1 {
+	if !list.AIEnabled || len(list.Books) != 1 {
 		t.Fatalf("list: %+v", list)
 	}
 
@@ -165,7 +165,7 @@ func TestImportAPI(t *testing.T) {
 }
 
 func TestImportPublish(t *testing.T) {
-	a, srv := setup(t, withGemini)
+	a, srv := setup(t, withAI)
 	teacher := teacherClient(t, a, srv.URL)
 	book := createBook(t, teacher)
 
@@ -225,14 +225,14 @@ func TestImportPublish(t *testing.T) {
 }
 
 func TestImportDraftGuards(t *testing.T) {
-	a, srv := setup(t, withGemini)
+	a, srv := setup(t, withAI)
 	teacher := teacherClient(t, a, srv.URL)
 	book := createBook(t, teacher)
 	draft := `{"exam":{"title":"T","sections":[{"part":1,"image_urls":["x"],"questions":[]}]},` +
 		`"sources":[{"section":0,"question":null,"image":0,"kind":"photo","page_key":"uploads/2026/12/a.jpg","box":[0,0,10,10]}]}`
 
 	// The worker will overwrite a queued draft, so the teacher's edit is refused until it is ready.
-	for _, status := range []string{"queued", "gemini_queued"} {
+	for _, status := range []string{"queued", "ai_queued"} {
 		d := insertDraft(t, a, book.ID, 4, status, draft, "[]")
 		path := fmt.Sprintf("/v1/import-drafts/%d", d)
 		if s, _ := teacher.do("PUT", path, map[string]any{"draft": map[string]any{"exam": map[string]any{}}, "flags": []any{}}); s != 409 {
@@ -245,12 +245,12 @@ func TestImportDraftGuards(t *testing.T) {
 
 	d := insertDraft(t, a, book.ID, 4, "ready", draft, "[]")
 	var got struct {
-		PageBaseURL   string `json:"page_base_url"`
-		GeminiEnabled *bool  `json:"gemini_enabled"`
+		PageBaseURL string `json:"page_base_url"`
+		AIEnabled   *bool  `json:"ai_enabled"`
 	}
 	teacher.json("GET", fmt.Sprintf("/v1/import-drafts/%d", d), nil, 200, &got)
-	if !strings.HasSuffix(got.PageBaseURL, "/") || got.GeminiEnabled == nil || !*got.GeminiEnabled {
-		t.Fatalf("draft page_base_url/gemini_enabled: %+v", got)
+	if !strings.HasSuffix(got.PageBaseURL, "/") || got.AIEnabled == nil || !*got.AIEnabled {
+		t.Fatalf("draft page_base_url/ai_enabled: %+v", got)
 	}
 	recrop := fmt.Sprintf("/v1/import-drafts/%d/recrop", d)
 	for name, body := range map[string]map[string]any{
@@ -260,5 +260,53 @@ func TestImportDraftGuards(t *testing.T) {
 		if s, out := teacher.do("POST", recrop, body); s != 422 || !strings.Contains(string(out), "source_index") {
 			t.Fatalf("recrop %s: %d %s, want 422 on source_index", name, s, out)
 		}
+	}
+}
+
+// Drafts waiting for the old provider when 00009 is deployed must still be picked up by the new worker.
+func TestMigrationRenamesGeminiStatuses(t *testing.T) {
+	a, _ := setup(t)
+	ctx := context.Background()
+	m, err := Migrator(a.Pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { // the worker's queue tests use this schema next
+		if _, err := m.Up(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := m.DownTo(ctx, 8); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Pool.Exec(ctx, `
+		WITH b AS (INSERT INTO import_books (title, files, auto_gemini) VALUES ('[Dữ liệu mẫu]', '[]', true) RETURNING id)
+		INSERT INTO import_drafts (book_id, test_no, status, gemini_action)
+		SELECT b.id, v.n, v.status, v.action FROM b, (VALUES (1, 'gemini_queued', 'fix'), (2, 'gemini_running', 'translate'), (3, 'ready', NULL)) v(n, status, action)`); err != nil {
+		t.Fatal(err)
+	}
+	read := func(prefix string) string {
+		t.Helper()
+		var got string
+		if err := a.Pool.QueryRow(ctx, `SELECT string_agg(d.status || ':' || coalesce(d.`+prefix+`_action, '-'), ' ' ORDER BY d.test_no) || ' ' || bool_and(b.auto_`+prefix+`)
+			FROM import_drafts d JOIN import_books b ON b.id = d.book_id`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if _, err := m.UpTo(ctx, 9); err != nil {
+		t.Fatal(err)
+	}
+	if got := read("ai"); got != "ai_queued:fix ai_running:translate ready:- true" {
+		t.Fatalf("after up: %s", got)
+	}
+	if _, err := a.Pool.Exec(ctx, `UPDATE import_drafts SET status = 'gemini_queued'`); err == nil {
+		t.Fatal("the old status is still accepted")
+	}
+	if _, err := m.DownTo(ctx, 8); err != nil {
+		t.Fatal(err)
+	}
+	if got := read("gemini"); got != "gemini_queued:fix gemini_running:translate ready:- true" {
+		t.Fatalf("after down: %s", got)
 	}
 }

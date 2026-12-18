@@ -23,22 +23,22 @@ func (q *Queries) ClaimPublish(ctx context.Context, id int64) (int64, error) {
 }
 
 const createImportBook = `-- name: CreateImportBook :one
-INSERT INTO import_books (title, auto_gemini, files, created_by)
+INSERT INTO import_books (title, auto_ai, files, created_by)
 VALUES ($1, $2, $3, $4)
-RETURNING id, title, status, auto_gemini, files, unrecognized, error, created_by, created_at, heartbeat_at
+RETURNING id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at
 `
 
 type CreateImportBookParams struct {
-	Title      string
-	AutoGemini bool
-	Files      []byte
-	CreatedBy  *int64
+	Title     string
+	AutoAi    bool
+	Files     []byte
+	CreatedBy *int64
 }
 
 func (q *Queries) CreateImportBook(ctx context.Context, arg CreateImportBookParams) (ImportBook, error) {
 	row := q.db.QueryRow(ctx, createImportBook,
 		arg.Title,
-		arg.AutoGemini,
+		arg.AutoAi,
 		arg.Files,
 		arg.CreatedBy,
 	)
@@ -47,7 +47,7 @@ func (q *Queries) CreateImportBook(ctx context.Context, arg CreateImportBookPara
 		&i.ID,
 		&i.Title,
 		&i.Status,
-		&i.AutoGemini,
+		&i.AutoAi,
 		&i.Files,
 		&i.Unrecognized,
 		&i.Error,
@@ -59,7 +59,7 @@ func (q *Queries) CreateImportBook(ctx context.Context, arg CreateImportBookPara
 }
 
 const getImportBook = `-- name: GetImportBook :one
-SELECT id, title, status, auto_gemini, files, unrecognized, error, created_by, created_at, heartbeat_at FROM import_books WHERE id = $1
+SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at FROM import_books WHERE id = $1
 `
 
 func (q *Queries) GetImportBook(ctx context.Context, id int64) (ImportBook, error) {
@@ -69,7 +69,7 @@ func (q *Queries) GetImportBook(ctx context.Context, id int64) (ImportBook, erro
 		&i.ID,
 		&i.Title,
 		&i.Status,
-		&i.AutoGemini,
+		&i.AutoAi,
 		&i.Files,
 		&i.Unrecognized,
 		&i.Error,
@@ -81,7 +81,7 @@ func (q *Queries) GetImportBook(ctx context.Context, id int64) (ImportBook, erro
 }
 
 const getImportDraft = `-- name: GetImportDraft :one
-SELECT id, book_id, test_no, status, gemini_action, progress, draft, flags, notes, error, heartbeat_at, exam_id, updated_at FROM import_drafts WHERE id = $1
+SELECT id, book_id, test_no, status, ai_action, progress, draft, flags, notes, error, heartbeat_at, exam_id, updated_at FROM import_drafts WHERE id = $1
 `
 
 func (q *Queries) GetImportDraft(ctx context.Context, id int64) (ImportDraft, error) {
@@ -92,7 +92,7 @@ func (q *Queries) GetImportDraft(ctx context.Context, id int64) (ImportDraft, er
 		&i.BookID,
 		&i.TestNo,
 		&i.Status,
-		&i.GeminiAction,
+		&i.AiAction,
 		&i.Progress,
 		&i.Draft,
 		&i.Flags,
@@ -175,7 +175,7 @@ func (q *Queries) ListCleanDraftIDs(ctx context.Context, bookID int64) ([]int64,
 }
 
 const listImportBooks = `-- name: ListImportBooks :many
-SELECT id, title, status, auto_gemini, files, unrecognized, error, created_by, created_at, heartbeat_at FROM import_books ORDER BY id DESC LIMIT 100
+SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at FROM import_books ORDER BY id DESC LIMIT 100
 `
 
 func (q *Queries) ListImportBooks(ctx context.Context) ([]ImportBook, error) {
@@ -191,7 +191,7 @@ func (q *Queries) ListImportBooks(ctx context.Context) ([]ImportBook, error) {
 			&i.ID,
 			&i.Title,
 			&i.Status,
-			&i.AutoGemini,
+			&i.AutoAi,
 			&i.Files,
 			&i.Unrecognized,
 			&i.Error,
@@ -209,18 +209,18 @@ func (q *Queries) ListImportBooks(ctx context.Context) ([]ImportBook, error) {
 	return items, nil
 }
 
-const queueGemini = `-- name: QueueGemini :execrows
-UPDATE import_drafts SET status = 'gemini_queued', gemini_action = $1, error = NULL, updated_at = now()
+const queueAI = `-- name: QueueAI :execrows
+UPDATE import_drafts SET status = 'ai_queued', ai_action = $1, error = NULL, updated_at = now()
 WHERE id = $2 AND status = 'ready'
 `
 
-type QueueGeminiParams struct {
+type QueueAIParams struct {
 	Action *string
 	ID     int64
 }
 
-func (q *Queries) QueueGemini(ctx context.Context, arg QueueGeminiParams) (int64, error) {
-	result, err := q.db.Exec(ctx, queueGemini, arg.Action, arg.ID)
+func (q *Queries) QueueAI(ctx context.Context, arg QueueAIParams) (int64, error) {
+	result, err := q.db.Exec(ctx, queueAI, arg.Action, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -228,7 +228,7 @@ func (q *Queries) QueueGemini(ctx context.Context, arg QueueGeminiParams) (int64
 }
 
 const retryImportDraft = `-- name: RetryImportDraft :execrows
-UPDATE import_drafts SET status = 'queued', progress = 0, error = NULL, gemini_action = NULL,
+UPDATE import_drafts SET status = 'queued', progress = 0, error = NULL, ai_action = NULL,
   heartbeat_at = NULL, updated_at = now()
 WHERE id = $1 AND status IN ('ready', 'failed')
 `

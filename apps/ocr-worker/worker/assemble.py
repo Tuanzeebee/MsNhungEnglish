@@ -1,4 +1,4 @@
-"""Builds a test's question groups from Gemini's page reads. Pure: no I/O, no Gemini.
+"""Builds a test's question groups from the model's page reads. Pure: no I/O, no model calls.
 
 A TOEIC test is numbered the same way every time, so parts and most groups come from the numbers:
 Part 1–2 and 5 one question per group, Part 3–4 three, Part 6 four, Part 7 as its passages say."""

@@ -1,4 +1,4 @@
-"""Pipeline with a fake Gemini client and tiny self-made images (never real ETS material)."""
+"""Pipeline with a fake AI client and tiny self-made images (never real ETS material)."""
 
 from datetime import datetime, timezone
 
@@ -48,7 +48,7 @@ def test_map_book_maps_docs_only():
 def test_map_book_notes_pages_it_could_not_place():
     notes = []
     pipeline.map_book([doc("Book/LC.png", 0)], lambda f: png(), Fake({"map": {"broken": True}}), notes=notes)
-    assert notes == ["Book/LC.png: Gemini không xem được trang 1–1; các trang này bị bỏ qua."]
+    assert notes == ["Book/LC.png: AI không xem được trang 1–1; các trang này bị bỏ qua."]
 
 
 def run(files, client, **kw):
@@ -107,7 +107,7 @@ def test_run_lists_what_is_missing():
 def test_run_notes_an_unreadable_page_and_goes_on():
     files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)])]
     _, flags, _, _ = run(files, Fake({"questions": {"garbage": True}}))
-    assert "Gemini không đọc được trang 1 của Test 3/de.png; cô nhập tay phần này." in {f["message"] for f in flags}
+    assert "AI không đọc được trang 1 của Test 3/de.png; cô nhập tay phần này." in {f["message"] for f in flags}
 
 
 def test_run_stops_on_quota():

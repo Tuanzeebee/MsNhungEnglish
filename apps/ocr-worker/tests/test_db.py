@@ -38,10 +38,10 @@ def test_claim_reclaims_stale(conn):
     assert db.claim_draft(conn) is None
 
 
-def test_claim_gemini_keeps_gemini_status(conn):
-    d = make_draft(conn, 1, "gemini_queued")
+def test_claims_ai_queued_job(conn):
+    d = make_draft(conn, 1, "ai_queued")
     job = db.claim_draft(conn)
-    assert job["id"] == d and job["status"] == "gemini_running"
+    assert job["id"] == d and job["status"] == "ai_running"
 
 
 def test_claim_is_exclusive(conn):
@@ -89,25 +89,25 @@ def test_a_worker_that_lost_its_job_writes_nothing(conn):
 
 
 def test_deferred_draft_waits(conn):
-    """A job stopped by Gemini's daily quota goes back to the queue, not to failed, and waits for its time."""
+    """A job stopped by a usage limit goes back to the queue, not to failed, and waits for its time."""
     from datetime import datetime, timedelta, timezone
 
     d = make_draft(conn, 1)
     db.claim_draft(conn)
-    db.defer_draft(conn, d, datetime.now(timezone.utc) + timedelta(hours=1), "Gemini đã hết lượt")
-    assert conn.execute("SELECT status, error FROM import_drafts WHERE id = %s", (d,)).fetchone() == ("queued", "Gemini đã hết lượt")
+    db.defer_draft(conn, d, datetime.now(timezone.utc) + timedelta(hours=1), "AI hết lượt")
+    assert conn.execute("SELECT status, error FROM import_drafts WHERE id = %s", (d,)).fetchone() == ("queued", "AI hết lượt")
     assert db.claim_draft(conn) is None
     conn.execute("UPDATE import_drafts SET heartbeat_at = now() - interval '1 second' WHERE id = %s", (d,))
     assert db.claim_draft(conn)["id"] == d
 
 
-def test_deferred_gemini_job_stays_a_gemini_job(conn):
+def test_deferred_ai_job_stays_an_ai_job(conn):
     from datetime import datetime, timezone
 
-    d = make_draft(conn, 1, "gemini_queued")
+    d = make_draft(conn, 1, "ai_queued")
     db.claim_draft(conn)
     db.defer_draft(conn, d, datetime.now(timezone.utc), "x")
-    assert conn.execute("SELECT status FROM import_drafts WHERE id = %s", (d,)).fetchone()[0] == "gemini_queued"
+    assert conn.execute("SELECT status FROM import_drafts WHERE id = %s", (d,)).fetchone()[0] == "ai_queued"
 
 
 def test_defer_book(conn):
@@ -115,8 +115,8 @@ def test_defer_book(conn):
 
     b = conn.execute("INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id").fetchone()[0]
     db.claim_book(conn)
-    db.defer_book(conn, b, datetime.now(timezone.utc) + timedelta(hours=1), "Gemini đã hết lượt")
-    assert conn.execute("SELECT status, error FROM import_books WHERE id = %s", (b,)).fetchone() == ("queued", "Gemini đã hết lượt")
+    db.defer_book(conn, b, datetime.now(timezone.utc) + timedelta(hours=1), "AI hết lượt")
+    assert conn.execute("SELECT status, error FROM import_books WHERE id = %s", (b,)).fetchone() == ("queued", "AI hết lượt")
     assert db.claim_book(conn) is None
 
 
@@ -152,7 +152,7 @@ def test_run_once_flags_missing_files(conn):
     assert main.run_once(conn) is False
 
 
-def test_book_job_defers_on_gemini_quota(conn, monkeypatch):
+def test_book_job_defers_on_quota(conn, monkeypatch):
     from datetime import datetime, timedelta, timezone
 
     from worker import llm, main, pipeline
@@ -216,23 +216,23 @@ def test_book_job_classifies_and_creates_drafts(conn, monkeypatch):
 def test_auto_check_out_of_quota_still_finishes_the_draft(conn, monkeypatch):
     from datetime import datetime, timezone
 
-    from worker import gemini, llm, main, pipeline
+    from worker import assist, llm, main, pipeline
 
     def no_quota(*a, **kw):
         raise llm.QuotaExhausted(datetime.now(timezone.utc))
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
     monkeypatch.setattr(pipeline, "run", lambda *a, **kw: ({"exam": {"title": "T", "sections": []}, "sources": [], "pages": []}, [], None))
-    monkeypatch.setattr(gemini, "run_fix", no_quota)
-    book = conn.execute("INSERT INTO import_books (title, status, files, auto_gemini) VALUES ('[Dữ liệu mẫu]', 'ready', '[]', true) RETURNING id").fetchone()[0]
+    monkeypatch.setattr(assist, "run_fix", no_quota)
+    book = conn.execute("INSERT INTO import_books (title, status, files, auto_ai) VALUES ('[Dữ liệu mẫu]', 'ready', '[]', true) RETURNING id").fetchone()[0]
     d = conn.execute("INSERT INTO import_drafts (book_id, test_no) VALUES (%s, 3) RETURNING id", (book,)).fetchone()[0]
     assert main.run_once(conn) is True
     status, notes = conn.execute("SELECT status, notes FROM import_drafts WHERE id = %s", (d,)).fetchone()
     assert status == "ready"
-    assert notes == [{"path": "", "text": "Gemini chưa tự kiểm tra được vì hết lượt; cô bấm \"Gemini kiểm tra\" sau."}]
+    assert notes == [{"path": "", "text": "AI chưa tự kiểm tra được vì hết lượt; cô bấm \"AI kiểm tra\" sau."}]
 
 
-def test_a_book_imported_before_gemini_asks_for_a_new_upload(conn):
+def test_a_book_imported_by_the_old_ocr_asks_for_a_new_upload(conn):
     from psycopg.types.json import Jsonb
 
     from worker import main

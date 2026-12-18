@@ -7,8 +7,8 @@ STALE = "interval '10 minutes'"  # a running job without a heartbeat this long i
 # Writes after a claim only touch a draft that is still running, so a worker that hung past STALE cannot
 # overwrite the teacher's edits or un-publish a draft. ponytail: a second worker that reclaimed the same
 # still-running draft can still race it; add a claim token if more than one worker replica ever runs.
-RUNNING = "status IN ('running', 'gemini_running')"
-# A queued job whose heartbeat_at lies ahead was put off (Gemini's daily quota): not before then.
+RUNNING = "status IN ('running', 'ai_running')"
+# A queued job whose heartbeat_at lies ahead was put off (the AI account's limits): not before then.
 DUE = "(heartbeat_at IS NULL OR heartbeat_at <= now())"
 
 
@@ -35,11 +35,11 @@ def claim_book(conn):
 def claim_draft(conn):
     return _claim(conn, f"""
         UPDATE import_drafts SET heartbeat_at = now(), updated_at = now(),
-          status = CASE WHEN status LIKE 'gemini_%' THEN 'gemini_running' ELSE 'running' END
+          status = CASE WHEN status LIKE 'ai_%' THEN 'ai_running' ELSE 'running' END
         WHERE id = (
           SELECT id FROM import_drafts
-          WHERE (status IN ('queued', 'gemini_queued') AND {DUE})
-             OR (status IN ('running', 'gemini_running') AND heartbeat_at < now() - {STALE})
+          WHERE (status IN ('queued', 'ai_queued') AND {DUE})
+             OR (status IN ('running', 'ai_running') AND heartbeat_at < now() - {STALE})
           ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
         RETURNING *""")
 
@@ -52,7 +52,7 @@ def heartbeat(conn, draft_id, progress):
 
 def finish_draft(conn, draft_id, draft, flags, notes):
     conn.execute(
-        """UPDATE import_drafts SET status = 'ready', progress = 100, error = NULL, gemini_action = NULL,
+        """UPDATE import_drafts SET status = 'ready', progress = 100, error = NULL, ai_action = NULL,
              draft = %s, flags = %s, notes = %s, updated_at = now() WHERE id = %s AND """ + RUNNING,
         (Jsonb(draft) if draft is not None else None, Jsonb(flags), Jsonb(notes), draft_id),
     )
@@ -63,10 +63,10 @@ def fail_draft(conn, draft_id, message):
 
 
 def defer_draft(conn, draft_id, retry_at, message):
-    """Back to the queue until retry_at (Gemini quota); a Gemini job stays a Gemini job."""
+    """Back to the queue until retry_at (llm.QuotaExhausted); an AI job stays an AI job."""
     conn.execute(
         f"""UPDATE import_drafts SET heartbeat_at = %s, error = %s, updated_at = now(),
-             status = CASE WHEN status = 'gemini_running' THEN 'gemini_queued' ELSE 'queued' END
+             status = CASE WHEN status = 'ai_running' THEN 'ai_queued' ELSE 'queued' END
            WHERE id = %s AND {RUNNING}""",
         (retry_at, message, draft_id),
     )

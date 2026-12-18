@@ -37,7 +37,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"gemini_enabled": h.svc.GeminiEnabled, "books": books})
+	httpx.JSON(w, http.StatusOK, map[string]any{"ai_enabled": h.svc.AIEnabled, "books": books})
 }
 
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +87,7 @@ func (h *Handler) Retry(w http.ResponseWriter, r *http.Request) {
 	h.draftOp(w, r, func(id int64) (Draft, error) { return h.svc.Retry(r.Context(), id) })
 }
 
-func (h *Handler) Gemini(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) AI(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Action string `json:"action"`
 	}
@@ -95,7 +95,7 @@ func (h *Handler) Gemini(w http.ResponseWriter, r *http.Request) {
 		if !httpx.Decode(w, r, &in) {
 			return Draft{}, errWritten
 		}
-		return h.svc.QueueGemini(r.Context(), id, in.Action)
+		return h.svc.QueueAI(r.Context(), id, in.Action)
 	})
 }
 
@@ -161,8 +161,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Error(w, http.StatusConflict, "conflict", "Bản nháp này đã được đăng thành đề thi.")
 	case errors.Is(err, ErrNotReady):
 		httpx.Error(w, http.StatusConflict, "conflict", "Bản nháp chưa sẵn sàng (đang lỗi hoặc chưa xử lý xong).")
-	case errors.Is(err, ErrGemini):
-		httpx.Error(w, http.StatusConflict, "conflict", "Chưa cấu hình Gemini (GEMINI_API_KEY) nên chưa nhập sách hay dùng tính năng AI được.")
+	case errors.Is(err, ErrAI):
+		httpx.Error(w, http.StatusConflict, "conflict", "Chưa cấu hình AI (OPENAI_API_KEY) nên chưa nhập sách hay dùng tính năng AI được.")
 	default:
 		httpx.Internal(w, r, err)
 	}

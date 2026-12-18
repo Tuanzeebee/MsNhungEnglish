@@ -1,5 +1,5 @@
 """Sorts an uploaded ETS book folder into tests: audio by its Test folder, every PDF/image as a "doc" whose
-pages Gemini maps later (file names are unreliable). Pure: no I/O, no heavy imports."""
+pages the model maps later (file names are unreliable). Pure: no I/O, no heavy imports."""
 
 import re
 import unicodedata

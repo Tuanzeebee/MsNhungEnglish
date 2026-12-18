@@ -27,7 +27,7 @@ var (
 	ErrBusy      = errors.New("draft is being processed")
 	ErrPublished = errors.New("draft already published")
 	ErrNotReady  = errors.New("draft not ready")
-	ErrGemini    = errors.New("gemini not configured")
+	ErrAI        = errors.New("AI key not configured")
 )
 
 // ValidationErrors maps a field to a Vietnamese message (422).
@@ -42,16 +42,16 @@ type FileRef struct {
 }
 
 type CreateInput struct {
-	Title      string    `json:"title"`
-	AutoGemini bool      `json:"auto_gemini"`
-	Files      []FileRef `json:"files"`
+	Title  string    `json:"title"`
+	AutoAI bool      `json:"auto_ai"`
+	Files  []FileRef `json:"files"`
 }
 
 type Book struct {
 	ID           int64           `json:"id"`
 	Title        string          `json:"title"`
 	Status       string          `json:"status"`
-	AutoGemini   bool            `json:"auto_gemini"`
+	AutoAI       bool            `json:"auto_ai"`
 	Files        json.RawMessage `json:"files"`
 	Unrecognized json.RawMessage `json:"unrecognized"`
 	Error        *string         `json:"error"`
@@ -80,19 +80,19 @@ type Draft struct {
 	Error  *string         `json:"error"`
 	ExamID *int64          `json:"exam_id"`
 	// PageBaseURL + sources[].page_key is the page image URL (review screen).
-	PageBaseURL   string `json:"page_base_url"`
-	GeminiEnabled bool   `json:"gemini_enabled"`
+	PageBaseURL string `json:"page_base_url"`
+	AIEnabled   bool   `json:"ai_enabled"`
 }
 
 type Service struct {
-	q             *store.Queries
-	exams         *exam.Service
-	files         *storage.Handler
-	GeminiEnabled bool
+	q         *store.Queries
+	exams     *exam.Service
+	files     *storage.Handler
+	AIEnabled bool
 }
 
-func NewService(pool *pgxpool.Pool, exams *exam.Service, files *storage.Handler, geminiEnabled bool) *Service {
-	return &Service{q: store.New(pool), exams: exams, files: files, GeminiEnabled: geminiEnabled}
+func NewService(pool *pgxpool.Pool, exams *exam.Service, files *storage.Handler, aiEnabled bool) *Service {
+	return &Service{q: store.New(pool), exams: exams, files: files, AIEnabled: aiEnabled}
 }
 
 func (in *CreateInput) validate() ValidationErrors {
@@ -119,8 +119,8 @@ func (in *CreateInput) validate() ValidationErrors {
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput, createdBy int64) (Book, error) {
-	if !s.GeminiEnabled { // the worker reads every page with Gemini: without a key the book would never be read
-		return Book{}, ErrGemini
+	if !s.AIEnabled { // the worker reads every page with the AI model: without a key the book would never be read
+		return Book{}, ErrAI
 	}
 	if errs := in.validate(); errs != nil {
 		return Book{}, errs
@@ -129,7 +129,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput, createdBy int64) (
 	if err != nil {
 		return Book{}, err
 	}
-	b, err := s.q.CreateImportBook(ctx, store.CreateImportBookParams{Title: in.Title, AutoGemini: in.AutoGemini, Files: files, CreatedBy: &createdBy})
+	b, err := s.q.CreateImportBook(ctx, store.CreateImportBookParams{Title: in.Title, AutoAi: in.AutoAI, Files: files, CreatedBy: &createdBy})
 	if err != nil {
 		return Book{}, err
 	}
@@ -175,7 +175,7 @@ func (s *Service) GetDraft(ctx context.Context, id int64) (Draft, error) {
 		base = s.files.PublicURL("")
 	}
 	return Draft{ID: d.ID, BookID: d.BookID, TestNo: d.TestNo, Status: d.Status, Draft: d.Draft, Flags: d.Flags, Notes: d.Notes,
-		Error: d.Error, ExamID: d.ExamID, PageBaseURL: base, GeminiEnabled: s.GeminiEnabled}, nil
+		Error: d.Error, ExamID: d.ExamID, PageBaseURL: base, AIEnabled: s.AIEnabled}, nil
 }
 
 // Save stores the teacher's edits (draft + remaining flags).
@@ -192,14 +192,14 @@ func (s *Service) Retry(ctx context.Context, id int64) (Draft, error) {
 	return s.after(ctx, id, n, err)
 }
 
-func (s *Service) QueueGemini(ctx context.Context, id int64, action string) (Draft, error) {
-	if !s.GeminiEnabled {
-		return Draft{}, ErrGemini
+func (s *Service) QueueAI(ctx context.Context, id int64, action string) (Draft, error) {
+	if !s.AIEnabled {
+		return Draft{}, ErrAI
 	}
 	if action != "fix" && action != "translate" {
 		return Draft{}, ValidationErrors{"action": "Thao tác phải là fix hoặc translate."}
 	}
-	n, err := s.q.QueueGemini(ctx, store.QueueGeminiParams{ID: id, Action: &action})
+	n, err := s.q.QueueAI(ctx, store.QueueAIParams{ID: id, Action: &action})
 	return s.after(ctx, id, n, err)
 }
 
@@ -223,7 +223,7 @@ func stateErr(status string) error {
 	switch status {
 	case "published":
 		return ErrPublished
-	case "queued", "running", "gemini_queued", "gemini_running":
+	case "queued", "running", "ai_queued", "ai_running":
 		return ErrBusy
 	}
 	return ErrNotReady
@@ -375,7 +375,7 @@ func asIndex(v any) (int, bool) {
 }
 
 func toBook(b store.ImportBook) Book {
-	return Book{ID: b.ID, Title: b.Title, Status: b.Status, AutoGemini: b.AutoGemini, Files: b.Files, Unrecognized: b.Unrecognized, Error: b.Error, CreatedAt: b.CreatedAt}
+	return Book{ID: b.ID, Title: b.Title, Status: b.Status, AutoAI: b.AutoAi, Files: b.Files, Unrecognized: b.Unrecognized, Error: b.Error, CreatedAt: b.CreatedAt}
 }
 
 func notFound(err error) error {
