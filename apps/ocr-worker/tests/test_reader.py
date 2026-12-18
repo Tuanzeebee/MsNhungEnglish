@@ -15,15 +15,16 @@ class Fake:
         return self.reply
 
 
-def test_box_px_scales_pads_and_clamps():
-    # [ymin, xmin, ymax, xmax] on a 0-1000 scale, 1000 x 2000 px page, 1.5% padding
-    assert reader.box_px([100, 200, 500, 600], 1000, 2000, page=3) == Box(3, 185, 170, 430, 860)
-    assert reader.box_px([0, 0, 1000, 1000], 1000, 2000, page=0) == Box(0, 0, 0, 1000, 2000)
+def test_box_px_pads_and_clamps():
+    # [xmin, ymin, xmax, ymax] in pixels of a 1000 x 2000 px page, 1.5% padding
+    assert reader.box_px([200, 200, 600, 1000], 1000, 2000, page=3) == Box(3, 185, 170, 430, 860)
+    assert reader.box_px([0, 0, 1000, 2000], 1000, 2000, page=0) == Box(0, 0, 0, 1000, 2000)
+    assert reader.box_px([-50, 10, 5000, 90], 1000, 2000, page=0, pad=0) == Box(0, 0, 10, 1000, 80)
 
 
 def test_box_px_rejects_empty():
-    assert reader.box_px([500, 500, 500, 900], 1000, 1000, page=0) is None
-    assert reader.box_px([600, 100, 200, 900], 1000, 1000, page=0) is None
+    assert reader.box_px([500, 500, 900, 500], 1000, 1000, page=0) is None
+    assert reader.box_px([100, 600, 900, 200], 1000, 1000, page=0) is None
     assert reader.box_px([1, 2, 3], 1000, 1000, page=0) is None
     assert reader.box_px(None, 1000, 1000, page=0) is None
 
@@ -31,7 +32,7 @@ def test_box_px_rejects_empty():
 def test_read_questions_places_options_by_letter():
     reply = {
         "questions": [
-            {"number": 101, "prompt": "She ___ to work.", "unclear": False, "box_2d": [0, 0, 100, 1000],
+            {"number": 101, "prompt": "She ___ to work.", "unclear": False, "box_2d": [0, 0, 1000, 100],
              "options": [{"letter": "B", "text": "goes"}, {"letter": "C", "text": "going"}, {"letter": "D", "text": "gone"}]},
             {"number": 102, "prompt": "x", "unclear": True,
              "options": [{"letter": "A", "text": "a"}, {"letter": "A", "text": "again"}, {"letter": "B", "text": "b"}]},
@@ -48,9 +49,32 @@ def test_read_questions_places_options_by_letter():
     assert client.seen[0][0] == "questions"
 
 
+def test_questions_prompt_gives_the_page_size():
+    client = Fake({"questions": [], "blocks": []})
+    reader.read_questions(b"jpg", page=0, size=(1496, 2323), client=client)
+    prompt = client.seen[0][1][0]["text"]
+    assert "[xmin, ymin, xmax, ymax] in pixels" in prompt and "1496 pixels wide and 2323 pixels high" in prompt
+
+
+def test_read_questions_snaps_question_boxes_before_padding_them():
+    reply = {"questions": [{"number": 101, "prompt": "x", "unclear": False, "options": [], "box_2d": [100, 100, 900, 200]}],
+             "blocks": [{"first": 101, "last": 101, "kind": "picture", "box_2d": [100, 300, 900, 400], "text": None}]}
+    snap = lambda box: Box(box.page, box.x, box.y, 300, box.h)  # noqa: E731
+    (q,), (b,) = reader.read_questions(b"jpg", page=0, size=(1000, 1000), client=Fake(reply), snap=snap)
+    assert q.box == Box(0, 85, 85, 330, 130)
+    assert b.box == Box(0, 85, 285, 830, 130)  # pictures are cut as the model framed them
+
+
+def test_read_questions_accepts_null_box_and_text():
+    reply = {"questions": [{"number": 101, "prompt": None, "unclear": False, "options": [], "box_2d": None}],
+             "blocks": [{"first": 101, "last": 101, "kind": "passage", "box_2d": [0, 0, 10, 10], "text": None}]}
+    (q,), (b,) = reader.read_questions(b"jpg", page=0, size=(100, 100), client=Fake(reply))
+    assert q.box is None and q.prompt == "" and b.text == ""
+
+
 def test_read_questions_blocks():
     reply = {"questions": [], "blocks": [
-        {"first": 62, "last": 64, "kind": "picture", "box_2d": [100, 500, 300, 800]},
+        {"first": 62, "last": 64, "kind": "picture", "box_2d": [500, 100, 800, 300]},
         {"first": 147, "last": 148, "kind": "passage", "box_2d": [0, 0, 500, 500], "text": "Dear staff,"},
         {"first": 5, "last": 3, "kind": "picture", "box_2d": [0, 0, 10, 10]},
     ]}

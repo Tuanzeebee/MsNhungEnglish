@@ -1,4 +1,4 @@
-"""Gemini readers for one page image each: a question page, one test's answer grid, a transcript or
+"""AI readers for one page image each: a question page, one test's answer grid, a transcript or
 solution page. Replies are checked and normalized here; anything unusable raises ValueError.
 Pure apart from client.call."""
 
@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from worker import llm
 
 LETTERS = "ABCD"
-PAD = 0.015  # Gemini's boxes are tight: keep this share of the page around them
+PAD = 0.015  # the model's boxes are tight: keep this share of the page around them
 
 
 @dataclass(frozen=True)
@@ -38,21 +38,25 @@ class Block:
     text: str
 
 
+def pad_box(box, width, height, pad=PAD):
+    x0, y0 = max(round(box.x - pad * width), 0), max(round(box.y - pad * height), 0)
+    x1, y1 = min(round(box.x + box.w + pad * width), width), min(round(box.y + box.h + pad * height), height)
+    return Box(box.page, x0, y0, x1 - x0, y1 - y0)
+
+
 def box_px(box_2d, width, height, page, pad=PAD):
-    """Gemini's [ymin, xmin, ymax, xmax] (0-1000) as a padded pixel Box on a width x height page."""
+    """The model's [xmin, ymin, xmax, ymax] in page pixels as a padded Box inside the width x height page."""
     if not isinstance(box_2d, list) or len(box_2d) != 4 or not all(isinstance(v, (int, float)) for v in box_2d):
         return None
-    ymin, xmin, ymax, xmax = (min(max(v, 0), 1000) / 1000 for v in box_2d)
-    if ymax <= ymin or xmax <= xmin:
+    x0, y0, x1, y1 = (round(min(max(v, 0), top)) for v, top in zip(box_2d, (width, height, width, height)))
+    if x1 <= x0 or y1 <= y0:
         return None
-    x0, y0 = max(round((xmin - pad) * width), 0), max(round((ymin - pad) * height), 0)
-    x1, y1 = min(round((xmax + pad) * width), width), min(round((ymax + pad) * height), height)
-    return Box(page, x0, y0, x1 - x0, y1 - y0)
+    return pad_box(Box(page, x0, y0, x1 - x0, y1 - y0), width, height, pad)
 
 
 def _need(reply, *keys):
     if not isinstance(reply, dict) or any(not isinstance(reply.get(k), list) for k in keys):
-        raise ValueError(f"Gemini reply lacks {keys}: {str(reply)[:200]}")
+        raise ValueError(f"AI reply lacks {keys}: {str(reply)[:200]}")
     return [reply[k] for k in keys]
 
 
@@ -80,7 +84,8 @@ QUESTIONS_PROMPT = (
     "unclear=true when some words of the question cannot be read with confidence, and box_2d around the question "
     "and its options. Also return 'blocks': every photograph, chart, table, form or reading passage on the page "
     "with the question numbers it belongs to (first, last), kind (picture or passage), box_2d, and for a passage "
-    "its full text. Every box_2d is [ymin, xmin, ymax, xmax] normalized to 0-1000."
+    "its full text. Every box_2d is [xmin, ymin, xmax, ymax] in pixels of this image, which is {w} pixels wide "
+    "and {h} pixels high."  # pixels of the unscaled page: on a 0-1000 scale tables came out cut in half (ADR 0003)
 )
 BOX = {"type": "array", "items": {"type": "integer"}}
 QUESTIONS_SCHEMA = {
@@ -106,16 +111,19 @@ QUESTIONS_SCHEMA = {
 }
 
 
-def read_questions(jpeg, page, size, client):
-    """(questions, blocks) of one question page; size = (width, height) of the page image in pixels."""
-    raw_q, raw_b = _ask(client, "questions", [{"text": QUESTIONS_PROMPT}, llm.image_part(jpeg)], QUESTIONS_SCHEMA, "questions", "blocks")
+def read_questions(jpeg, page, size, client, snap=lambda box: box):
+    """(questions, blocks) of one question page; size = (width, height) of the page image in pixels.
+    snap(Box) -> Box corrects a question's box before it is padded (crops.snap, which needs the image)."""
     w, h = size
+    prompt = QUESTIONS_PROMPT.format(w=w, h=h)
+    raw_q, raw_b = _ask(client, "questions", [{"text": prompt}, llm.image_part(jpeg)], QUESTIONS_SCHEMA, "questions", "blocks")
     questions = []
     for q in raw_q:
         n = _number(q.get("number")) if isinstance(q, dict) else None
         if n:
-            questions.append(PageQuestion(n, str(q.get("prompt", "")).strip(), _options(q.get("options")),
-                                          bool(q.get("unclear")), box_px(q.get("box_2d"), w, h, page)))
+            box = box_px(q.get("box_2d"), w, h, page, pad=0)
+            questions.append(PageQuestion(n, str(q.get("prompt") or "").strip(), _options(q.get("options")),
+                                          bool(q.get("unclear")), box and pad_box(snap(box), w, h)))
     blocks = []
     for b in raw_b:
         first, last = (_number(b.get("first")), _number(b.get("last"))) if isinstance(b, dict) else (None, None)

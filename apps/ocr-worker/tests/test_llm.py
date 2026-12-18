@@ -9,21 +9,26 @@ from worker import llm
 
 
 def ok(obj):
-    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(obj)}]}}]})
+    return reply([{"type": "reasoning"}, {"type": "message", "content": [{"type": "output_text", "text": json.dumps(obj)}]}])
 
 
-def quota(delay, quota_id="GenerateRequestsPerMinutePerProjectPerModel"):
-    return httpx.Response(429, json={"error": {"code": 429, "details": [
-        {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": quota_id}]},
-        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay},
-    ]}})
+def reply(output, status="completed", **extra):
+    return httpx.Response(200, json={"status": status, "output": output, **extra})
+
+
+def limited(code="rate_limit_exceeded", **headers):
+    return httpx.Response(429, json={"error": {"code": code}}, headers=headers)
 
 
 @pytest.fixture(autouse=True)
 def env(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setenv("GEMINI_MODEL", "test-model")
-    monkeypatch.setenv("GEMINI_MIN_INTERVAL", "0")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    monkeypatch.setenv("OPENAI_MIN_INTERVAL", "0")
+    monkeypatch.delenv("OPENAI_REASONING", raising=False)
+
+
+NOW = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
 
 
 def client(handler, **kw):
@@ -40,34 +45,94 @@ def test_request_shape():
         return ok({"a": 1})
 
     c, _ = client(handler)
-    assert c.call("map", [{"text": "hi"}], {"type": "object"}) == {"a": 1}
+    schema = {"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]}
+    assert c.call("questions", [{"text": "hi"}, llm.image_part(b"\xff\xd8")], schema) == {"a": 1}
     req = seen[0]
-    assert req.headers["x-goog-api-key"] == "test-key"
-    assert "/models/test-model:generateContent" in str(req.url)
-    config = json.loads(req.content)["generationConfig"]
-    assert config["responseMimeType"] == "application/json"
-    assert config["thinkingConfig"] == {"thinkingLevel": "low"}
+    assert str(req.url) == "https://api.openai.com/v1/responses"
+    assert req.headers["authorization"] == "Bearer test-key"
+    body = json.loads(req.content)
+    assert body["model"] == "test-model" and body["reasoning"] == {"effort": "low"}
+    (message,) = body["input"]
+    assert message["role"] == "user"
+    assert message["content"][0] == {"type": "input_text", "text": "hi"}
+    assert message["content"][1]["type"] == "input_image"
+    assert body["text"]["format"] == {"type": "json_schema", "name": "questions", "strict": True, "schema": llm.strict(schema)}
+    assert body["max_output_tokens"] == llm.MAX_OUTPUT  # bounds what one runaway reply can cost
+    assert body["store"] is False  # book pages are not kept in the account's response history
     assert c.calls == 1
 
 
-def test_short_429_waits_retry_delay():
-    replies = [quota("7s"), ok({"a": 1})]
+def test_strict_schema():
+    assert llm.strict({"type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "string"}}, "required": ["a"]}) == {
+        "type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": ["string", "null"]}},
+        "required": ["a", "b"], "additionalProperties": False,
+    }
+
+
+def test_strict_schema_reaches_into_arrays_and_enums():
+    item = {"type": "object", "properties": {"kind": {"type": "string", "enum": ["x"]}}}
+    schema = {"type": "object", "properties": {"rows": {"type": "array", "items": item}}, "required": ["rows"]}
+    assert llm.strict(schema)["properties"]["rows"] == {"type": "array", "items": {
+        "type": "object", "properties": {"kind": {"type": ["string", "null"], "enum": ["x", None]}},
+        "required": ["kind"], "additionalProperties": False,
+    }}
+    assert item == {"type": "object", "properties": {"kind": {"type": "string", "enum": ["x"]}}}  # input untouched
+
+
+def test_reads_output_text():
+    c, _ = client(lambda r: reply([{"type": "reasoning"}, {"type": "message", "content": [{"type": "output_text", "text": '{"x":1}'}]}]))
+    assert c.call("key", [{"text": "x"}], {}) == {"x": 1}
+
+
+@pytest.mark.parametrize("bad", [
+    reply([{"type": "message", "content": [{"type": "refusal", "refusal": "no"}]}]),
+    reply([{"type": "message", "content": [{"type": "output_text", "text": '{"x":1}'}]}], status="incomplete"),
+    reply([]),
+])
+def test_refusal_and_incomplete_raise_value_error(bad):
+    store = {}
+    c, _ = client(lambda r: bad, cache_get=store.get, cache_put=store.__setitem__)
+    with pytest.raises(ValueError):
+        c.call("key", [{"text": "x"}], {})
+    assert store == {}
+
+
+def test_counts_tokens_of_every_reply():
+    c, _ = client(lambda r: reply([{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}],
+                                  usage={"input_tokens": 10, "output_tokens": 3}))
+    c.call("key", [{"text": "1"}], {})
+    c.call("key", [{"text": "2"}], {})
+    assert c.tokens == {"input": 20, "output": 6}
+
+
+def test_rate_limit_waits_retry_after():
+    replies = [limited(**{"retry-after": "7"}), ok({"a": 1})]
     c, waits = client(lambda r: replies.pop(0))
     assert c.call("key", [{"text": "x"}], {}) == {"a": 1}
     assert waits == [7.0]
 
 
-def test_daily_quota_raises():
-    c, _ = client(lambda r: quota("20s", "GenerateRequestsPerDayPerProjectPerModel-FreeTier"))
+def test_rate_limit_gives_up_after_five_waits():
+    c, waits = client(lambda r: limited(), now=lambda: NOW)
     with pytest.raises(llm.QuotaExhausted) as e:
         c.call("key", [{"text": "x"}], {})
-    assert e.value.retry_at is not None
+    assert waits == [30.0] * 5
+    assert e.value.reason == "rate" and e.value.retry_at == NOW + timedelta(minutes=15)
 
 
-def test_long_retry_delay_counts_as_daily():
-    c, _ = client(lambda r: quota("3600s"))
-    with pytest.raises(llm.QuotaExhausted):
+def test_a_long_retry_after_defers_the_job_until_then():
+    c, waits = client(lambda r: limited(**{"retry-after": "3600"}), now=lambda: NOW)
+    with pytest.raises(llm.QuotaExhausted) as e:
         c.call("key", [{"text": "x"}], {})
+    assert waits == [] and e.value.reason == "rate" and e.value.retry_at == NOW + timedelta(hours=1)
+
+
+def test_insufficient_quota_defers_an_hour():
+    c, waits = client(lambda r: limited("insufficient_quota"), now=lambda: NOW)
+    with pytest.raises(llm.QuotaExhausted) as e:
+        c.call("key", [{"text": "x"}], {})
+    assert waits == [] and c.calls == 1
+    assert e.value.reason == "billing" and e.value.retry_at == NOW + timedelta(hours=1)
 
 
 def test_timeout_is_retried():
@@ -92,8 +157,7 @@ def test_server_errors_give_up_after_three_waits():
 
 
 def test_bad_json_raises_value_error():
-    reply = httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "{not json"}]}}]})
-    c, _ = client(lambda r: reply)
+    c, _ = client(lambda r: reply([{"type": "message", "content": [{"type": "output_text", "text": "{not json"}]}]))
     with pytest.raises(ValueError):
         c.call("questions", [{"text": "x"}], {})
 
@@ -140,7 +204,7 @@ def test_cap_counts_across_threads():
 
 
 def test_pacing_spaces_call_starts(monkeypatch):
-    monkeypatch.setenv("GEMINI_MIN_INTERVAL", "4")
+    monkeypatch.setenv("OPENAI_MIN_INTERVAL", "4")
     now = [100.0]
     c, waits = client(lambda r: ok({}), clock=lambda: now[0])
     c.call("a", [{"text": "1"}], {})
@@ -149,7 +213,7 @@ def test_pacing_spaces_call_starts(monkeypatch):
 
 
 def test_image_part():
-    assert llm.image_part(b"\xff\xd8") == {"inline_data": {"mime_type": "image/jpeg", "data": "/9g="}}
+    assert llm.image_part(b"\xff\xd8") == {"type": "input_image", "image_url": "data:image/jpeg;base64,/9g=", "detail": "original"}
 
 
 def test_a_reply_that_fails_its_check_is_not_cached():
@@ -162,7 +226,7 @@ def test_a_reply_that_fails_its_check_is_not_cached():
 
     with pytest.raises(ValueError):
         c.call("key", [{"text": "x"}], {}, check=check)
-    assert store == {}  # the next "Đọc lại" asks Gemini again
+    assert store == {}  # the next "Đọc lại" asks again
 
 
 def test_a_cached_reply_that_fails_its_check_is_asked_again():
@@ -176,20 +240,10 @@ def test_a_cached_reply_that_fails_its_check_is_asked_again():
     assert c.calls == 1
 
 
-NOW = datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc)  # 02:00 in California
-
-
-def test_daily_quota_waits_for_pacific_midnight():
-    c, _ = client(lambda r: quota("20s", "GenerateRequestsPerDayPerProjectPerModel-FreeTier"), now=lambda: NOW)
-    with pytest.raises(llm.QuotaExhausted) as e:
-        c.call("key", [{"text": "x"}], {})
-    assert e.value.retry_at == datetime(2026, 12, 17, 8, 5, tzinfo=timezone.utc)  # 15:05 in Vietnam
-    assert not isinstance(e.value, llm.GeminiBusy)
-
-
 def test_overloaded_model_defers_instead_of_failing():
     c, waits = client(lambda r: httpx.Response(503), now=lambda: NOW)
-    with pytest.raises(llm.GeminiBusy) as e:
+    with pytest.raises(llm.Busy) as e:
         c.call("questions", [{"text": "x"}], {})
     assert waits == [2, 8, 30]
     assert isinstance(e.value, llm.QuotaExhausted) and e.value.retry_at == NOW + timedelta(minutes=15)
+    assert e.value.reason == "busy"

@@ -221,7 +221,7 @@ def test_auto_check_out_of_quota_still_finishes_the_draft(conn, monkeypatch):
     def no_quota(*a, **kw):
         raise llm.QuotaExhausted(datetime.now(timezone.utc))
 
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
     monkeypatch.setattr(pipeline, "run", lambda *a, **kw: ({"exam": {"title": "T", "sections": []}, "sources": [], "pages": []}, [], None))
     monkeypatch.setattr(gemini, "run_fix", no_quota)
     book = conn.execute("INSERT INTO import_books (title, status, files, auto_gemini) VALUES ('[Dữ liệu mẫu]', 'ready', '[]', true) RETURNING id").fetchone()[0]
@@ -251,5 +251,7 @@ def test_quota_messages():
     from worker import llm, main
 
     at = datetime(2026, 12, 17, 8, 5, tzinfo=timezone.utc)
-    assert main.quota_message(llm.QuotaExhausted(at)).startswith("Gemini đã hết lượt miễn phí hôm nay; máy sẽ tự đọc tiếp lúc 15:05")
-    assert main.quota_message(llm.GeminiBusy(at)) == "Gemini đang quá tải; máy sẽ tự đọc tiếp lúc 15:05, phần đã đọc được giữ lại."
+    later = "máy sẽ tự đọc tiếp lúc 15:05, phần đã đọc được giữ lại."
+    assert main.quota_message(llm.QuotaExhausted(at)) == f"AI đang bị giới hạn lượt; {later}"
+    assert main.quota_message(llm.QuotaExhausted(at, "billing")) == f"Tài khoản AI hết tiền, nhờ kỹ thuật nạp thêm; {later}"
+    assert main.quota_message(llm.Busy(at)) == f"AI đang quá tải; {later}"

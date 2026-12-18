@@ -23,7 +23,7 @@ SCHEMA = {
     "properties": {"pages": {"type": "array", "items": {"type": "object", "properties": {
         "page": {"type": "integer"},
         "role": {"type": "string", "enum": list(ROLES)},
-        "test_no": {"type": "integer", "nullable": True},
+        "test_no": {"type": "integer"},
         "tests": {"type": "array", "items": {"type": "integer"}},
         "rotation": {"type": "integer"},
     }, "required": ["page", "role"]}}},

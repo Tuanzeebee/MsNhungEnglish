@@ -9,7 +9,8 @@ import pymupdf
 
 DPI = 200
 THUMB_DPI = 72
-THUMB_LONGEST = 640  # px, what the page map shows Gemini
+THUMB_LONGEST = 640  # px, what the page map shows the model
+PAGE_LONGEST = 4000  # px, a page sent to be read: the API refuses images over 30,000 patches of 32 px
 ROTATE = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
@@ -52,11 +53,15 @@ def rotate(img, degrees):
     return cv2.rotate(img, ROTATE[degrees]) if degrees in ROTATE else img
 
 
-def thumbnail(img, longest=THUMB_LONGEST):
+def fit(img, longest=PAGE_LONGEST):
+    """The page scaled down to at most longest px on its longer side."""
     h, w = img.shape[:2]
     scale = min(1.0, longest / max(h, w))
-    small = cv2.resize(img, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA) if scale < 1 else img
-    return jpeg(small, quality=80)
+    return cv2.resize(img, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA) if scale < 1 else img
+
+
+def thumbnail(img, longest=THUMB_LONGEST):
+    return jpeg(fit(img, longest), quality=80)
 
 
 def jpeg(img, quality=85):

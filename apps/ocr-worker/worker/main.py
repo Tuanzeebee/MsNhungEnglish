@@ -39,9 +39,16 @@ def client():
     return _client
 
 
+QUOTA_REASONS = {
+    "rate": "AI đang bị giới hạn lượt",
+    "billing": "Tài khoản AI hết tiền, nhờ kỹ thuật nạp thêm",
+    "busy": "AI đang quá tải",
+}
+
+
 def quota_message(e):
     at = f"máy sẽ tự đọc tiếp lúc {e.retry_at.astimezone(VN):%H:%M}, phần đã đọc được giữ lại."
-    return f"Gemini đang quá tải; {at}" if isinstance(e, llm.GeminiBusy) else f"Gemini đã hết lượt miễn phí hôm nay; {at}"
+    return f"{QUOTA_REASONS[e.reason]}; {at}"
 
 
 def files_for(book, test_no):
@@ -166,7 +173,7 @@ def process_draft(conn, job):
         transcribe=transcribe_words,
     )
     notes = []
-    if book.get("auto_gemini") and os.environ.get("GEMINI_API_KEY") and draft:
+    if book.get("auto_gemini") and os.environ.get("OPENAI_API_KEY") and draft:
         try:
             gemini.run_fix(draft, flags, notes, crop_jpeg, client(), tick=lambda: db.heartbeat(conn, job["id"], 99))
         except llm.QuotaExhausted:  # the reading is done: hand it over rather than wait for the optional check

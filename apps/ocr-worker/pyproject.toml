@@ -1,12 +1,12 @@
 [project]
 name = "msnhung-ocr-worker"
 version = "0.1.0"
-description = "Imports scanned ETS books: sort files, read pages with Gemini, build exam drafts (Ms.Nhung English)"
+description = "Imports scanned ETS books: sort files, read pages with an AI model, build exam drafts (Ms.Nhung English)"
 requires-python = ">=3.12"
 dependencies = [
   "psycopg[binary]>=3.2",
   "boto3>=1.35",
-  "httpx>=0.27",  # Gemini REST calls (llm.py)
+  "httpx>=0.27",  # OpenAI REST calls (llm.py)
   # page images (pages/pipeline only; the pure modules never import these)
   "pymupdf>=1.24",
   "opencv-python-headless>=4.10",

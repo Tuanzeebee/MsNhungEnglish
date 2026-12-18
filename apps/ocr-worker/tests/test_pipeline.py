@@ -69,9 +69,9 @@ def test_run_reads_pages_of_this_test():
         doc("Book/LC.png", 0, [page(0, "questions", 5)]),  # another test's page: never read
     ]
     client = Fake({
-        "questions": {"questions": [{"number": 147, "prompt": "Why?", "unclear": False, "box_2d": [0, 0, 500, 500],
+        "questions": {"questions": [{"number": 147, "prompt": "Why?", "unclear": False, "box_2d": [0, 0, 100, 150],
                                      "options": [{"letter": L, "text": L.lower()} for L in "ABCD"]}],
-                      "blocks": [{"first": 147, "last": 147, "kind": "passage", "box_2d": [500, 0, 900, 1000], "text": "Memo"}]},
+                      "blocks": [{"first": 147, "last": 147, "kind": "passage", "box_2d": [0, 150, 200, 270], "text": "Memo"}]},
         "key": {"cells": ["147 C"]},
     })
     draft, flags, stats, stored = run(files, client)
@@ -146,3 +146,32 @@ def test_run_reads_a_book_transcript_only_without_one_in_the_folder():
     client = Fake({"transcript": reply})
     run([files[1]], client)
     assert client.kinds == ["transcript"]  # nothing in the folder: the book's copy is read
+
+
+def test_question_boxes_follow_the_ink():
+    """The model's box stops short of the line's end: the stored box reaches it, but not the next column."""
+    img = np.full((300, 200, 3), 255, np.uint8)
+    img[50:60, 20:90] = 0  # this question's line
+    img[50:60, 110:180] = 0  # the next column
+    data = cv2.imencode(".png", img)[1].tobytes()
+    reply = {"questions": [{"number": 101, "prompt": "Q?", "unclear": False, "box_2d": [20, 45, 70, 65],
+                            "options": [{"letter": L, "text": L} for L in "ABCD"]}], "blocks": []}
+    draft, _, _ = pipeline.run(3, "[Dữ liệu mẫu]", [doc("Test 3/de.png", 3, [page(0, "questions", 3)])], lambda f: data,
+                               lambda name, data: (name, name), audio_url=None, client=Fake({"questions": reply}))
+    x, _, w, _ = next(s["box"] for s in draft["sources"] if s["kind"] == "question")
+    assert 15 <= x <= 20 and 90 <= x + w <= 95
+
+
+def test_huge_scans_are_scaled_down_before_they_are_sent():
+    """The API refuses an image of more than 30,000 patches of 32 px."""
+    seen = []
+
+    class Sized(Fake):
+        def call(self, kind, parts, schema, version=1, check=None):
+            seen.append(parts[0]["text"])
+            return super().call(kind, parts, schema, version, check)
+
+    files = [doc("Test 3/de.png", 3, [page(0, "questions", 3)])]
+    pipeline.run(3, "[Dữ liệu mẫu]", files, lambda f: png(6000, 8000), lambda name, data: (name, name), audio_url=None,
+                 client=Sized({"questions": {"questions": [], "blocks": []}}))
+    assert "3000 pixels wide and 4000 pixels high" in seen[0]

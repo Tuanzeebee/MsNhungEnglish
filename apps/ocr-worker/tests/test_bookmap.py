@@ -44,7 +44,7 @@ class FakeClient:
 
     def call(self, kind, parts, schema, version=1, check=None):
         assert kind == "map"
-        self.batches.append(sum(1 for p in parts if "inline_data" in p))
+        self.batches.append(sum(1 for p in parts if p.get("type") == "input_image"))
         reply = self.replies.pop(0)
         check(reply)
         return reply

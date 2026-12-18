@@ -2,14 +2,13 @@
 so scripts/accuracy.py can run it on a local folder without the database or S3. Docker-only (OpenCV)."""
 
 import logging
-import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
 
-from worker import assemble, bookmap, crops, pages, reader
+from worker import assemble, bookmap, crops, llm, pages, reader
 from worker.answers import merge_answers
 from worker.draft import build_draft
 from worker.markers import apply_markers, find_markers
@@ -69,9 +68,14 @@ def _merge(into, found, conflicts):
         into.setdefault(n, letter)
 
 
+def _image(jpeg):
+    return cv2.cvtColor(cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+
+
 def _read(job, pid, test_no, client):
     if job.role == "questions":
-        return reader.read_questions(job.jpeg, pid, job.size, client)
+        img = _image(job.jpeg)
+        return reader.read_questions(job.jpeg, pid, job.size, client, lambda box: crops.snap(img, box))
     if job.role == "answer_key":
         return reader.read_key(job.jpeg, test_no, client)
     return reader.read_transcript(job.jpeg, client)
@@ -88,14 +92,14 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
             continue
         for index, img in pages.render_pages(read(f), f["path"], only=set(wanted)):
             p = wanted[index]
-            img = pages.rotate(img, p.get("rotation", 0))
+            img = pages.fit(pages.rotate(img, p.get("rotation", 0)))
             from_book = p["role"] != "answer_key" and f.get("test_no") != test_no
             jobs.append(Job(p["role"], f, index, pages.jpeg(img), (img.shape[1], img.shape[0]), from_book))
 
     results, missing = {}, []
 
     def read_all(pids):
-        with ThreadPoolExecutor(max(1, int(os.environ.get("GEMINI_CONCURRENCY", "3")))) as pool:
+        with ThreadPoolExecutor(llm.concurrency()) as pool:
             futures = {pool.submit(_read, jobs[pid], pid, test_no, client): pid for pid in pids}
             for fut in as_completed(futures):
                 pid = futures[fut]
@@ -148,9 +152,8 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     n_crop = 0
     for g in groups:
         for image in g.images:
-            img = cv2.cvtColor(cv2.imdecode(np.frombuffer(page_jpeg[image.page_key], np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
             n_crop += 1
-            _, image.url = store(f"crops/{test_no}-{n_crop}.jpg", pages.jpeg(crops.crop(img, image.box), quality=90))
+            _, image.url = store(f"crops/{test_no}-{n_crop}.jpg", pages.jpeg(crops.crop(_image(page_jpeg[image.page_key]), image.box), quality=90))
 
     audio = [f for f in files if f.get("kind") == "audio"]
     if not audio:
