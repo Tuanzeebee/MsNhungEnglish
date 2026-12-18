@@ -1,13 +1,14 @@
 """The one way out to the AI model (OpenAI Responses API, strict JSON schema).
 
 Calls are paced (OPENAI_MIN_INTERVAL seconds between starts), run at most OPENAI_CONCURRENCY at a time, and
-retried on rate limits, 5xx and network errors. An empty account, a limit that does not clear or an overloaded
-model raises QuotaExhausted so the job can be put off until then. Results are cached by model + kind + version +
+retried on rate limits, 5xx and network errors. An empty account, a wrong key, a limit that does not clear or an
+outage raises QuotaExhausted so the job can be put off until then. Results are cached by model + kind + version +
 request, so a re-run never pays twice for a page. max_calls caps real HTTP requests (cache hits are free)."""
 
 import base64
 import hashlib
 import json
+import logging
 import os
 import threading
 import time
@@ -15,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
+log = logging.getLogger("ocr-worker")
 URL = "https://api.openai.com/v1/responses"
 DEFAULT_MODEL = "gpt-5.6-luna"
 TIMEOUT = 300  # seconds
@@ -23,12 +25,12 @@ TRANSIENT_WAITS = (2, 8, 30)  # 5xx, timeouts, connection errors
 RATE_RETRIES = 5  # rate limits waited out before giving up for now
 LONG_WAIT = 600  # seconds: a longer retry-after puts the job off instead of holding the worker
 BUSY_WAIT = timedelta(minutes=15)  # still limited or overloaded after every retry: try again then
-BILLING_WAIT = timedelta(hours=1)  # the account is out of credit: somebody has to top it up
+BILLING_WAIT = timedelta(hours=1)  # no credit, or a wrong key or model: somebody has to fix it first
 BILLING = ("insufficient_quota", "billing_hard_limit_reached")
 
 
 class QuotaExhausted(Exception):
-    """No answer to expect before retry_at (UTC). reason: rate | billing | busy."""
+    """No answer to expect before retry_at (UTC). reason: rate | billing | config | busy."""
 
     def __init__(self, retry_at, reason="rate"):
         super().__init__(f"AI model unavailable ({reason}) until {retry_at:%Y-%m-%d %H:%M} UTC")
@@ -36,7 +38,7 @@ class QuotaExhausted(Exception):
 
 
 class Busy(QuotaExhausted):
-    """The model is overloaded (503) for now."""
+    """The API is overloaded or cannot be reached for now."""
 
     def __init__(self, retry_at):
         super().__init__(retry_at, "busy")
@@ -71,9 +73,9 @@ def concurrency():
     return max(1, int(os.environ.get("OPENAI_CONCURRENCY") or 4))
 
 
-def _error_code(response):
+def _error(response, field="code"):
     try:
-        return response.json()["error"]["code"]
+        return response.json()["error"][field]
     except (ValueError, KeyError, TypeError):
         return None
 
@@ -155,20 +157,25 @@ class Client:
             "max_output_tokens": MAX_OUTPUT,
             "store": False,
         }
-        headers = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
+        key = os.environ.get("OPENAI_API_KEY", "").strip()  # httpx quotes a header ending in CR in its error: the log
+        if not key:
+            raise QuotaExhausted(self.now() + BILLING_WAIT, "config")
+        headers = {"Authorization": f"Bearer {key}"}
         transient = limited = 0
         while True:
             self._reserve()
             try:
                 r = self._http.post(URL, headers=headers, json=body)
-            except httpx.TransportError:
+            except httpx.TransportError as e:
                 if transient == len(TRANSIENT_WAITS):
-                    raise
+                    if isinstance(e, httpx.ReadTimeout):  # this request is too slow, and may be billed each time
+                        raise
+                    raise Busy(self.now() + BUSY_WAIT) from e
                 self.sleep(TRANSIENT_WAITS[transient])
                 transient += 1
                 continue
             if r.status_code == 429:
-                if _error_code(r) in BILLING:
+                if _error(r) in BILLING:
                     raise QuotaExhausted(self.now() + BILLING_WAIT, "billing")
                 delay = _retry_after(r)
                 if delay > LONG_WAIT:
@@ -178,12 +185,17 @@ class Client:
                 self.sleep(delay or 30.0)
                 limited += 1
                 continue
-            if r.status_code >= 500 and transient < len(TRANSIENT_WAITS):
+            if r.status_code >= 500:
+                if transient == len(TRANSIENT_WAITS):
+                    raise Busy(self.now() + BUSY_WAIT)
                 self.sleep(TRANSIENT_WAITS[transient])
                 transient += 1
                 continue
-            if r.status_code == 503:
-                raise Busy(self.now() + BUSY_WAIT)
+            if r.status_code in (401, 403, 404) or _error(r) == "model_not_found":
+                log.error("AI request refused: HTTP %s %s; check OPENAI_API_KEY and OPENAI_MODEL", r.status_code, _error(r))
+                raise QuotaExhausted(self.now() + BILLING_WAIT, "config")  # no message logged: it quotes part of the key
+            if r.status_code >= 400:
+                log.error("AI request rejected: HTTP %s %s: %s", r.status_code, _error(r), _error(r, "message"))
             r.raise_for_status()
             reply = r.json()
             usage = reply.get("usage") or {}

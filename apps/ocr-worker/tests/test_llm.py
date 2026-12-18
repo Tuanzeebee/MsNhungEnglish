@@ -149,11 +149,61 @@ def test_timeout_is_retried():
     assert waits == [2]
 
 
-def test_server_errors_give_up_after_three_waits():
-    c, waits = client(lambda r: httpx.Response(500))
-    with pytest.raises(httpx.HTTPStatusError):
+def _drop(request):
+    raise httpx.ConnectError("no route to host", request=request)
+
+
+@pytest.mark.parametrize("handler", [lambda r: httpx.Response(500), lambda r: httpx.Response(502), _drop])
+def test_a_lasting_outage_defers_instead_of_failing(handler):
+    c, waits = client(handler)
+    with pytest.raises(llm.Busy):
         c.call("questions", [{"text": "x"}], {})
     assert waits == [2, 8, 30]
+
+
+def test_a_page_that_always_times_out_fails():
+    """Deferring it would pay for the same unanswered request every 15 minutes."""
+
+    def slow(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    c, waits = client(slow)
+    with pytest.raises(httpx.ReadTimeout):
+        c.call("questions", [{"text": "x"}], {})
+    assert waits == [2, 8, 30]
+
+
+@pytest.mark.parametrize(("status", "code"), [(401, "invalid_api_key"), (403, None), (404, "model_not_found"), (400, "model_not_found")])
+def test_a_wrong_key_or_model_defers_until_it_is_fixed(status, code, caplog):
+    c, waits = client(lambda r: httpx.Response(status, json={"error": {"code": code, "message": "Incorrect key sk-se...cret"}}))
+    with pytest.raises(llm.QuotaExhausted) as e:
+        c.call("questions", [{"text": "x"}], {})
+    assert e.value.reason == "config" and waits == [] and c.calls == 1
+    assert str(status) in caplog.text and "sk-se" not in caplog.text
+
+
+def test_a_missing_key_defers_without_a_request(monkeypatch):
+    c, _ = client(lambda r: pytest.fail("no request without a key"))
+    monkeypatch.setenv("OPENAI_API_KEY", " ")
+    with pytest.raises(llm.QuotaExhausted) as e:
+        c.call("questions", [{"text": "x"}], {})
+    assert e.value.reason == "config" and c.calls == 0
+
+
+def test_a_rejected_request_logs_why(caplog):
+    c, _ = client(lambda r: httpx.Response(400, json={"error": {"code": "invalid_value", "message": "detail not supported"}}))
+    with pytest.raises(httpx.HTTPStatusError):
+        c.call("questions", [{"text": "x"}], {})
+    assert "detail not supported" in caplog.text
+
+
+def test_stray_whitespace_around_the_key_is_dropped(monkeypatch):
+    """A header value ending in CR is refused with an error that quotes it: the key would reach the log."""
+    seen = []
+    c, _ = client(lambda r: seen.append(r.headers["authorization"]) or reply([{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}]))
+    monkeypatch.setenv("OPENAI_API_KEY", "k1\r\n")
+    c.call("questions", [{"text": "x"}], {})
+    assert seen == ["Bearer k1"]
 
 
 def test_bad_json_raises_value_error():

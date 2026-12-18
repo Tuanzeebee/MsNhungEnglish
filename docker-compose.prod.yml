@@ -1,6 +1,6 @@
-# SAMPLE production stack (single VPS). Build images with `make build` (api, web) and `make build-worker`,
-# put real secrets in the host's environment or a secret manager (never in this file), and terminate TLS
-# in front of `web` (Caddy/Nginx/Cloudflare). Run migrations once per deploy:
+# SAMPLE production stack (single VPS). Build images with `make build` (api, web, worker), put real secrets
+# in the host's environment or a secret manager (never in this file), and terminate TLS in front of `web`
+# (Caddy/Nginx/Cloudflare). Run migrations once per deploy:
 #   docker compose -f docker-compose.prod.yml run --rm api migrate up
 name: msnhung-prod
 
@@ -69,6 +69,9 @@ services:
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL}
       OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+      OPENAI_REASONING: ${OPENAI_REASONING:-}
+      OPENAI_CONCURRENCY: ${OPENAI_CONCURRENCY:-}
+      OPENAI_MIN_INTERVAL: ${OPENAI_MIN_INTERVAL:-}
       PYTHONUNBUFFERED: '1'
     deploy:
       resources:

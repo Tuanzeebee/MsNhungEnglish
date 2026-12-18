@@ -254,4 +254,5 @@ def test_quota_messages():
     later = "máy sẽ tự đọc tiếp lúc 15:05, phần đã đọc được giữ lại."
     assert main.quota_message(llm.QuotaExhausted(at)) == f"AI đang bị giới hạn lượt; {later}"
     assert main.quota_message(llm.QuotaExhausted(at, "billing")) == f"Tài khoản AI hết tiền, nhờ kỹ thuật nạp thêm; {later}"
+    assert main.quota_message(llm.QuotaExhausted(at, "config")) == f"Khóa hoặc model AI chưa đúng, nhờ kỹ thuật kiểm tra; {later}"
     assert main.quota_message(llm.Busy(at)) == f"AI đang quá tải; {later}"

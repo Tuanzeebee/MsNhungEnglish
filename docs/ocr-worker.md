@@ -35,7 +35,8 @@ duyệt).
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 429 giới hạn tốc độ                                               | Chờ theo `retry-after` rồi gọi lại, tối đa 5 lần; sau đó hoãn 15 phút. `retry-after` quá 10 phút thì hoãn đúng chừng đó | "AI đang bị giới hạn lượt; máy sẽ tự đọc tiếp lúc HH:MM…" |
 | 429 hết tiền (`insufficient_quota`, `billing_hard_limit_reached`) | Hoãn 1 giờ rồi thử lại; cần nạp thêm tiền                                                                               | "Tài khoản AI hết tiền, nhờ kỹ thuật nạp thêm; …"         |
-| Lỗi mạng, 5xx                                                     | Thử lại sau 2, 8, 30 giây; vẫn 503 thì hoãn 15 phút                                                                     | "AI đang quá tải; …"                                      |
+| Khóa sai/thiếu, sai tên model                                     | Hoãn 1 giờ rồi thử lại; log ghi mã lỗi                                                                                  | "Khóa hoặc model AI chưa đúng, nhờ kỹ thuật kiểm tra; …"  |
+| Lỗi mạng, 5xx                                                     | Thử lại sau 2, 8, 30 giây; vẫn lỗi thì hoãn 15 phút                                                                     | "AI đang quá tải; …"                                      |
 
 Hàng đợi nằm trong Postgres (bảng `import_books`, `import_drafts`). Worker lấy việc bằng
 `FOR UPDATE SKIP LOCKED`, nên chạy nhiều worker cùng lúc vẫn không trùng việc. Nếu worker chết giữa chừng, việc đang
@@ -67,7 +68,7 @@ API còn có thêm `S3_INTERNAL_ENDPOINT`: địa chỉ để chính API đọc/
 
 `docker-compose.prod.yml` đã có service `ocr-worker`, giới hạn 1 CPU và 2 GB RAM (máy chủ 2 vCPU / 4 GB). Mỗi lần deploy:
 
-1. `make build` (api, web) và `make build-worker` (image `msnhung-ocr-worker:local`).
+1. `make build` (gồm cả image `msnhung-ocr-worker:local`).
 2. Đặt `OPENAI_API_KEY` trong môi trường của máy chủ. Thiếu khóa thì compose báo lỗi "set OPENAI_API_KEY" và dừng.
 3. Chạy migration (lệnh ở đầu `docker-compose.prod.yml`) rồi `up -d`. Từ bản dùng Gemini lên, dừng `ocr-worker` cũ trước
    khi migrate: 00009 đổi tên cột và trạng thái mà bản cũ đang dùng.

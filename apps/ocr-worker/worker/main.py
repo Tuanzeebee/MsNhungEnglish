@@ -42,6 +42,7 @@ def client():
 QUOTA_REASONS = {
     "rate": "AI đang bị giới hạn lượt",
     "billing": "Tài khoản AI hết tiền, nhờ kỹ thuật nạp thêm",
+    "config": "Khóa hoặc model AI chưa đúng, nhờ kỹ thuật kiểm tra",
     "busy": "AI đang quá tải",
 }
 
