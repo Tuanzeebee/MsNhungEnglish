@@ -54,6 +54,16 @@ const SLOTS: Record<Kind, [SlotName, string][]> = {
 };
 
 const pathOf = (f: File) => f.webkitRelativePath || f.name;
+const sameFile = (f: File) => `${pathOf(f)}|${f.size}|${f.lastModified}`;
+/** The title suggested for a pick: the folder's name, or the first file's without its extension. */
+function nameOf(files: File[]) {
+  const first = files[0];
+  if (!first) return '';
+  const name = first.webkitRelativePath
+    ? first.webkitRelativePath.split('/')[0]
+    : first.name.replace(/\.(zip|pdf|jpe?g|png|webp)$/i, '');
+  return name.normalize('NFC');
+}
 const typeOf = (f: File): ContentType | undefined =>
   TYPES[f.name.split('.').pop()?.toLowerCase() ?? ''];
 
@@ -79,6 +89,7 @@ function Slot({
   hint,
   files,
   onPick,
+  onRemove,
   folder,
   ...input
 }: {
@@ -86,31 +97,87 @@ function Slot({
   hint: string;
   files: File[];
   onPick: (list: FileList | null) => void;
+  onRemove: (gone: File[]) => void;
   folder?: boolean;
   accept?: string;
   multiple?: boolean;
   disabled: boolean;
 }) {
   return (
-    <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand has-[:focus-visible]:border-brand has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
-      <span className="block font-bold text-brand-ink">{label}</span>
-      <span className="block text-[13px] text-body mt-1">{hint}</span>
+    <div>
+      <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand has-[:focus-visible]:border-brand has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
+        <span className="block font-bold text-brand-ink">{label}</span>
+        <span className="block text-[13px] text-body mt-1">{hint}</span>
+        {files.length > 0 && (
+          <span className="block text-[13px] font-bold text-brand mt-2">
+            {input.multiple ? '+ Chọn thêm file' : 'Chọn lại'}
+          </span>
+        )}
+        <input
+          {...input}
+          type="file"
+          multiple={folder || input.multiple}
+          className="sr-only"
+          ref={(el) => {
+            if (folder) el?.setAttribute('webkitdirectory', '');
+          }}
+          onChange={(e) => {
+            onPick(e.target.files);
+            e.target.value = ''; // so a removed file can be picked again
+          }}
+        />
+      </label>
       {files.length > 0 && (
-        <span className="block text-[13px] font-bold text-brand mt-2 break-all">
-          ✓ {files.length === 1 ? files[0].name : `${files.length} file`}
-        </span>
+        <ul className="mt-2 space-y-1" aria-label={`Đã chọn: ${label}`}>
+          {folder ? (
+            <PickedRow
+              name={`${files[0].webkitRelativePath.split('/')[0]} (${files.length} file)`}
+              bytes={files.reduce((n, f) => n + f.size, 0)}
+              disabled={input.disabled}
+              onRemove={() => onRemove(files)}
+            />
+          ) : (
+            files.map((f) => (
+              <PickedRow
+                key={sameFile(f)}
+                name={f.name}
+                bytes={f.size}
+                disabled={input.disabled}
+                onRemove={() => onRemove([f])}
+              />
+            ))
+          )}
+        </ul>
       )}
-      <input
-        {...input}
-        type="file"
-        multiple={folder || input.multiple}
-        className="sr-only"
-        ref={(el) => {
-          if (folder) el?.setAttribute('webkitdirectory', '');
-        }}
-        onChange={(e) => onPick(e.target.files)}
-      />
-    </label>
+    </div>
+  );
+}
+
+function PickedRow({
+  name,
+  bytes,
+  disabled,
+  onRemove,
+}: {
+  name: string;
+  bytes: number;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <li className="flex items-center gap-2 rounded-md bg-brand-soft pl-3 text-[13px] text-brand-ink">
+      <span className="min-w-0 flex-1 break-words">{name.normalize('NFC')}</span>
+      <span className="shrink-0 text-body">{mb(bytes)}</span>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onRemove}
+        aria-label={`Bỏ ${name.normalize('NFC')}`}
+        className="shrink-0 h-9 px-3 font-bold text-red-600 hover:underline disabled:opacity-50"
+      >
+        Bỏ
+      </button>
+    </li>
   );
 }
 
@@ -157,16 +224,25 @@ export function ImportUpload() {
   function pick(slot: SlotName, list: FileList | null) {
     const chosen = Array.from(list ?? []).filter((f) => !JUNK.test(pathOf(f)));
     if (!chosen.length) return; // dialog cancelled: keep what was picked
-    setPicked((p) => ({ ...p, [slot]: chosen }));
-    setMsg('');
-    const first = chosen[0];
-    if (!title && (slot === 'exam' || slot === 'book')) {
-      const name = first.webkitRelativePath
-        ? first.webkitRelativePath.split('/')[0]
-        : first.name.replace(/\.(zip|pdf|jpe?g|png|webp)$/i, '');
-      setTitle(name.normalize('NFC'));
-    }
+    const several = slot === 'exam' || slot === 'key'; // scans may come from several folders: add to them
+    const held = several ? picked[slot] : [];
+    const known = new Set(held.map(sameFile));
+    change(slot, [...held, ...chosen.filter((f) => !known.has(sameFile(f)))]);
   }
+
+  function change(slot: SlotName, next: File[]) {
+    setPicked({ ...picked, [slot]: next });
+    setMsg('');
+    // Follow the files until the teacher types a title of their own.
+    if ((slot === 'exam' || slot === 'book') && (!title || title === nameOf(picked[slot])))
+      setTitle(nameOf(next));
+  }
+
+  const remove = (slot: SlotName) => (gone: File[]) =>
+    change(
+      slot,
+      picked[slot].filter((f) => !gone.includes(f)),
+    );
 
   async function start() {
     setBusy(true);
@@ -253,16 +329,18 @@ export function ImportUpload() {
               hint="Gồm các thư mục Test 1, Test 2…"
               folder
               disabled={busy || !ai}
-              files={picked.book}
+              files={picked.book.filter((f) => f.webkitRelativePath)}
               onPick={(list) => pick('book', list)}
+              onRemove={remove('book')}
             />
             <Slot
               label="Hoặc chọn 1 file .zip / .pdf"
               hint="Cả thư mục sách nén lại, hoặc PDF cả sách"
               accept=".zip,.pdf,application/zip,application/pdf"
               disabled={busy || !ai}
-              files={[]}
+              files={picked.book.filter((f) => !f.webkitRelativePath)}
               onPick={(list) => pick('book', list)}
+              onRemove={remove('book')}
             />
           </div>
         ) : (
@@ -277,6 +355,7 @@ export function ImportUpload() {
               disabled={busy || !ai}
               files={picked.exam}
               onPick={(list) => pick('exam', list)}
+              onRemove={remove('exam')}
             />
             {kind === 'listening' && (
               <Slot
@@ -286,6 +365,7 @@ export function ImportUpload() {
                 disabled={busy || !ai}
                 files={picked.audio}
                 onPick={(list) => pick('audio', list)}
+                onRemove={remove('audio')}
               />
             )}
             <Slot
@@ -296,6 +376,7 @@ export function ImportUpload() {
               disabled={busy || !ai}
               files={picked.key}
               onPick={(list) => pick('key', list)}
+              onRemove={remove('key')}
             />
           </div>
         )}
