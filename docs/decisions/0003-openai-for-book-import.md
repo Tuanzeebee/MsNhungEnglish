@@ -20,7 +20,7 @@ Vì vậy worker gửi ảnh `detail: "original"`, yêu cầu khung theo pixel v
 
 ## Đo trên sách thật (Test 3 và Test 6, 18/12/2026)
 
-- Sau khi sửa lỗi: cả hai Test tách đủ 200/200 câu, 100% câu không bị cờ, đủ 200 đáp án. Test 6 có hai nguồn đáp án, khớp 100/100. Lượt đo đầu tiên là 0% vì các lỗi bên dưới; số từng lượt nằm ở `docs/progress.md` (O4).
+- Sau khi sửa lỗi: cả hai Test tách đủ 200/200 câu, 100% câu không bị cờ, đủ 200 đáp án. Test 6 có hai nguồn đáp án, khớp 100/100. Lượt đo đầu tiên là 0% vì các lỗi bên dưới; số từng lượt nằm ở `docs/progress.md` (O4). Các lỗi được tìm ra từ chính hai Test này, nên đây chưa phải số đo độc lập; cần đo thêm một Test chưa đụng tới.
 - Chữ câu 32–100 của Test 6 đọc từ hai bản in khác nhau (đề và transcript) cho cùng nội dung ở cả 69 câu.
 - Xem bằng mắt 71 ảnh cắt: 1 ảnh mất mép phải, không có cờ.
 - Chi phí đo: 0,40 USD cho 241 lượt gọi (1,128 triệu token vào, 148 nghìn token ra, nhân giá ở phần Hệ quả). Đọc mới hoàn toàn hai Test, kể cả bản đồ của PDF cả sách, hết 0,24 USD, tức khoảng 0,12 USD mỗi Test; một sách 10 Test ước khoảng 1–1,5 USD.

@@ -16,7 +16,7 @@ Hook SessionStart đọc file này để nhắc "đang ở Phase nào" (dòng `-
 - [x] A1 — Migration + API: visibility, trường TOEIC, chế độ làm bài (exam/practice)
 - [x] A2 — Web học viên: giao diện TOEIC 2 chế độ + kết quả theo Part
 - [x] A3 — ocr-worker + hàng đợi + tải cả thư mục + phân loại file
-- [x] A4 — Dây chuyền đọc đề + đáp án 2 nguồn + script accuracy. Bản Tesseract không đạt ngưỡng ≥95% câu không cờ / ≥98% đáp án khớp (Test 3 91,0%; Test 4 91,5% / 92,4%; Test 5 87,0% / 94,3%; Test 6 86,5% / 95,3%); bản OpenAI đạt trên Test 3 và Test 6, xem O4
+- [ ] A4 — Dây chuyền đọc đề + đáp án 2 nguồn + script accuracy. Bản Tesseract không đạt ngưỡng ≥95% câu không cờ / ≥98% đáp án khớp (Test 3 91,0%; Test 4 91,5% / 92,4%; Test 5 87,0% / 94,3%; Test 6 86,5% / 95,3%). Bản OpenAI đạt ngưỡng trên Test 3 và Test 6, nhưng đó cũng là hai Test dùng để tìm lỗi (xem O4); cần đo một Test chưa đụng tới (vd. Test 4 hoặc 5) rồi mới coi là xong
 - [x] A5 — Mốc audio (whisper): Test 3 thật tìm được 53/54 mốc; nhóm thiếu mốc bị gắn cờ
 - [x] A6 — Màn hình duyệt + Tạo đề + Đăng tất cả đề sạch (nút Đăng từng đề bị khoá khi còn cờ)
 - [x] A7 — Gemini: sửa chỗ nghi ngờ + dịch lời giải (test bằng HTTP giả; chưa chạy với khóa thật)
