@@ -110,3 +110,11 @@ jobs:
           tags: msnhung-web:ci
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: infra/docker/ocr-worker.Dockerfile
+          push: false
+          tags: msnhung-ocr-worker:ci
+          cache-from: type=gha,scope=ocr-worker
+          cache-to: type=gha,mode=max,scope=ocr-worker

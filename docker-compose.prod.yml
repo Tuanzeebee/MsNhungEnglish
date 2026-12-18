@@ -1,6 +1,6 @@
-# SAMPLE production stack (single VPS). Build images with `make build`, put real secrets in the
-# host's environment or a secret manager (never in this file), and terminate TLS in front of `web`
-# (Caddy/Nginx/Cloudflare). Run migrations once per deploy:
+# SAMPLE production stack (single VPS). Build images with `make build` (api, web) and `make build-worker`,
+# put real secrets in the host's environment or a secret manager (never in this file), and terminate TLS
+# in front of `web` (Caddy/Nginx/Cloudflare). Run migrations once per deploy:
 #   docker compose -f docker-compose.prod.yml run --rm api migrate up
 name: msnhung-prod
 
@@ -38,6 +38,7 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       MAIL_FROM: ${MAIL_FROM:-no-reply@msnhungenglish.vn}
       LEAD_NOTIFY_EMAIL: ${LEAD_NOTIFY_EMAIL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-} # only checked for presence: turns book importing on
     depends_on:
       postgres:
         condition: service_healthy
@@ -53,6 +54,32 @@ services:
     depends_on:
       api:
         condition: service_healthy # HEALTHCHECK in infra/docker/api.Dockerfile
+
+  # Reads uploaded ETS books (docs/ocr-worker.md). Pages go to OpenAI; whisper runs here, on one CPU.
+  ocr-worker:
+    image: msnhung-ocr-worker:local
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+      S3_BUCKET: ${S3_BUCKET:-msnhung}
+      S3_USE_SSL: 'true'
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+      PYTHONUNBUFFERED: '1'
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2g
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

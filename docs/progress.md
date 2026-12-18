@@ -31,7 +31,14 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] G4 — Ghép nhóm câu theo số câu, bản nháp mới, bỏ Tesseract/parse/ocr
 - [x] G5 — Dây chuyền mới trong worker, cache S3, hoãn khi hết lượt, script accuracy `--cache --max-calls`
 - [x] G6 — API trả 409 khi chưa có khóa Gemini; web đổi chữ, khoá nút tải lên, nhận PDF cả sách
-- [ ] G7 — Review toàn nhánh xong (6 lỗi quan trọng đã sửa). Đo thật chưa xong: gói Gemini miễn phí chỉ ~25–30 lượt/ngày; mới lập xong bản đồ LC.pdf (9 lượt, nằm trong cache). Đo tiếp: `python -m scripts.accuracy /book 3 6 --cache <thư mục> --max-calls N`
+- [x] G7 — Review toàn nhánh xong (6 lỗi quan trọng đã sửa). Phần đo thật thay bằng O4: gói Gemini miễn phí chỉ ~25–30 lượt/ngày nên không đo xong
+
+## Đổi sang OpenAI (plan: docs/superpowers/plans/2026-12-18-openai-import.md, ADR 0003)
+
+- [x] O1 — Thử 2 model trên trang thật, chọn `gpt-5.6-luna`; worker đọc sách bằng OpenAI, khung cắt theo pixel
+- [x] O2 — Đổi tên gemini → ai ở DB (migration 00009), API, web, worker
+- [x] O3 — `ocr-worker` trong `docker-compose.prod.yml`, CI build image worker, tài liệu
+- [ ] O4 — Review toàn nhánh + đo Test 3 và Test 6 bằng khóa thật
 
 ## Backlog — rà lại và làm sau
 
