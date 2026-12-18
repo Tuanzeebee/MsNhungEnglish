@@ -30,8 +30,8 @@ thiếu, không làm lại giao diện.
 - Mỗi câu lưu thêm `number` (số in trong sách). Đề chỉ có Reading là 101–200, đề thiếu câu 33 vẫn ghi 32 rồi 34.
 - Đề tự soạn không có `number` thì đánh số 1, 2, 3… như hiện tại.
 - Một đề thì **mọi câu đều có số hoặc không câu nào có số**. Số từ 1 đến 200 và không trùng.
-- Đề và bản nháp đã có trước thay đổi này không tự có số. Bản nháp phải bấm "Đọc lại từ đầu". Đề đã đăng giữ cách đánh
-  số cũ.
+- Bản nháp đã có: số câu nào worker đã ghi trong `sources` thì được lấy khi tạo đề, cô không phải đọc lại. Bản nháp cũ
+  hơn không có số, và đề đã đăng, giữ cách đánh số theo vị trí.
 
 ### 2.3 Hiện cả nhóm câu
 
@@ -75,6 +75,7 @@ thiếu, không làm lại giao diện.
 - Bảng gồm: học viên (tên, email), chế độ (Thi thật / Ôn luyện Part …), điểm, thời gian làm, ngày nộp, trạng thái
   (Đã nộp / Đang làm / Không nộp). Mới nhất ở trên, tối đa 500 lượt.
 - Chỉ liệt kê tài khoản học viên, không tính lượt cô tự làm thử.
+- Học viên bấm "Bỏ, làm lại từ đầu" thì lượt cũ vẫn nằm trong bảng và thành "Không nộp" khi hết giờ.
 - Bấm vào một lượt đã nộp thì xem đúng trang kết quả của sinh viên đó, có tiêu đề "Bài làm của …".
 - Chỉ giáo viên và admin xem được. Sinh viên vẫn không xem được bài của nhau.
 - Trang Chính sách bảo mật hiện chỉ ghi "hiển thị kết quả học tập của chính bạn", nên cần thêm ý giáo viên xem được kết

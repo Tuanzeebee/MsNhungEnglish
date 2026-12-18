@@ -32,7 +32,7 @@ viện nào.
 1. Cả lớp nộp cùng lúc khi hết giờ: nộp bài không được giữ một kết nối DB rồi chờ thêm kết nối thứ hai (Task 2).
 2. Cô lưu đề đúng lúc sinh viên nộp: điểm phải theo đáp án mới nhất, không bị chấm bằng đáp án cũ (Task 2).
 3. Cô bấm Lưu hai lần sau khi thêm câu: câu mới không bị xoá rồi tạo lại (Task 2).
-4. Máy dùng chung: học viên B mở đề mà học viên A làm dở, B không thấy và không nộp được bài của A (Task 5).
+4. Máy dùng chung: học viên B hoặc cô mở đề mà học viên A làm dở, không ai thấy thẻ "làm tiếp" của A (Task 5).
 5. `localStorage` bị chặn hoặc chứa dữ liệu hỏng: vẫn làm bài được, chỉ là không lưu (Task 5).
 
 ## Cấu trúc file
@@ -58,8 +58,8 @@ viện nào.
 
 - Create: `apps/api/db/migrations/00011_question_number.sql`, `apps/api/internal/app/student_test.go`
 - Modify: `apps/api/db/queries/exams.sql` (`CreateQuestion`), `apps/api/internal/exam/types.go`,
-  `apps/api/internal/exam/service.go`, `apps/api/internal/attempt/service.go`, `docs/openapi.yaml`,
-  `apps/ocr-worker/worker/draft.py:56`, `apps/web/app/quan-tri/ExamAdmin.tsx`,
+  `apps/api/internal/exam/service.go`, `apps/api/internal/attempt/service.go`,
+  `apps/api/internal/importer/service.go` (`Publish`), `docs/openapi.yaml`, `apps/ocr-worker/worker/draft.py:56`, `apps/web/app/quan-tri/ExamAdmin.tsx`,
   `apps/web/app/quan-tri/nhap-de/ban-nhap/[id]/{DraftReview,QuestionEditor}.tsx`
 - Test: `apps/api/internal/exam/parse_test.go`, `apps/ocr-worker/tests/{test_draft,test_assist}.py`
 
@@ -97,9 +97,13 @@ viện nào.
       `test_assist.py`, `number` còn nguyên sau `run_fix`. Chạy `make test-worker`, Expected: FAIL ở `test_draft`. Thêm
       `"number": q.number` vào dict câu trong `build_draft`. Chạy lại, Expected: PASS.
 - [ ] **Step 8: Form của cô.** `toInput` trong `ExamAdmin.tsx` giữ `number`. Cả hai `QuestionEditor` hiện ô **"Số câu"**
-      (`type="number"`, 1–200) khi đề có ít nhất một câu mang số, kể cả câu mới thêm. `numberOf` trong `DraftReview.tsx`
+      (`type="number"`, 1–200) khi đề có ít nhất một câu mang số (bản nháp: kể cả số nằm trong `sources`), áp dụng cho cả câu mới thêm. `numberOf` trong `DraftReview.tsx`
       ưu tiên `question.number`.
-- [ ] **Step 9:** `make test-web`, `make lint`. Expected: exit 0. Commit:
+- [ ] **Step 9: Bản nháp cũ.** Thêm `TestPublishFillsNumbers` vào `import_test.go`: bản nháp có câu không mang `number` nhưng
+      `sources` (`kind = question`) có `number` 131 và 132 → đề tạo ra mang số 131, 132; câu đã có `number` thì không bị
+      ghi đè; `sources` không có `number` nào → đề vẫn tạo được, đánh số theo vị trí. Chạy, Expected: FAIL. Trong `Publish`,
+      trước `Validate`, chép `sources[].number` vào câu chưa có số theo `section` và `question`. Chạy lại, Expected: PASS.
+- [ ] **Step 10:** `make test-web`, `make lint`. Expected: exit 0. Commit:
       `feat: keep the book's question numbers from import to result`
 
 ### Task 2: Sửa đề đã đăng mà không hỏng bài của sinh viên
@@ -291,6 +295,7 @@ export function hasListening(sections: PublicExam['sections']): boolean; // có 
 ```ts
 export type Progress = {
   v: 1;
+  userId: number; // chủ bài làm, so với GET /v1/me
   attemptId: number;
   mode: 'exam' | 'practice';
   parts: number[];
@@ -305,6 +310,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export function saveProgress(store: Store, examId: number, p: Progress): void; // không bao giờ throw
 export function loadProgress(store: Store, examId: number): Progress | null; // sai dạng hoặc lỗi đọc → null
 export function clearProgress(store: Store, examId: number): void;
+export function belongsTo(p: Progress, userId: number): boolean;
 export function isExpired(p: Progress, now: number): boolean; // now > deadline + GRACE_MS
 export function keepKnown(p: Progress, questionIds: Set<number>): Progress; // bỏ câu không còn trong đề
 ```
@@ -312,20 +318,21 @@ export function keepKnown(p: Progress, questionIds: Set<number>): Progress; // b
 - [ ] **Step 1: Test** trong `runner.check.ts` với store giả bằng `Map`:
   - lưu rồi đọc ra giống hệt; hai đề khác nhau không đè nhau;
   - JSON hỏng, `v: 2`, thiếu `answers`, hoặc `getItem` throw → `null`; `setItem` throw → `saveProgress` không throw;
+  - `belongsTo` true với đúng `userId`, false với người khác;
   - `isExpired` false tại đúng `deadline + 120_000`, true sau đó 1 ms;
   - `keepKnown` bỏ câu trả lời và đánh dấu của câu lạ, giữ phần còn lại.
 - [ ] **Step 2:** `make test-web`. Expected: FAIL. Viết `progress.ts` với khoá `msnhung.attempt.{examId}`. Chạy lại, Expected:
       PASS.
 - [ ] **Step 3: Lưu.** Lưu khi `answers`, `flags`, `cur` đổi; vị trí audio lưu mỗi 5 giây trong nhịp đồng hồ sẵn có và khi
       `pagehide`. Xoá khi nộp xong, hoặc server trả `time_expired` / `exam_changed`. Mất mạng thì không xoá.
-- [ ] **Step 4: Làm tiếp.** Khi trang tải và có bài lưu:
+- [ ] **Step 4: Làm tiếp.** Khi trang tải và có bài lưu, xét từ trên xuống:
 
 | Tình huống                                 | Kết quả                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------- |
+| `GET /v1/me` là tài khoản khác `userId`    | Không hiện thẻ, không xoá                                           |
 | `isExpired`                                | Xoá, báo "Bài làm dở lần trước đã quá giờ nộp nên không được chấm." |
 | `GET /v1/attempts/{id}` trả 409 (chưa nộp) | Hiện thẻ "Bạn đang làm dở"                                          |
 | trả 200 (đã nộp)                           | Xoá, trang giới thiệu như thường                                    |
-| trả 404 (bài của tài khoản khác)           | Không hiện thẻ, không xoá                                           |
 | trả 401 hoặc lỗi mạng                      | Không xoá. 401 thì hiện phần đăng nhập sẵn có                       |
 
 Thẻ ghi `Đã làm {n}/{total} câu · còn {mm:ss}` (Ôn luyện không ghi giờ), nút **Làm tiếp** và **Bỏ, làm lại từ đầu**. "Bỏ"
@@ -373,6 +380,8 @@ phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
       `[Dữ liệu mẫu] Học viên thử` (tài khoản này ở lại DB dev). Mở đề Test 3 đã có:
   - Thi thật: audio phát, câu chuyển theo audio, tải lại trang rồi làm tiếp, nộp, xem kết quả, lọc câu sai;
   - Ôn luyện Part 3: nghe lại một nhóm.
+  - Đề Test 3 có trước cột `number` nên không cho thấy số câu đúng sách. Báo cáo phải ghi phần số câu mới kiểm chứng bằng
+    test và API giả lập.
 - [ ] **Step 3: Phần của cô cần đăng nhập giáo viên**, mà mật khẩu nằm trong `.env` nên không đọc. Nhờ người dùng thử: mở Kết
       quả của đề Test 3, sửa đáp án một câu, xem điểm của học viên thử đổi theo. Ghi rõ trong báo cáo là phần này chờ người
       dùng.
