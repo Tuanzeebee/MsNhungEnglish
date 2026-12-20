@@ -64,3 +64,9 @@ export function withNumbers(c: Content): Content {
   const covered = sections.every((s) => s.questions.every((q) => q.number != null));
   return own || covered ? { ...c, exam: { ...c.exam, sections } } : c;
 }
+
+/** A group's heading: its Part, or for a non-TOEIC exam (no Parts) its first question. */
+export function partLabel(part: number | null | undefined, skill: Schemas['Skill'], first: number) {
+  if (part) return `Part ${part}`;
+  return skill === 'TOEIC' ? 'Chưa rõ Part' : `Nhóm câu ${first}`;
+}

@@ -18,7 +18,7 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefi
       exact: true,
       prefixes: ['/quan-tri/de/', '/quan-tri/ket-qua/'],
     },
-    { href: '/quan-tri/nhap-de', label: 'Nhập đề ETS', icon: 'book' },
+    { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
   ];
 
 /** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */

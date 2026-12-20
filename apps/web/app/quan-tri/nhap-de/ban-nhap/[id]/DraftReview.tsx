@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage } from '@msnhung/api-client';
 import { browserApi } from '@/lib/api';
+import { LEVELS, SKILLS } from '../../../de/form';
 import { BUSY, DRAFT_STATUS } from '../../status';
 import { AudioMarkEditor } from './AudioMarkEditor';
 import { CropEditor } from './CropEditor';
@@ -14,6 +15,7 @@ import {
   clearKind,
   clearOnEdit,
   ownerPath,
+  partLabel,
   questionPath,
   sectionPath,
   withNumbers,
@@ -278,7 +280,9 @@ export function DraftReview({ id }: { id: number }) {
         ← Sách đề
       </Link>
       <div className="mt-3">
-        <h1 className="text-[24px] font-extrabold text-brand-ink">Duyệt Test {data.test_no}</h1>
+        <h1 className="text-[24px] font-extrabold text-brand-ink">
+          {content && content.exam.skill !== 'TOEIC' ? 'Duyệt đề' : `Duyệt Test ${data.test_no}`}
+        </h1>
         <p className="text-[14px] text-body">
           {DRAFT_STATUS[data.status]} · còn{' '}
           <strong className="text-brand-ink">{flags.length}</strong> chỗ cần xem
@@ -323,6 +327,58 @@ export function DraftReview({ id }: { id: number }) {
                 }
               />
             </label>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-[13px] text-body">
+                Kỹ năng
+                <select
+                  className={`${field} mt-1 bg-white`}
+                  value={content.exam.skill}
+                  onChange={(e) =>
+                    update((c) => ({
+                      ...c,
+                      exam: { ...c.exam, skill: e.target.value as Content['exam']['skill'] },
+                    }))
+                  }
+                >
+                  {SKILLS.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-[13px] text-body">
+                Trình độ
+                <select
+                  className={`${field} mt-1 bg-white`}
+                  value={content.exam.level}
+                  onChange={(e) =>
+                    update((c) => ({
+                      ...c,
+                      exam: { ...c.exam, level: e.target.value as Content['exam']['level'] },
+                    }))
+                  }
+                >
+                  {LEVELS.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-[13px] text-body">
+                Thời gian (phút)
+                <input
+                  type="number"
+                  min={1}
+                  max={300}
+                  className={`${field} mt-1`}
+                  value={content.exam.minutes}
+                  onChange={(e) =>
+                    update((c) => ({
+                      ...c,
+                      exam: { ...c.exam, minutes: Number(e.target.value) },
+                    }))
+                  }
+                />
+              </label>
+            </div>
             <FlagList flags={general} onDismiss={dismiss} />
           </section>
 
@@ -348,7 +404,8 @@ export function DraftReview({ id }: { id: number }) {
                 className="bg-white rounded-2xl p-4 sm:p-6 space-y-4 scroll-mt-32"
               >
                 <h2 className="text-[17px] font-extrabold text-brand-ink">
-                  {s.part ? `Part ${s.part}` : 'Chưa rõ Part'} · Câu {first}
+                  {partLabel(s.part, content.exam.skill, first)}
+                  {s.part || content.exam.skill === 'TOEIC' ? ` · Câu ${first}` : ''}
                   {last > first && `–${last}`}
                 </h2>
                 <FlagList flags={own} onDismiss={dismiss} />

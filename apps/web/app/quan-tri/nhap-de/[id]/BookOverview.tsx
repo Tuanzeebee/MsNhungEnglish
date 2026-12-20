@@ -54,6 +54,10 @@ export function BookOverview({ id }: { id: number }) {
       </main>
     );
 
+  // A teacher's own exam is one exam: no Test number to show.
+  const custom = book.kind === 'custom';
+  const nameOf = (d: DraftRow) => (custom ? 'Đề' : `Test ${d.test_no}`);
+
   async function act(d: DraftRow, action: 'publish' | 'retry') {
     setBusyId(d.id);
     setMsg(null);
@@ -69,10 +73,10 @@ export function BookOverview({ id }: { id: number }) {
       );
       setMsg({
         ok: false,
-        text: `Test ${d.test_no}: ${errorMessage(error)}${details.length ? ' ' + details.slice(0, 5).join(' ') : ''}`,
+        text: `${nameOf(d)}: ${errorMessage(error)}${details.length ? ' ' + details.slice(0, 5).join(' ') : ''}`,
       });
     } else if (action === 'publish') {
-      setMsg({ ok: true, text: `Đã đăng Test ${d.test_no}.` });
+      setMsg({ ok: true, text: `Đã đăng ${nameOf(d)}.` });
     }
     load();
   }
@@ -109,7 +113,7 @@ export function BookOverview({ id }: { id: number }) {
   return (
     <main className="mx-auto max-w-site px-4 py-8">
       <Link href="/quan-tri/nhap-de" className="text-[14px] text-brand font-bold">
-        ← Nhập đề ETS
+        ← Nhập đề từ file
       </Link>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -164,13 +168,15 @@ export function BookOverview({ id }: { id: number }) {
           <p className="text-[14px] text-body">
             {BUSY.has(book.status)
               ? 'Đang xếp file vào từng Test…'
-              : 'Không tìm thấy thư mục “Test N” nào.'}
+              : custom
+                ? 'Không tìm thấy trang đề nào.'
+                : 'Không tìm thấy thư mục “Test N” nào.'}
           </p>
         ) : (
           <table className="w-full min-w-[640px] text-[14px]">
             <thead>
               <tr className="text-left text-body border-b border-gray-200">
-                <th className="py-2 pr-3 font-bold">Test</th>
+                <th className="py-2 pr-3 font-bold">{custom ? 'Đề' : 'Test'}</th>
                 <th className="py-2 pr-3 font-bold">Trạng thái</th>
                 <th className="py-2 pr-3 font-bold">Tiến độ</th>
                 <th className="py-2 pr-3 font-bold">Cần xem</th>
@@ -181,7 +187,7 @@ export function BookOverview({ id }: { id: number }) {
             <tbody>
               {drafts.map((d) => (
                 <tr key={d.id} className="border-b border-gray-100 align-top">
-                  <td className="py-3 pr-3 font-bold text-brand-ink">Test {d.test_no}</td>
+                  <td className="py-3 pr-3 font-bold text-brand-ink">{nameOf(d)}</td>
                   <td className="py-3 pr-3">{DRAFT_STATUS[d.status]}</td>
                   <td className="py-3 pr-3 w-[140px]">
                     <div className="h-2 rounded-full bg-brand-sky overflow-hidden">

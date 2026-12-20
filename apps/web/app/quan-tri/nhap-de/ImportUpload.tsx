@@ -29,15 +29,20 @@ const DOCS = '.pdf,.jpg,.jpeg,.png,.webp';
 const KINDS: { id: Kind; label: string; hint: string }[] = [
   {
     id: 'reading',
-    label: 'Reading',
+    label: 'TOEIC – Reading',
     hint: 'Câu 101–200, 75 phút. Cần file đề, thêm đáp án nếu có.',
   },
   {
     id: 'listening',
-    label: 'Listening',
+    label: 'TOEIC – Listening',
     hint: 'Câu 1–100, 45 phút. Cần file đề và audio, thêm đáp án nếu có.',
   },
-  { id: 'book', label: 'Cả sách', hint: 'Nhiều Test một lúc, mỗi Test đủ 200 câu.' },
+  { id: 'book', label: 'TOEIC – Cả sách', hint: 'Nhiều Test một lúc, mỗi Test đủ 200 câu.' },
+  {
+    id: 'custom',
+    label: 'Đề tự soạn',
+    hint: 'PDF hoặc ảnh đề, thêm trang đáp án nếu có. File Word: trong Word chọn Lưu thành PDF rồi tải lên.',
+  },
 ];
 /** What each kind uploads; the folder name keeps two files of the same name apart. */
 const SLOTS: Record<Kind, [SlotName, string][]> = {
@@ -289,7 +294,7 @@ export function ImportUpload() {
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
-      <h1 className="text-[26px] font-extrabold text-brand-ink">Nhập đề ETS</h1>
+      <h1 className="text-[26px] font-extrabold text-brand-ink">Nhập đề từ file</h1>
       <p className="mt-1 text-[14px] text-body max-w-[720px]">
         Chọn loại đề rồi chọn file. AI đọc từng trang và tạo bản nháp; đề không có đáp án thì AI tự
         giải. Cô chỉ cần xem lại những chỗ được đánh dấu trước khi đăng.
@@ -304,7 +309,7 @@ export function ImportUpload() {
       <section className="mt-6 bg-white rounded-2xl p-6">
         <fieldset disabled={busy}>
           <legend className="font-bold text-brand-ink">Cô muốn nhập gì?</legend>
-          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {KINDS.map((k) => (
               <label
                 key={k.id}
@@ -325,6 +330,9 @@ export function ImportUpload() {
               </label>
             ))}
           </div>
+          <p className="mt-2 text-[13px] text-body">
+            Dùng được cho sách TOEIC của NXB khác nếu đánh số câu 1–200 như đề thật.
+          </p>
         </fieldset>
 
         {kind === 'book' ? (
