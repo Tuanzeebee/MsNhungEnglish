@@ -15,6 +15,7 @@ var (
 	ErrNotStudent    = errors.New("only student accounts can join a class")
 	ErrNoDeck        = errors.New("word bank not found")
 	ErrProgressRange = errors.New("progress outside the word bank")
+	ErrBadRange      = errors.New("check range outside the word bank")
 )
 
 // Class is one class as the teacher lists it.
@@ -61,6 +62,13 @@ type Update struct {
 	VocabSetID int64  `json:"vocab_set_id"`
 	BatchSize  int    `json:"batch_size"`
 	Progress   int    `json:"progress"`
+}
+
+// SessionInput ends a check of words From..To; Kind is "normal" or "makeup".
+type SessionInput struct {
+	From int    `json:"from"`
+	To   int    `json:"to"`
+	Kind string `json:"kind"`
 }
 
 func fromRow(r store.GetClassRow) Class {

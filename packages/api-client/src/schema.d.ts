@@ -674,6 +674,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/manage/classes/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kết thúc buổi kiểm tra từ vựng
+         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho.
+         */
+        post: operations["endClassSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1096,6 +1118,12 @@ export interface components {
             vocab_set_id: number;
             batch_size: number;
             progress: number;
+        };
+        SessionInput: {
+            from: number;
+            to: number;
+            /** @enum {string} */
+            kind: "normal" | "makeup";
         };
         KnownWords: {
             word_ids: number[];
@@ -2585,6 +2613,37 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    endClassSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionInput"];
+            };
+        };
+        responses: {
+            /** @description Lớp sau khi ghi buổi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

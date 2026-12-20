@@ -208,3 +208,52 @@ func TestClasses(t *testing.T) {
 	teacher.json("DELETE", path, nil, 204, nil)
 	teacher.json("GET", path, nil, 404, nil)
 }
+
+func TestClassSessions(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	student := registerStudent(t, srv.URL, "buoi@example.com", "Học sinh")
+	c := createClass(t, teacher, 45)
+	sessions := fmt.Sprintf("/v1/manage/classes/%d/sessions", c.ID)
+
+	end := func(from, to int, kind string, wantStatus, wantProgress int) {
+		t.Helper()
+		var got classSummary
+		teacher.json("POST", sessions, map[string]any{"from": from, "to": to, "kind": kind}, wantStatus, &got)
+		if wantStatus == 201 && got.Progress != wantProgress {
+			t.Fatalf("after %s %d-%d: progress %d, want %d", kind, from, to, got.Progress, wantProgress)
+		}
+	}
+	end(1, 20, "normal", 201, 20)
+	end(1, 20, "normal", 201, 20) // pressed twice: no double move
+	end(21, 40, "normal", 201, 40)
+	end(1, 20, "makeup", 201, 40) // a makeup check never moves the progress
+	end(41, 45, "normal", 201, 45)
+	end(41, 46, "normal", 422, 0)
+	end(0, 5, "normal", 422, 0)
+	end(10, 5, "makeup", 422, 0)
+	end(1, 5, "x", 422, 0)
+
+	var fixed classSummary
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d", c.ID),
+		map[string]any{"name": c.Name, "vocab_set_id": c.VocabSetID, "batch_size": 20, "progress": 20}, 200, &fixed)
+	if fixed.Progress != 20 {
+		t.Fatalf("progress set by hand = %d, want 20", fixed.Progress)
+	}
+
+	var d classDetail
+	teacher.json("GET", fmt.Sprintf("/v1/manage/classes/%d", c.ID), nil, 200, &d)
+	if len(d.Sessions) != 5 {
+		t.Fatalf("sessions = %+v, want 5", d.Sessions)
+	}
+	if s := d.Sessions[0]; s.From != 41 || s.To != 45 || s.Kind != "normal" {
+		t.Fatalf("newest session = %+v", s)
+	}
+	if s := d.Sessions[1]; s.From != 1 || s.To != 20 || s.Kind != "makeup" {
+		t.Fatalf("second newest session = %+v", s)
+	}
+	if status, _ := student.do("POST", sessions, map[string]any{"from": 1, "to": 20, "kind": "normal"}); status != 403 {
+		t.Fatalf("student ending a check: status %d, want 403", status)
+	}
+	teacher.json("POST", "/v1/manage/classes/999999/sessions", map[string]any{"from": 1, "to": 2, "kind": "normal"}, 404, nil)
+}

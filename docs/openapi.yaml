@@ -876,6 +876,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/manage/classes/{id}/sessions:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: endClassSession
+      summary: Kết thúc buổi kiểm tra từ vựng
+      description: >-
+        Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn;
+        `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionInput' }
+      responses:
+        '201':
+          description: Lớp sau khi ghi buổi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1582,6 +1608,14 @@ components:
         vocab_set_id: { type: integer, format: int64 }
         batch_size: { type: integer, minimum: 1, maximum: 200 }
         progress: { type: integer, minimum: 0 }
+    SessionInput:
+      type: object
+      required: [from, to, kind]
+      additionalProperties: false
+      properties:
+        from: { type: integer, minimum: 1 }
+        to: { type: integer, minimum: 1 }
+        kind: { type: string, enum: [normal, makeup] }
     KnownWords:
       type: object
       required: [word_ids]

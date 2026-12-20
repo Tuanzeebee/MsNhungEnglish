@@ -24,6 +24,55 @@ func (q *Queries) AddClassMember(ctx context.Context, arg AddClassMemberParams) 
 	return err
 }
 
+const addClassSession = `-- name: AddClassSession :exec
+INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5)
+`
+
+type AddClassSessionParams struct {
+	ClassID   int64
+	FromPos   int32
+	ToPos     int32
+	Kind      string
+	CreatedBy *int64
+}
+
+func (q *Queries) AddClassSession(ctx context.Context, arg AddClassSessionParams) error {
+	_, err := q.db.Exec(ctx, addClassSession,
+		arg.ClassID,
+		arg.FromPos,
+		arg.ToPos,
+		arg.Kind,
+		arg.CreatedBy,
+	)
+	return err
+}
+
+const advanceClassProgress = `-- name: AdvanceClassProgress :exec
+UPDATE classes SET progress = GREATEST(progress, $2::int) WHERE id = $1
+`
+
+type AdvanceClassProgressParams struct {
+	ID    int64
+	ToPos int32
+}
+
+func (q *Queries) AdvanceClassProgress(ctx context.Context, arg AdvanceClassProgressParams) error {
+	_, err := q.db.Exec(ctx, advanceClassProgress, arg.ID, arg.ToPos)
+	return err
+}
+
+const classWordCount = `-- name: ClassWordCount :one
+SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int
+FROM classes c WHERE c.id = $1 FOR UPDATE
+`
+
+func (q *Queries) ClassWordCount(ctx context.Context, id int64) (int32, error) {
+	row := q.db.QueryRow(ctx, classWordCount, id)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createClass = `-- name: CreateClass :one
 INSERT INTO classes (name, vocab_set_id, batch_size) VALUES ($1, $2, $3) RETURNING id
 `

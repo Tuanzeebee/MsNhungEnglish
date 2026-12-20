@@ -142,6 +142,7 @@ func (a *App) Router() (http.Handler, error) {
 			r.Delete("/manage/classes/{id}", classH.Delete)
 			r.Put("/manage/classes/{id}/members/{uid}", classH.AddMember)
 			r.Delete("/manage/classes/{id}/members/{uid}", classH.RemoveMember)
+			r.Post("/manage/classes/{id}/sessions", classH.EndSession)
 
 			r.Get("/imports", importH.List)
 			r.Post("/imports", importH.Create)

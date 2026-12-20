@@ -159,3 +159,38 @@ func (s *Service) SearchStudents(ctx context.Context, q string) ([]Member, error
 	}
 	return out, nil
 }
+
+// EndSession records an ended check. A "normal" check moves the class's progress up to To (never down, so pressing
+// "end" twice moves it once); a "makeup" check for absent students leaves it alone.
+func (s *Service) EndSession(ctx context.Context, classID, userID int64, in SessionInput) (Class, error) {
+	if in.Kind != "normal" && in.Kind != "makeup" {
+		return Class{}, ErrBadRange
+	}
+	var out Class
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		n, err := q.ClassWordCount(ctx, classID) // locks the class row
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if in.From < 1 || in.From > in.To || in.To > int(n) {
+			return ErrBadRange
+		}
+		if err := q.AddClassSession(ctx, store.AddClassSessionParams{
+			ClassID: classID, FromPos: int32(in.From), ToPos: int32(in.To), Kind: in.Kind, CreatedBy: &userID,
+		}); err != nil {
+			return err
+		}
+		if in.Kind == "normal" {
+			if err := q.AdvanceClassProgress(ctx, store.AdvanceClassProgressParams{ID: classID, ToPos: int32(in.To)}); err != nil {
+				return err
+			}
+		}
+		out, err = s.get(ctx, q, classID)
+		return err
+	})
+	return out, err
+}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"msnhung/api/internal/auth/principal"
 	"msnhung/api/internal/httpx"
 )
 
@@ -22,6 +23,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.ValidationError(w, map[string]string{"user_id": "Chỉ thêm được tài khoản học sinh."})
 	case errors.Is(err, ErrNoDeck):
 		httpx.ValidationError(w, map[string]string{"vocab_set_id": "Không tìm thấy kho từ."})
+	case errors.Is(err, ErrBadRange):
+		httpx.ValidationError(w, map[string]string{"range": "Đoạn từ phải nằm trong kho từ của lớp (từ số nhỏ đến số lớn)."})
 	case errors.Is(err, ErrProgressRange):
 		httpx.ValidationError(w, map[string]string{"progress": "Mốc phải nằm trong kho từ của lớp."})
 	default:
@@ -174,4 +177,22 @@ func (h *Handler) SearchStudents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, out)
+}
+
+// EndSession handles POST /v1/manage/classes/{id}/sessions.
+func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.IDParam(w, r, "id")
+	if !ok {
+		return
+	}
+	var in SessionInput
+	if !httpx.Decode(w, r, &in) {
+		return
+	}
+	c, err := h.s.EndSession(r.Context(), id, principal.From(r.Context()).UserID, in)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusCreated, c)
 }

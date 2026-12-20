@@ -51,3 +51,13 @@ SELECT id, from_pos, to_pos, kind, ended_at FROM class_sessions
 WHERE class_id = $1
 ORDER BY ended_at DESC, id DESC
 LIMIT 30;
+
+-- name: ClassWordCount :one
+SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int
+FROM classes c WHERE c.id = $1 FOR UPDATE;
+
+-- name: AddClassSession :exec
+INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5);
+
+-- name: AdvanceClassProgress :exec
+UPDATE classes SET progress = GREATEST(progress, sqlc.arg(to_pos)::int) WHERE id = $1;
