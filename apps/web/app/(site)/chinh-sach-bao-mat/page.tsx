@@ -21,7 +21,7 @@ export default function Page() {
         {
           h: 'Mục đích sử dụng',
           p: [
-            'Tư vấn lộ trình học, liên hệ khi bạn để lại thông tin, lưu và hiển thị kết quả học tập của chính bạn.',
+            'Tư vấn lộ trình học, liên hệ khi bạn để lại thông tin, lưu và hiển thị kết quả học tập của chính bạn; giáo viên của trung tâm xem được kết quả này để hướng dẫn bạn.',
             '[Bổ sung các mục đích khác nếu có, VD: gửi thông báo khóa học mới khi bạn đồng ý]',
           ],
         },
