@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
-import { browserApi, type Schemas } from '@/lib/api';
+import { browserApi, type ExamSummary, type Schemas } from '@/lib/api';
 import {
   blankExam,
   blankQuestion,
@@ -16,8 +16,10 @@ import {
   type ExamInput,
   type QuestionInput,
   type SectionInput,
+  withoutNumbers,
 } from './form';
 import { SectionEditor } from './SectionEditor';
+import { SourcePicker } from './SourcePicker';
 
 type Msg = { ok: boolean; text: string; details?: string[] };
 
@@ -39,6 +41,7 @@ function Editor({ id }: { id: number | null }) {
   );
   const [msg, setMsg] = useState<Msg | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sources, setSources] = useState<ExamSummary[] | null>(null); // set while the picker is open
 
   useEffect(() => {
     if (id === null || id <= 0) return;
@@ -77,6 +80,25 @@ function Editor({ id }: { id: number | null }) {
       ),
     }));
   const questionCount = form.sections.reduce((n, s) => n + s.questions.length, 0);
+
+  async function openPicker() {
+    const { data } = await browserApi.GET('/v1/exams').catch(() => ({ data: undefined }));
+    if (!data) return setMsg({ ok: false, text: 'Không tải được danh sách đề, vui lòng thử lại.' });
+    setSources(data);
+  }
+
+  function addCopies(added: SectionInput[], from: string) {
+    const n = added.reduce((k, s) => k + s.questions.length, 0);
+    // The blank group a new exam starts with goes away instead of failing validation.
+    setForm((f) =>
+      withoutNumbers({ ...f, sections: [...f.sections.filter((s) => !isBlank(s)), ...added] }),
+    );
+    setSources(null);
+    setMsg({
+      ok: true,
+      text: `Đã thêm ${added.length} nhóm (${n} câu) từ ${from}. Đề trộn được đánh số lại từ câu 1.`,
+    });
+  }
 
   async function save() {
     setSaving(true);
@@ -234,6 +256,21 @@ function Editor({ id }: { id: number | null }) {
           >
             + Thêm phần (đoạn văn / audio mới)
           </button>
+          <button
+            type="button"
+            onClick={openPicker}
+            className="mt-3 w-full h-10 rounded-md border border-brand bg-brand-soft text-brand font-bold text-[13px] hover:bg-brand-sky"
+          >
+            Lấy câu từ đề có sẵn
+          </button>
+          {sources && (
+            <SourcePicker
+              exams={sources}
+              excludeId={examId}
+              onAdd={addCopies}
+              onClose={() => setSources(null)}
+            />
+          )}
 
           <div className="mt-6 pt-5 border-t border-gray-200 flex flex-wrap items-center gap-3">
             <button
@@ -263,5 +300,15 @@ function Editor({ id }: { id: number | null }) {
         </section>
       )}
     </main>
+  );
+}
+
+/** A group nobody has typed into yet (the one a new exam starts with). */
+function isBlank(s: SectionInput): boolean {
+  return (
+    !s.passage?.trim() &&
+    !s.audio_url?.trim() &&
+    !s.image_urls?.length &&
+    s.questions.every((q) => !q.prompt.trim() && q.options.every((o) => !o.content.trim()))
   );
 }
