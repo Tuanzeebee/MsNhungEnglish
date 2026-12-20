@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { errorMessage } from '@msnhung/api-client';
-import { browserApi, type Schemas } from '@/lib/api';
+import { browserApi, errorText, type Schemas } from '@/lib/api';
 
 type Deck = Schemas['DeckSummary'];
 type Parsed = Schemas['ParseResult'];
@@ -37,7 +36,7 @@ export function Decks() {
     const { error } = await browserApi.DELETE('/v1/manage/vocab-sets/{id}', {
       params: { path: { id } },
     });
-    if (error) return setError(errorMessage(error));
+    if (error) return setError(errorText(error));
     load();
   }
 
@@ -124,7 +123,7 @@ export function DeckImport({ deck, onDone }: { deck: Deck | null; onDone: () => 
       body: { text },
     });
     setBusy(false);
-    if (error) return setError(errorMessage(error));
+    if (error) return setError(errorText(error));
     setParsed(data);
     setSkipBad(false);
   }
@@ -140,7 +139,7 @@ export function DeckImport({ deck, onDone }: { deck: Deck | null; onDone: () => 
         })
       : await browserApi.POST('/v1/manage/vocab-sets', { body: { title, words: parsed.words } });
     setBusy(false);
-    if (error) return setError(errorMessage(error));
+    if (error) return setError(errorText(error));
     onDone();
   }
 

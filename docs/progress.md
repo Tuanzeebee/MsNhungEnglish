@@ -116,7 +116,8 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
     "Dòng 4: Thiếu nghĩa", phải tick "Bỏ qua các dòng lỗi" mới lưu được; kho mới không có trong `/v1/vocab-sets` công khai
   - Script `scripts/vocab_pdf.py`: chạy thử 2 trang (3–4) bằng khóa thật: 2 lượt gọi, ~0,0033 USD, 17 từ đúng dấu và phiên âm.
     Còn chờ đồng ý chạy 59 trang (4–62)
-- [ ] L2 — Lớp và học sinh trong lớp
+- [x] L2 — Lớp và học sinh trong lớp. Đã chạy thật (390 và 1440px): tạo lớp `[Dữ liệu mẫu] T2-T4-T6 18h`, tìm
+      `hs-thu` thấy đúng 1 học sinh, thêm / bỏ / thêm lại; sửa mốc vượt kho từ thì báo "Mốc phải nằm trong kho từ của lớp."
 - [ ] L3 — Màn hình kiểm tra trên lớp: mốc tiến độ, học bù, sửa mốc
 - [ ] L4 — Trang học sinh "Lớp của tôi"
 - [ ] L5 — Xin học ghép 1 buổi / chuyển lớp, cô duyệt

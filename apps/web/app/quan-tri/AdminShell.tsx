@@ -20,6 +20,7 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefi
     },
     { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
     { href: '/quan-tri/tu-vung', label: 'Kho từ vựng', icon: 'cards' },
+    { href: '/quan-tri/lop', label: 'Lớp học', icon: 'cap' },
   ];
 
 /** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */
