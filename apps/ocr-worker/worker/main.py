@@ -144,7 +144,7 @@ def solve(test_no, draft, flags, heard, tick):
     from worker import pipeline
 
     if assist.run_solve(draft, flags, crop_jpeg, client(), heard, tick):
-        flags[:] = [f for f in flags if f["message"] != pipeline.NO_KEY.format(test_no)]
+        flags[:] = [f for f in flags if f["message"] not in (pipeline.NO_KEY.format(test_no), pipeline.NO_KEY_CUSTOM)]
 
 
 def process_ai(conn, job):

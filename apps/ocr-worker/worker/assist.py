@@ -160,12 +160,15 @@ def run_solve(draft, flags, crop, client=None, heard=None, tick=lambda: None):
     heard, sections = heard or {}, draft["exam"]["sections"]
     missing = {f["path"]: f for f in flags if f["kind"] == "answer_missing"}
     todo, part5 = [], []
+    pictured = {x["section"] for x in draft["sources"] if x["kind"] != "question"}
     for si, s in enumerate(sections):
         wanted = [(si, qi) for qi in range(len(s["questions"])) if f"sections[{si}].questions[{qi}]" in missing]
         if not wanted:
             continue
-        if s.get("part") == 5 or (s.get("part") is None and not s.get("passage")):  # a teacher's lone question
+        if s.get("part") == 5 or (s.get("part") is None and not s.get("passage") and si not in pictured):  # a lone question
             part5 += wanted
+        elif s.get("part") is None and not s.get("passage"):  # a teacher's question with a picture: asked alone with it
+            todo.append(wanted)
         elif s.get("passage") or s.get("transcript") or heard.get(si) or (s.get("part") in (6, 7) and s.get("image_urls")):
             todo.append(wanted)  # else a listening group nobody heard: nothing to solve it from
     todo += [part5[i : i + SOLVE_BATCH] for i in range(0, len(part5), SOLVE_BATCH)]

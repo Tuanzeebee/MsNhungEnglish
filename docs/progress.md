@@ -90,10 +90,13 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] Q5 — Worker ghép nhóm và tạo bản nháp cho đề tự soạn (không chia Part, mặc định Grammar, Cơ bản)
 - [x] Q6 — Worker đọc đề tự soạn từ đầu đến cuối: mọi trang thuộc một đề, prompt không nhắc TOEIC, không chạy phần audio
 - [x] Q7 — Trang "Nhập đề từ file" có loại "Đề tự soạn"; duyệt bản nháp sửa được Kỹ năng, Trình độ, Thời gian
-  - `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`: đều qua; worker 165 test qua
+  - `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`: đều qua; worker 168 test qua
   - Rà soát cả nhánh (agent code-reviewer) rồi sửa 5 lỗi, mỗi lỗi có test hỏng trước: đề tự soạn có trang lời thoại không
     còn làm worker lỗi; đề quá 200 câu giờ báo "Đề quá 200 câu…" và bỏ phần quá; số câu in hai lần được báo; Thi thật
     không nhảy sang nhóm chép từ Test khác có audio riêng; trang sửa đề báo lỗi khi không tải được đề
+  - Sửa thêm 5 lỗi nhỏ từ lần rà soát: AI giải riêng câu có ảnh của đề tự soạn; lời báo thiếu trang đề hay đáp án
+    của đề tự soạn không ghi "Test 1"; đổi đề nguồn nhanh không còn hiện nhóm của đề chọn trước; chép nhóm nghe không
+    có audio thì báo cô; kiểm tra `partLabel` chạy trước dòng "ok"
   - **Chạy thật** (tài khoản `[Dữ liệu mẫu] Học viên thử`, đề "Đề ETS 2023 – Test 3"): Thi thật phát audio chung từ
     đầu, không có nút "Nghe lại"; Ôn luyện Part 3 có "Nghe lại", bấm thì audio nhảy tới đoạn của nhóm. Không tràn ngang
     ở 390 và 1440px. Migration 00012 chạy lên, xuống, lên lại trên DB dev

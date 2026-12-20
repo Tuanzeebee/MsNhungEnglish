@@ -113,6 +113,10 @@ export function copySections(src: FullExam, sectionIds: number[]): SectionInput[
     }));
 }
 
+/** Listening groups (Part 1–4) with no audio: a copy from a test whose audio was never cut into marks. */
+export const silentListening = (sections: SectionInput[]): number =>
+  sections.filter((s) => s.part != null && s.part <= 4 && !s.audio_url).length;
+
 /** A mixed exam is numbered by position: two Tests both have a question 147. */
 export function withoutNumbers(f: ExamInput): ExamInput {
   return {

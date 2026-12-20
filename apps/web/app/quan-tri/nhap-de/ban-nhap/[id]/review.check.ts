@@ -46,10 +46,11 @@ const numbersOf = (c: Content) => c.exam.sections[0].questions.map((x) => x.numb
 assert.deepEqual(numbersOf(withNumbers(draft([131, 132]))), [131, 132]);
 assert.deepEqual(numbersOf(withNumbers(draft([131, 132], [140, undefined]))), [140, 132]);
 assert.deepEqual(numbersOf(withNumbers(draft([131, undefined]))), [undefined, undefined]);
-console.log('review.check.ts: ok');
 
 // A group without a Part: TOEIC still asks the teacher, any other exam just numbers it.
 assert.equal(partLabel(3, 'TOEIC', 32), 'Part 3');
 assert.equal(partLabel(null, 'TOEIC', 32), 'Chưa rõ Part');
 assert.equal(partLabel(null, 'Grammar', 1), 'Nhóm câu 1');
 assert.equal(partLabel(undefined, 'Vocabulary', 4), 'Nhóm câu 4');
+
+console.log('review.check.ts: ok');

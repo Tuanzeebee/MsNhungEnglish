@@ -15,6 +15,7 @@ import {
   toPayload,
   type ExamInput,
   type QuestionInput,
+  silentListening,
   type SectionInput,
   withoutNumbers,
 } from './form';
@@ -89,6 +90,7 @@ function Editor({ id }: { id: number | null }) {
 
   function addCopies(added: SectionInput[], from: string) {
     const n = added.reduce((k, s) => k + s.questions.length, 0);
+    const silent = silentListening(added);
     // The blank group a new exam starts with goes away instead of failing validation.
     setForm((f) =>
       withoutNumbers({ ...f, sections: [...f.sections.filter((s) => !isBlank(s)), ...added] }),
@@ -96,7 +98,9 @@ function Editor({ id }: { id: number | null }) {
     setSources(null);
     setMsg({
       ok: true,
-      text: `Đã thêm ${added.length} nhóm (${n} câu) từ ${from}. Đề trộn được đánh số lại từ câu 1.`,
+      text:
+        `Đã thêm ${added.length} nhóm (${n} câu) từ ${from}. Đề trộn được đánh số lại từ câu 1.` +
+        (silent ? ` ${silent} nhóm nghe chưa có audio, cô thêm audio cho các nhóm này.` : ''),
     });
   }
 

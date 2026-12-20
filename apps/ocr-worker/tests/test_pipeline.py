@@ -261,7 +261,24 @@ def test_run_custom():
 def test_run_custom_still_says_the_key_is_missing():
     files = [doc("de.png", 3, [page(0, "questions", 3)])]
     _, flags, _, _ = run(files, Fake({"questions": all_questions([1])}), half="custom")
-    assert [f["message"] for f in flags if f["kind"] == "missing_file"] == ["Không tìm thấy bảng đáp án của Test 3."]
+    assert [f["message"] for f in flags if f["kind"] == "missing_file"] == ["Không tìm thấy trang đáp án trong các file đã tải lên."]
+
+
+def test_run_custom_without_pages_names_no_test():
+    files = [doc("dap an.png", 3, [page(0, "answer_key", tests=[3])])]
+    _, flags, _, _ = run(files, Fake({"key": {"question_1": "B", "style": "one_letter", "cells": ["1 B"]}}), half="custom")
+    assert "Không tìm thấy trang đề nào trong các file đã tải lên." in [f["message"] for f in flags]
+    assert not any("Test" in f["message"] for f in flags)
+
+
+def test_solving_a_custom_exam_drops_its_missing_key_line(monkeypatch):
+    from worker import main
+
+    monkeypatch.setattr(main.assist, "run_solve", lambda *a: 1)
+    monkeypatch.setattr(main, "client", lambda: None)
+    flags = [{"path": "", "kind": "missing_file", "message": pipeline.NO_KEY_CUSTOM}]
+    main.solve(1, {}, flags, {}, lambda: None)
+    assert flags == []
 
 
 def test_run_custom_reads_a_transcript_page_without_failing():

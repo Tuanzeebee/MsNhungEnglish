@@ -238,3 +238,21 @@ def test_solve_without_part():
     assert sorted(len(g) for g in seen) == [1, 2]  # the two lone questions share a call, like Part 5
     assert any(g[0].get("passage") == "Story" and len(g[0]["questions"]) == 2 for g in seen)
     assert letters({"exam": {"sections": sections}}) == ["B"] * 4
+
+
+def test_solve_a_lone_question_with_a_picture_on_its_own():
+    none = lambda prompt: {**q(prompt, list("wxyz")), "options": [{"content": c, "is_correct": False} for c in "wxyz"]}
+    sections = [{"part": None, "passage": None, "questions": [none("A ___")]}, {"part": None, "passage": None, "questions": [none("What is it?")]},
+                {"part": None, "passage": None, "questions": [none("C ___")]}]
+    flags = [{"path": f"sections[{si}].questions[0]", "kind": "answer_missing", "message": f"Câu {si + 1}: Không tìm thấy đáp án"} for si in range(3)]
+    sources = [{"section": 1, "question": 0, "kind": "image", "page_key": "p", "box": [0, 0, 1, 1]}]
+    seen = []
+
+    def solver(parts, schema):
+        groups = json.loads(parts[0]["text"].split("\n", 1)[1])
+        seen.append(([x["prompt"] for g in groups for x in g["questions"]], len(parts) - 1))
+        return {"answers": [{"id": x["id"], "answer": "B", "sure": True} for g in groups for x in g["questions"]]}
+
+    assist.run_solve({"exam": {"sections": sections}, "sources": sources}, flags, lambda key, box: b"jpg", Fake(solver))
+    assert sorted(seen) == [(["A ___", "C ___"], 0), (["What is it?"], 1)]  # the picture goes only with its question
+    assert letters({"exam": {"sections": sections}}) == ["B"] * 3

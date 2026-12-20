@@ -15,6 +15,7 @@ from worker.markers import apply_markers, find_markers
 
 log = logging.getLogger("ocr-worker")
 NO_KEY = "Không tìm thấy bảng đáp án của Test {}."  # dropped once the AI has solved the test
+NO_KEY_CUSTOM = "Không tìm thấy trang đáp án trong các file đã tải lên."  # a teacher's own exam has no Test number
 SOURCES = ("transcript", "solution")  # second answer source: answers marked on these pages
 
 
@@ -185,7 +186,8 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     if not audio and half not in ("reading", "custom"):
         missing.insert(0, "Thiếu file audio (.mp3).")
     if not reads:
-        missing.append(f"Không tìm thấy trang đề của Test {test_no} trong các file đã tải lên.")
+        missing.append("Không tìm thấy trang đề nào trong các file đã tải lên." if custom
+                       else f"Không tìm thấy trang đề của Test {test_no} trong các file đã tải lên.")
     elif custom:
         pass  # any numbers will do: no TOEIC part can be missing
     elif half == "listening" and not numbers:
@@ -193,7 +195,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     elif half != "listening" and not any(n > 100 for n in numbers):
         missing.append("Thiếu đề Reading: phần Reading (câu 101–200) cần nhập tay.")
     if not any(job.role == "answer_key" for job in jobs):
-        missing.append(NO_KEY.format(test_no))
+        missing.append(NO_KEY_CUSTOM if custom else NO_KEY.format(test_no))
     draft, flags = build_draft(
         test_no=test_no, book_title=book_title, groups=groups, answers=stats.answers,
         transcripts=assemble.transcripts(segments, groups), audio_url=audio_url, missing=missing,

@@ -1,7 +1,13 @@
 // Self-check for the admin's pure helpers: node admin.check.ts (run by make test-web).
 import assert from 'node:assert/strict';
 import type { ExamSummary, FullExam } from '@/lib/api';
-import { copySections, groupLabel, withoutNumbers, type ExamInput } from './de/form.ts';
+import {
+  copySections,
+  groupLabel,
+  silentListening,
+  withoutNumbers,
+  type ExamInput,
+} from './de/form.ts';
 import { filterExams, normalize } from './list.ts';
 
 // --- list.ts ---
@@ -134,5 +140,21 @@ assert.equal(groupLabel(src.sections[3], 3), 'Part 7 · Câu 147–149');
 assert.equal(groupLabel(src.sections[1], 1), 'Part 3 · Câu 32–34');
 assert.equal(groupLabel(src.sections[0], 0), 'Part 1 · Câu 1');
 assert.equal(groupLabel(src.sections[4], 4), 'Nhóm 5 · Câu 5');
+
+// A copied Part 1–4 group that ends up with no audio is counted, so the teacher is told.
+const sec = (part: number | null, audio_url: string) => ({ part, audio_url, questions: [] });
+assert.equal(
+  silentListening([sec(2, ''), sec(3, 'https://x/a.mp3'), sec(5, ''), sec(null, ''), sec(4, '')]),
+  2,
+);
+assert.equal(
+  silentListening(
+    copySections(
+      src,
+      src.sections.map((s) => s.id),
+    ),
+  ),
+  0,
+);
 
 console.log('admin.check.ts: ok');

@@ -22,6 +22,7 @@ export function SourcePicker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  const latest = useRef(0); // the newest choice: an older exam that answers late is ignored
 
   // No close() on cleanup: it fires "close", which would unmount the picker again (React runs effects
   // twice in development). An open dialog removed from the page is gone anyway.
@@ -30,14 +31,16 @@ export function SourcePicker({
   }, []);
 
   async function choose(id: number) {
+    const mine = ++latest.current;
     setSource(null);
     setPicked(new Set());
     setError('');
-    if (!id) return;
+    if (!id) return setLoading(false);
     setLoading(true);
     const { data, error } = await browserApi
       .GET('/v1/manage/exams/{id}', { params: { path: { id } } })
       .catch(() => ({ data: undefined, error: undefined }));
+    if (mine !== latest.current) return;
     setLoading(false);
     if (!data)
       return setError(error ? errorMessage(error) : 'Không tải được đề, vui lòng thử lại.');
