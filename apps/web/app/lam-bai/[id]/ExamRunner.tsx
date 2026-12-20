@@ -31,7 +31,17 @@ type Attempt = Pick<Progress, 'attemptId' | 'mode' | 'parts' | 'deadline'>;
 const NO_ATTEMPT: Attempt = { attemptId: 0, mode: 'exam', parts: [], deadline: 0 };
 const SAVE_AUDIO_MS = 5000;
 
+/**
+ * Next keeps a page you leave alive but hidden (cacheComponents), state included. A new key per visit
+ * makes "Làm lại" start clean instead of with the last answers and a spent submit.
+ */
 export function ExamRunner({ id }: { id: number }) {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => () => setVisit((v) => v + 1), []);
+  return <Runner key={visit} id={id} />;
+}
+
+function Runner({ id }: { id: number }) {
   const router = useRouter();
   const [exam, setExam] = useState<PublicExam | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
@@ -53,6 +63,7 @@ export function ExamRunner({ id }: { id: number }) {
   const { attemptId, mode, parts, deadline } = attempt;
 
   useEffect(() => {
+    let left = false; // an abandoned load must not touch the saved work
     async function load() {
       // First /me: it refreshes an expired session, without which a members-only exam is a 404.
       const me = await browserApi.GET('/v1/me');
@@ -61,6 +72,7 @@ export function ExamRunner({ id }: { id: number }) {
       const { data, response } = await browserApi.GET('/v1/exams/{id}', {
         params: { path: { id } },
       });
+      if (left) return;
       if (!data && response.status === 404) return setPhase('missing');
       if (!data) throw new Error('exam not loaded');
       setExam(data);
@@ -76,6 +88,7 @@ export function ExamRunner({ id }: { id: number }) {
           const { response: r } = await browserApi.GET('/v1/attempts/{id}', {
             params: { path: { id: work.attemptId } },
           });
+          if (left) return;
           if (r.status === 200) clearProgress(localStorage, id); // already submitted
           // No screen left: the teacher removed the Part being practised.
           if (r.status === 409 && toScreens(data.sections, work.parts).length > 0) {
@@ -91,6 +104,9 @@ export function ExamRunner({ id }: { id: number }) {
       setError('Không tải được đề thi, vui lòng tải lại trang.');
       setPhase('failed');
     });
+    return () => {
+      left = true;
+    };
   }, [id]);
 
   const screens = useMemo(() => (exam ? toScreens(exam.sections, parts) : []), [exam, parts]);
