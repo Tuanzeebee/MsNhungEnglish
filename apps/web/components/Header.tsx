@@ -32,6 +32,12 @@ export function Header() {
 
   const account = user ? (
     <>
+      <Link
+        href="/lop-cua-toi"
+        className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
+      >
+        Lớp của tôi
+      </Link>
       {(user.role === 'teacher' || user.role === 'admin') && (
         <Link
           href="/quan-tri"

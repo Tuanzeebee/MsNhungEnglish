@@ -69,23 +69,25 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
 
   return (
     <>
-      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-        {sets.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => router.replace(`${pathname}?set=${s.slug}`, { scroll: false })}
-            className={`shrink-0 flex items-center gap-3 rounded-xl border-2 px-4 py-3 ${s.id === set.id ? 'border-brand bg-brand-soft' : 'border-gray-200 hover:border-brand/50'}`}
-          >
-            <span className="w-10 h-10 rounded-lg bg-brand-sky text-brand grid place-items-center">
-              <Icon name={s.icon} />
-            </span>
-            <span className="text-left">
-              <b className="block text-[15px] text-brand-ink">{s.title}</b>
-              <span className="text-[12px] text-body">{s.words.length} từ</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      {sets.length > 1 && (
+        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+          {sets.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => router.replace(`${pathname}?set=${s.slug}`, { scroll: false })}
+              className={`shrink-0 flex items-center gap-3 rounded-xl border-2 px-4 py-3 ${s.id === set.id ? 'border-brand bg-brand-soft' : 'border-gray-200 hover:border-brand/50'}`}
+            >
+              <span className="w-10 h-10 rounded-lg bg-brand-sky text-brand grid place-items-center">
+                <Icon name={s.icon} />
+              </span>
+              <span className="text-left">
+                <b className="block text-[15px] text-brand-ink">{s.title}</b>
+                <span className="text-[12px] text-body">{s.words.length} từ</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg border border-gray-200 p-1 bg-white">
@@ -182,6 +184,7 @@ function Flashcards({ words, known, toggle }: KnownProps) {
             <div>
               <p className="text-[13px] font-bold text-brand uppercase">{w.part_of_speech}</p>
               <p className="mt-1 text-[30px] font-extrabold text-brand-ink">{w.meaning}</p>
+              {w.family && <p className="mt-2 text-[14px] text-body">Họ của từ: {w.family}</p>}
               {w.example && <p className="mt-4 text-[16px] italic text-body">“{w.example}”</p>}
             </div>
           </div>

@@ -122,7 +122,10 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
       kiểm 1–20 → ← → / Space lật / Đổi chiều / Reset / Đọc ngược (bắt đầu từ 20) / R → "Kết thúc buổi" thì trang lớp
       hiện "21 → 40"; "Mở lại (học bù)" 1–20 không đổi mốc; gõ 30 từ thì đoạn bị cắt ở 21–45; sửa mốc 40 → đoạn cuối
       41–45 → "Lớp đã học hết kho từ"; sửa mốc về 20. Test `TestClassSessions` kiểm bấm "Kết thúc" hai lần không nhảy hai đoạn
-- [ ] L4 — Trang học sinh "Lớp của tôi"
+- [x] L4 — Trang học sinh "Lớp của tôi". Đã chạy thật (390 và 1440px, tài khoản `[Dữ liệu mẫu] Học sinh thử`): thẻ lớp
+      "Lớp đã học tới từ 20 / 45"; mở lớp thì đoạn 21–40 "Sắp kiểm tra" được chọn sẵn, 20 thẻ bắt đầu từ word21; đoạn cuối
+      41–45 có 5 từ; "Xem hết" 45 từ; tài khoản ngoài lớp mở link lớp thấy "Không tìm thấy lớp", chưa đăng nhập thì được mời
+      đăng nhập; `/tu-vung` vẫn như cũ, không có kho của lớp. Console trình duyệt không có lỗi
 - [ ] L5 — Xin học ghép 1 buổi / chuyển lớp, cô duyệt
 
 ## Backlog — rà lại và làm sau
