@@ -1,8 +1,10 @@
 package exam
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -71,7 +73,7 @@ func (s *Service) Get(ctx context.Context, id int64) (FullExam, error) {
 			opts = []FullOption{}
 		}
 		qsBySection[q.SectionID] = append(qsBySection[q.SectionID], FullQuestion{
-			ID: q.ID, Position: q.Position, Prompt: q.Prompt, Explanation: q.Explanation, Options: opts,
+			ID: q.ID, Position: q.Position, Number: q.Number, Prompt: q.Prompt, Explanation: q.Explanation, Options: opts,
 		})
 	}
 	full := FullExam{
@@ -153,6 +155,7 @@ func (s *Service) SampleTitles(ctx context.Context) ([]string, error) {
 }
 
 func insertContent(ctx context.Context, q *store.Queries, examID int64, in Input) error {
+	numbered := in.numbered()
 	pos := int32(0)
 	for si, sec := range in.Sections {
 		sectionID, err := q.CreateSection(ctx, store.CreateSectionParams{
@@ -163,10 +166,14 @@ func insertContent(ctx context.Context, q *store.Queries, examID int64, in Input
 		if err != nil {
 			return err
 		}
-		for _, qu := range sec.Questions {
+		questions := sec.Questions
+		if numbered { // a question added late in the form still goes where the book has it
+			questions = slices.SortedStableFunc(slices.Values(questions), func(a, b QuestionInput) int { return cmp.Compare(*a.Number, *b.Number) })
+		}
+		for _, qu := range questions {
 			pos++
 			questionID, err := q.CreateQuestion(ctx, store.CreateQuestionParams{
-				ExamID: examID, SectionID: sectionID, Position: pos, Prompt: qu.Prompt, Explanation: qu.Explanation,
+				ExamID: examID, SectionID: sectionID, Position: pos, Number: qu.Number, Prompt: qu.Prompt, Explanation: qu.Explanation,
 			})
 			if err != nil {
 				return err

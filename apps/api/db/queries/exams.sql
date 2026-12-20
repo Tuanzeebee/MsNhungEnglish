@@ -55,8 +55,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id;
 
 -- name: CreateQuestion :one
-INSERT INTO questions (exam_id, section_id, position, prompt, explanation)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO questions (exam_id, section_id, position, number, prompt, explanation)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id;
 
 -- name: CreateOption :exec

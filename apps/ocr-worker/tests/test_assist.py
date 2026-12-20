@@ -81,6 +81,14 @@ def test_fix_applies_a_text_change_but_keeps_the_flag_for_the_teacher():
     assert notes[0]["text"].startswith("AI đã sửa:")
 
 
+def test_fix_keeps_the_printed_number():
+    draft, flags = draft_with_flagged_question()
+    draft["exam"]["sections"][0]["questions"][0]["number"] = 101
+    reply = {"prompt": "She ___ to work every day.", "options": ["go", "goes", "gone", "going"], "answer": "B"}
+    assist.run_fix(draft, flags, [], crop=lambda key, box: b"jpg", client=Fake(lambda parts, schema: reply))
+    assert draft["exam"]["sections"][0]["questions"][0]["number"] == 101
+
+
 def test_fix_never_changes_the_answer_or_clears_answer_flags():
     answer_flags = [
         {"path": "sections[0].questions[0]", "kind": "answer_mismatch", "message": "Câu 101: bảng đáp án ghi B, lời giải ghi C."},

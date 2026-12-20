@@ -16,6 +16,7 @@ import {
   ownerPath,
   questionPath,
   sectionPath,
+  withNumbers,
   type Box,
   type Content,
   type Draft,
@@ -77,7 +78,7 @@ export function DraftReview({ id }: { id: number }) {
 
   const apply = useCallback((d: Draft) => {
     setData(d);
-    setContent(d.draft ?? null);
+    setContent(d.draft ? withNumbers(d.draft) : null);
     setFlags(d.flags);
     setDirty(false);
   }, []);
@@ -265,8 +266,11 @@ export function DraftReview({ id }: { id: number }) {
       .map(([, v]) => v);
   // The number printed in the test book (from the worker), else the position counted from the start.
   const numberOf = (si: number, qi: number) =>
+    sections[si].questions[qi]?.number ??
     sources.find((x) => x.section === si && x.question === qi)?.number ??
     1 + sections.slice(0, si).reduce((n, x) => n + x.questions.length, 0) + qi;
+
+  const numbered = sections.some((s) => s.questions.some((q) => q.number != null));
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
@@ -487,6 +491,7 @@ export function DraftReview({ id }: { id: number }) {
                           label={`Câu ${numberOf(si, qi)}`}
                           part={s.part}
                           question={q}
+                          numbered={numbered}
                           onChange={(next) => setQuestion(si, qi, next)}
                         />
                       </div>

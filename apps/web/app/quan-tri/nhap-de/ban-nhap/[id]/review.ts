@@ -46,3 +46,21 @@ export function formatTime(ms: number | null | undefined): string {
   const s = ms / 1000;
   return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 }
+
+/**
+ * Copies the printed numbers from sources into questions without one, as the API does on publish.
+ * When no question has its own number and the sources do not cover them all, nothing changes.
+ */
+export function withNumbers(c: Content): Content {
+  const bySource = new Map(c.sources.map((s) => [`${s.section}.${s.question}`, s.number]));
+  const sections = c.exam.sections.map((s, si) => ({
+    ...s,
+    questions: s.questions.map((q, qi) => ({
+      ...q,
+      number: q.number ?? bySource.get(`${si}.${qi}`),
+    })),
+  }));
+  const own = c.exam.sections.some((s) => s.questions.some((q) => q.number != null));
+  const covered = sections.every((s) => s.questions.every((q) => q.number != null));
+  return own || covered ? { ...c, exam: { ...c.exam, sections } } : c;
+}

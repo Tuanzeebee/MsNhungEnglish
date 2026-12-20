@@ -64,6 +64,7 @@ function toInput(e: FullExam): ExamInput {
       audio_end_ms: s.audio_end_ms,
       transcript: s.transcript,
       questions: s.questions.map((q) => ({
+        number: q.number,
         prompt: q.prompt,
         explanation: q.explanation,
         options: q.options.map((o) => ({ content: o.content, is_correct: o.is_correct })),
@@ -386,6 +387,7 @@ function SectionEditor({
   onRemove: () => void;
 }) {
   const [uploading, setUploading] = useState('');
+  const numbered = meta.sections.some((s) => s.questions.some((q) => q.number != null));
 
   async function upload(file: File) {
     setUploading('Đang tải lên...');
@@ -481,6 +483,7 @@ function SectionEditor({
             key={qi}
             n={qi + 1}
             q={q}
+            numbered={numbered}
             onChange={(x) => onQuestion(qi, x)}
             onRemove={() => onQuestion(qi, null)}
           />
@@ -500,11 +503,13 @@ function SectionEditor({
 function QuestionEditor({
   n,
   q,
+  numbered,
   onChange,
   onRemove,
 }: {
   n: number;
   q: QuestionInput;
+  numbered: boolean; // the exam uses the book's question numbers
   onChange: (q: QuestionInput) => void;
   onRemove: () => void;
 }) {
@@ -519,7 +524,23 @@ function QuestionEditor({
   return (
     <div className="rounded-lg bg-gray-50 p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[13px] font-bold text-brand">Câu {n}</p>
+        {numbered ? (
+          <label className="text-[13px] font-bold text-brand">
+            Số câu{' '}
+            <input
+              type="number"
+              min={1}
+              max={200}
+              value={q.number ?? ''}
+              onChange={(e) =>
+                onChange({ ...q, number: e.target.value ? Number(e.target.value) : null })
+              }
+              className="ml-1 w-20 h-8 rounded-md border border-gray-300 bg-white px-2"
+            />
+          </label>
+        ) : (
+          <p className="text-[13px] font-bold text-brand">Câu {n}</p>
+        )}
         <button onClick={onRemove} className="text-[12px] font-bold text-red-600">
           Xóa câu
         </button>

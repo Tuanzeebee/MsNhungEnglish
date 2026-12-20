@@ -19,6 +19,7 @@ var (
 const (
 	minOptions = 2
 	maxOptions = 6
+	maxNumber  = 200 // questions of a TOEIC test
 )
 
 // Summary is one exam in a listing.
@@ -65,6 +66,7 @@ type Media struct {
 type PublicQuestion struct {
 	ID       int64          `json:"id"`
 	Position int32          `json:"position"`
+	Number   int32          `json:"number"` // printed in the book, else the position
 	Prompt   string         `json:"prompt"`
 	Options  []PublicOption `json:"options"`
 }
@@ -93,6 +95,7 @@ type FullSection struct {
 type FullQuestion struct {
 	ID          int64        `json:"id"`
 	Position    int32        `json:"position"`
+	Number      *int32       `json:"number"` // printed in the book; nil: numbered by position
 	Prompt      string       `json:"prompt"`
 	Explanation string       `json:"explanation"`
 	Options     []FullOption `json:"options"`
@@ -104,13 +107,21 @@ type FullOption struct {
 	IsCorrect bool   `json:"is_correct"`
 }
 
+// PrintedNumber is the number students see: the book's, else the position in the exam.
+func (q FullQuestion) PrintedNumber() int32 {
+	if q.Number != nil {
+		return *q.Number
+	}
+	return q.Position
+}
+
 // Public strips answers and explanations.
 func (f FullExam) Public() PublicExam {
 	p := PublicExam{Summary: f.Summary, Sections: make([]PublicSection, 0, len(f.Sections))}
 	for _, s := range f.Sections {
 		ps := PublicSection{ID: s.ID, Passage: s.Passage, AudioURL: s.AudioURL, Media: s.Media, Questions: make([]PublicQuestion, 0, len(s.Questions))}
 		for _, q := range s.Questions {
-			pq := PublicQuestion{ID: q.ID, Position: q.Position, Prompt: q.Prompt, Options: make([]PublicOption, 0, len(q.Options))}
+			pq := PublicQuestion{ID: q.ID, Position: q.Position, Number: q.PrintedNumber(), Prompt: q.Prompt, Options: make([]PublicOption, 0, len(q.Options))}
 			for _, o := range q.Options {
 				pq.Options = append(pq.Options, PublicOption{ID: o.ID, Content: o.Content})
 			}
@@ -147,6 +158,7 @@ type SectionInput struct {
 }
 
 type QuestionInput struct {
+	Number      *int32        `json:"number,omitempty"` // printed in the book; set on every question or on none
 	Prompt      string        `json:"prompt"`
 	Explanation string        `json:"explanation"`
 	Options     []OptionInput `json:"options"`
@@ -208,6 +220,8 @@ func (in Input) Validate() map[string]string {
 	if in.AudioURL != nil && !isHTTP(*in.AudioURL) {
 		errs["audio_url"] = "Đường dẫn audio phải bắt đầu bằng http:// hoặc https://."
 	}
+	numbered := in.numbered()
+	seen := map[int32]bool{}
 	total := 0
 	for si, s := range in.Sections {
 		key := func(field string) string { return fmt.Sprintf("sections[%d].%s", si, field) }
@@ -236,6 +250,18 @@ func (in Input) Validate() map[string]string {
 			key := fmt.Sprintf("sections[%d].questions[%d]", si, qi)
 			if msg := q.validate(noPrompt); msg != "" {
 				errs[key] = fmt.Sprintf("Câu %d: %s", total, msg)
+				continue
+			}
+			switch {
+			case q.Number == nil && numbered:
+				errs[key] = fmt.Sprintf("Câu %d: thiếu số câu (các câu khác đã có số).", total)
+			case q.Number == nil:
+			case *q.Number < 1 || *q.Number > maxNumber:
+				errs[key] = fmt.Sprintf("Số câu phải từ 1 đến %d.", maxNumber)
+			case seen[*q.Number]:
+				errs[key] = fmt.Sprintf("Số câu %d bị trùng.", *q.Number)
+			default:
+				seen[*q.Number] = true
 			}
 		}
 	}
@@ -243,6 +269,16 @@ func (in Input) Validate() map[string]string {
 		errs["sections"] = "Đề cần ít nhất 1 câu hỏi."
 	}
 	return errs
+}
+
+// numbered reports whether any question carries the book's number.
+func (in Input) numbered() bool {
+	for _, s := range in.Sections {
+		if slices.ContainsFunc(s.Questions, func(q QuestionInput) bool { return q.Number != nil }) {
+			return true
+		}
+	}
+	return false
 }
 
 func (q QuestionInput) validate(allowEmptyPrompt bool) string {

@@ -2,6 +2,7 @@ package exam
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -156,6 +157,33 @@ func TestValidate(t *testing.T) {
 				if _, ok := errs[tc.wantKey]; !ok {
 					t.Fatalf("want error on %q, got %v", tc.wantKey, errs)
 				}
+			}
+		})
+	}
+}
+
+func TestValidateNumbers(t *testing.T) {
+	q := func(n *int32) QuestionInput {
+		return QuestionInput{Number: n, Prompt: "Q", Options: []OptionInput{{Content: "a", IsCorrect: true}, {Content: "b"}}}
+	}
+	const q1, q2 = "sections[0].questions[0]", "sections[0].questions[1]"
+	tests := []struct {
+		name string
+		a, b *int32
+		want map[string]string
+	}{
+		{"none numbered", nil, nil, map[string]string{}},
+		{"all numbered", ptr(int32(101)), ptr(int32(102)), map[string]string{}},
+		{"one missing", ptr(int32(101)), nil, map[string]string{q2: "Câu 2: thiếu số câu (các câu khác đã có số)."}},
+		{"duplicate", ptr(int32(101)), ptr(int32(101)), map[string]string{q2: "Số câu 101 bị trùng."}},
+		{"out of range", ptr(int32(0)), ptr(int32(201)), map[string]string{q1: "Số câu phải từ 1 đến 200.", q2: "Số câu phải từ 1 đến 200."}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := Input{Title: "Đề 1", Skill: "Grammar", Level: "Cơ bản", Minutes: 10, Sections: []SectionInput{{Questions: []QuestionInput{q(tc.a), q(tc.b)}}}}
+			in.Normalize()
+			if errs := in.Validate(); !maps.Equal(errs, tc.want) {
+				t.Fatalf("got %v, want %v", errs, tc.want)
 			}
 		})
 	}

@@ -24,16 +24,18 @@ export function PageSnippet({ url, box, width = 360 }: { url: string; box: Box; 
   );
 }
 
-/** Edits one question: prompt (not Part 1–2), option texts, the correct option, the explanation. */
+/** Edits one question: number in the book, prompt (not Part 1–2), option texts, the correct option, the explanation. */
 export function QuestionEditor({
   label,
   part,
   question,
+  numbered,
   onChange,
 }: {
   label: string;
   part: number | null | undefined;
   question: Question;
+  numbered: boolean; // the book's question numbers are known
   onChange: (q: Question) => void;
 }) {
   const lettersOnly = part === 1 || part === 2;
@@ -44,6 +46,19 @@ export function QuestionEditor({
   return (
     <fieldset className="space-y-2 min-w-0 flex-1">
       <legend className="text-[14px] font-extrabold text-brand-ink">{label}</legend>
+      {numbered && (
+        <label className="block text-[13px] text-body">
+          Số câu{' '}
+          <input
+            type="number"
+            min={1}
+            max={200}
+            value={question.number ?? ''}
+            onChange={(e) => set({ number: e.target.value ? Number(e.target.value) : null })}
+            className="ml-1 w-20 h-8 rounded-md border border-gray-300 px-2 text-brand-ink"
+          />
+        </label>
+      )}
       {!lettersOnly && (
         <textarea
           aria-label={`${label}: đề bài`}

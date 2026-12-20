@@ -602,6 +602,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             position: number;
+            /** @description Số câu in trong sách; không có thì bằng position */
+            number: number;
             prompt: string;
             options: components["schemas"]["PublicOption"][];
         };
@@ -625,6 +627,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             position: number;
+            /** @description Số câu in trong sách (null = đánh số theo position) */
+            number: number | null;
             prompt: string;
             explanation: string;
             options: components["schemas"]["FullOption"][];
@@ -659,6 +663,8 @@ export interface components {
             questions: components["schemas"]["QuestionInput"][];
         };
         QuestionInput: {
+            /** @description Số câu in trong sách. Mọi câu của đề đều có hoặc không câu nào có; không trùng */
+            number?: number | null;
             prompt: string;
             explanation: string;
             options: components["schemas"]["OptionInput"][];
@@ -755,6 +761,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             position: number;
+            /** @description Số câu in trong sách; không có thì bằng position */
+            number: number;
             prompt: string;
             explanation: string;
             /** Format: int64 */

@@ -870,10 +870,11 @@ components:
               items: { $ref: '#/components/schemas/PublicQuestion' }
     PublicQuestion:
       type: object
-      required: [id, position, prompt, options]
+      required: [id, position, number, prompt, options]
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }
+        number: { type: integer, description: 'Số câu in trong sách; không có thì bằng position' }
         prompt: { type: string }
         options:
           type: array
@@ -909,10 +910,15 @@ components:
               items: { $ref: '#/components/schemas/FullQuestion' }
     FullQuestion:
       type: object
-      required: [id, position, prompt, explanation, options]
+      required: [id, position, number, prompt, explanation, options]
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }
+        number:
+          {
+            type: [integer, 'null'],
+            description: 'Số câu in trong sách (null = đánh số theo position)',
+          }
         prompt: { type: string }
         explanation: { type: string }
         options:
@@ -963,6 +969,11 @@ components:
       required: [prompt, explanation, options]
       additionalProperties: false
       properties:
+        number:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 200
+          description: 'Số câu in trong sách. Mọi câu của đề đều có hoặc không câu nào có; không trùng'
         prompt: { type: string }
         explanation: { type: string }
         options:
@@ -1102,6 +1113,7 @@ components:
         [
           id,
           position,
+          number,
           prompt,
           explanation,
           chosen_option_id,
@@ -1112,6 +1124,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }
+        number: { type: integer, description: 'Số câu in trong sách; không có thì bằng position' }
         prompt: { type: string }
         explanation: { type: string }
         chosen_option_id: { type: [integer, 'null'], format: int64 }

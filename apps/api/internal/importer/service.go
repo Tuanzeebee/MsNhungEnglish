@@ -248,12 +248,14 @@ func (s *Service) Publish(ctx context.Context, id, userID int64) (int64, error) 
 		return 0, stateErr(d.Status)
 	}
 	var doc struct {
-		Exam *exam.Input `json:"exam"`
+		Exam    *exam.Input    `json:"exam"`
+		Sources []numberSource `json:"sources"`
 	}
 	if err := json.Unmarshal(d.Draft, &doc); err != nil || doc.Exam == nil {
 		return 0, ValidationErrors{"draft": "Bản nháp chưa có nội dung đề thi."}
 	}
 	in := *doc.Exam
+	fillNumbers(&in, doc.Sources)
 	in.Normalize()
 	if errs := in.Validate(); len(errs) > 0 {
 		return 0, ValidationErrors(errs)
@@ -275,6 +277,43 @@ func (s *Service) Publish(ctx context.Context, id, userID int64) (int64, error) 
 		return 0, err
 	}
 	return examID, s.q.SetPublishedExam(ctx, store.SetPublishedExamParams{ID: id, ExamID: &examID})
+}
+
+// numberSource is the part of a draft source that carries a question's printed number.
+type numberSource struct {
+	Section  int    `json:"section"`
+	Question *int   `json:"question"`
+	Number   *int32 `json:"number"`
+}
+
+// fillNumbers copies the printed numbers from sources into questions without one: drafts read before
+// questions carried their number have it only there. When no question has its own number and the
+// sources do not cover them all, the exam stays numbered by position.
+func fillNumbers(in *exam.Input, sources []numberSource) {
+	type at struct{ section, question int }
+	byPath := map[at]*int32{}
+	for _, s := range sources {
+		if s.Question != nil && s.Number != nil {
+			byPath[at{s.Section, *s.Question}] = s.Number
+		}
+	}
+	own, covered := false, true
+	for si, s := range in.Sections {
+		for qi, q := range s.Questions {
+			own = own || q.Number != nil
+			covered = covered && (q.Number != nil || byPath[at{si, qi}] != nil)
+		}
+	}
+	if !own && !covered {
+		return
+	}
+	for si, s := range in.Sections {
+		for qi := range s.Questions {
+			if q := &s.Questions[qi]; q.Number == nil {
+				q.Number = byPath[at{si, qi}]
+			}
+		}
+	}
 }
 
 // PublishClean publishes every ready draft of the book that has no flags. Drafts that fail

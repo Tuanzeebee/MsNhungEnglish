@@ -54,6 +54,7 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
                     flag(path, "option_count", f"Câu {q.number}: tách được {found} lựa chọn, cần 4.")
             answer = answers.get(q.number)
             section["questions"].append({
+                "number": q.number,
                 "prompt": prompt,
                 "explanation": "",
                 "options": [{"content": c, "is_correct": i < len(LETTERS) and LETTERS[i] == answer} for i, c in enumerate(contents)],

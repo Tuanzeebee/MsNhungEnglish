@@ -136,6 +136,7 @@ type Question struct {
 	Position    int32
 	Prompt      string
 	Explanation string
+	Number      *int32
 }
 
 type RefreshToken struct {

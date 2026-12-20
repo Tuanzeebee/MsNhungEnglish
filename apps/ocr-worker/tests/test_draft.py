@@ -32,6 +32,7 @@ def test_build_draft_validates_shape():
     assert [o["content"] for o in p1["questions"][0]["options"]] == ["A", "B", "C", "D"]
     assert [o["is_correct"] for o in p1["questions"][0]["options"]] == [False, False, True, False]
     assert sum(o["is_correct"] for o in exam["sections"][1]["questions"][0]["options"]) == 1
+    assert [s["questions"][0]["number"] for s in exam["sections"]] == [1, 101]
     assert {f["kind"] for f in flags} == {"missing_question"} and len(flags) == 198
     assert {"section": 0, "question": None, "image": 0, "kind": "photo", "page_key": "imports/b/pages/0.jpg", "box": [10, 10, 200, 150]} in draft["sources"]
     assert {"section": 1, "question": 0, "image": None, "kind": "question", "page_key": "imports/b/pages/0.jpg",

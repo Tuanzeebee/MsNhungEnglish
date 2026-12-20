@@ -85,6 +85,7 @@ type ReviewSection struct {
 type ReviewQuestion struct {
 	ID              int64             `json:"id"`
 	Position        int32             `json:"position"`
+	Number          int32             `json:"number"` // printed in the book, else the position
 	Prompt          string            `json:"prompt"`
 	Explanation     string            `json:"explanation"`
 	ChosenOptionID  *int64            `json:"chosen_option_id"`
@@ -238,7 +239,7 @@ func (s *Service) Result(ctx context.Context, userID, attemptID int64) (Result, 
 			Questions: make([]ReviewQuestion, 0, len(sec.Questions)),
 		}
 		for _, q := range sec.Questions {
-			rq := ReviewQuestion{ID: q.ID, Position: q.Position, Prompt: q.Prompt, Explanation: q.Explanation, Options: q.Options}
+			rq := ReviewQuestion{ID: q.ID, Position: q.Position, Number: q.PrintedNumber(), Prompt: q.Prompt, Explanation: q.Explanation, Options: q.Options}
 			for _, o := range q.Options {
 				if o.IsCorrect {
 					rq.CorrectOptionID = o.ID

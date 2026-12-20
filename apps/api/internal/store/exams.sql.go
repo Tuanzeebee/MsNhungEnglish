@@ -70,8 +70,8 @@ func (q *Queries) CreateOption(ctx context.Context, arg CreateOptionParams) erro
 }
 
 const createQuestion = `-- name: CreateQuestion :one
-INSERT INTO questions (exam_id, section_id, position, prompt, explanation)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO questions (exam_id, section_id, position, number, prompt, explanation)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
 `
 
@@ -79,6 +79,7 @@ type CreateQuestionParams struct {
 	ExamID      int64
 	SectionID   int64
 	Position    int32
+	Number      *int32
 	Prompt      string
 	Explanation string
 }
@@ -88,6 +89,7 @@ func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) 
 		arg.ExamID,
 		arg.SectionID,
 		arg.Position,
+		arg.Number,
 		arg.Prompt,
 		arg.Explanation,
 	)
@@ -287,7 +289,7 @@ func (q *Queries) ListOptionsByExam(ctx context.Context, examID int64) ([]Option
 }
 
 const listQuestionsByExam = `-- name: ListQuestionsByExam :many
-SELECT id, exam_id, section_id, position, prompt, explanation FROM questions WHERE exam_id = $1 ORDER BY position
+SELECT id, exam_id, section_id, position, prompt, explanation, number FROM questions WHERE exam_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListQuestionsByExam(ctx context.Context, examID int64) ([]Question, error) {
@@ -306,6 +308,7 @@ func (q *Queries) ListQuestionsByExam(ctx context.Context, examID int64) ([]Ques
 			&i.Position,
 			&i.Prompt,
 			&i.Explanation,
+			&i.Number,
 		); err != nil {
 			return nil, err
 		}

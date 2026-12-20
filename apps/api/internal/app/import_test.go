@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -239,6 +240,49 @@ func TestImportPublish(t *testing.T) {
 	teacher.json("POST", fmt.Sprintf("/v1/import-drafts/%d/publish", flagged), nil, 201, &full)
 	if full.ID == 0 || full.ID == examID {
 		t.Fatalf("flagged publish created exam %d", full.ID)
+	}
+}
+
+// Drafts read before questions carried their number have it only in sources.
+func TestPublishFillsNumbers(t *testing.T) {
+	a, srv := setup(t, withAI)
+	teacher := teacherClient(t, a, srv.URL)
+	book := createBook(t, teacher)
+
+	publish := func(testNo int, questions, sources []map[string]any) []int32 {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{"exam": map[string]any{
+			"title": "[Dữ liệu mẫu] ETS", "skill": "TOEIC", "level": "Trung cấp", "minutes": 75,
+			"sections": []map[string]any{{"part": 5, "questions": questions}},
+		}, "sources": sources})
+		id := insertDraft(t, a, book.ID, testNo, "ready", string(b), "[]")
+		var exam numberedExam
+		teacher.json("POST", fmt.Sprintf("/v1/import-drafts/%d/publish", id), nil, 201, &exam)
+		return exam.numbers()
+	}
+	source := func(question, number int) map[string]any {
+		s := map[string]any{"section": 0, "question": question, "kind": "question", "page_key": "p", "box": []int{0, 0, 1, 1}}
+		if number > 0 {
+			s["number"] = number
+		}
+		return s
+	}
+	two := []map[string]any{choice("a", 0), choice("b", 0)}
+	photo := map[string]any{"section": 0, "question": nil, "kind": "photo", "page_key": "p", "box": []int{0, 0, 1, 1}}
+	for i, tc := range []struct {
+		name      string
+		questions []map[string]any
+		sources   []map[string]any
+		want      []int32
+	}{
+		{"filled from sources", two, []map[string]any{photo, source(0, 131), source(1, 132)}, []int32{131, 132}},
+		{"own number wins", []map[string]any{choice("a", 140), choice("b", 0)}, []map[string]any{source(0, 131), source(1, 141)}, []int32{140, 141}},
+		{"sources without numbers", two, []map[string]any{source(0, 0), source(1, 0)}, []int32{0, 0}},
+		{"incomplete sources keep positions", two, []map[string]any{source(0, 131)}, []int32{0, 0}},
+	} {
+		if got := publish(i+1, tc.questions, tc.sources); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: numbers = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 
