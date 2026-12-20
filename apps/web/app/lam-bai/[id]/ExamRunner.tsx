@@ -77,7 +77,8 @@ export function ExamRunner({ id }: { id: number }) {
             params: { path: { id: work.attemptId } },
           });
           if (r.status === 200) clearProgress(localStorage, id); // already submitted
-          if (r.status === 409) {
+          // No screen left: the teacher removed the Part being practised.
+          if (r.status === 409 && toScreens(data.sections, work.parts).length > 0) {
             const ids = data.sections.flatMap((s) => s.questions.map((q) => q.id));
             setSaved(keepKnown(work, new Set(ids)));
           }

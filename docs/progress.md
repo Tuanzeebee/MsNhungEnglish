@@ -50,8 +50,17 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
 - [x] O5 — Trang nhập đề chọn Reading / Listening / Cả sách (migration 00010); đề thiếu đáp án thì AI tự giải, cô duyệt. Đo trên Test 3 và 6: AI giải đúng 388/400 câu, 5 câu sai không được báo
 
+## Học viên làm đề (plan: docs/superpowers/plans/2026-12-18-student-exam-experience.md)
+
+- [x] H1 — Số câu theo sách từ bản nháp đến trang kết quả (migration 00011)
+- [x] H2 — Trang "Kết quả" của từng đề cho cô; trang kết quả lọc câu sai và theo Part
+- [x] H3 — Làm bài theo nhóm câu, Part 6–7 có bài đọc bên cạnh; đề chỉ có Reading không nhắc tới audio
+- [x] H4 — Tự lưu bài làm trong trình duyệt, tải lại trang thì làm tiếp được
+
 ## Backlog — rà lại và làm sau
 
+- [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")
+- [ ] Nhắc và tự chạy lời giải AI cho đề thiếu lời giải
 - [ ] Quy đổi điểm TOEIC (5–990) theo bảng trong sách; tạm thời chỉ hiện số câu đúng (không bịa số liệu)
 - [ ] App mobile: giao diện đề TOEIC (2 chế độ, audio, ảnh) — làm sau khi web ổn
 - [ ] Chặn tua audio chế độ Thi thật: hiện chỉ chặn ở giao diện, chấp nhận vì là luyện thi
