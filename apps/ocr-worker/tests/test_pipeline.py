@@ -238,3 +238,27 @@ def test_run_says_so_when_the_chosen_half_is_not_in_the_file():
     files = [doc("de.png", 3, [page(0, "questions", 3)]), AUDIO]
     _, flags, _, _ = run(files, Fake({"questions": all_questions(range(101, 201))}), half="listening")
     assert any("Không tìm thấy câu Listening" in f["message"] for f in flags)
+
+
+def test_run_custom():
+    files = [doc("de.png", 3, [page(0, "questions", 3)]), doc("dap an.png", 3, [page(0, "answer_key", tests=[3])])]
+    client = Fake({
+        "questions": {"questions": [{"number": n, "prompt": f"Q{n}?", "unclear": False, "box_2d": [0, 40 * n, 100, 40 * n + 30],
+                                     "options": [{"letter": L, "text": L.lower()} for L in "ABCD"]} for n in (1, 2, 3)],
+                      "blocks": [{"first": 2, "last": 3, "kind": "passage", "box_2d": [0, 200, 200, 280], "text": "Story"}]},
+        "key": {"question_1": "B", "style": "one_letter", "cells": ["1 B", "2 C", "3 A"]},
+    })
+    heard = []
+    draft, flags, stats, _ = run(files, client, half="custom", transcribe=lambda *a: heard.append(a))
+    sections = draft["exam"]["sections"]
+    assert [len(s["questions"]) for s in sections] == [1, 2] and sections[1]["passage"] == "Story"
+    assert [s["part"] for s in sections] == [None, None]
+    letters = ["".join("ABCD"[i] for i, o in enumerate(x["options"]) if o["is_correct"]) for s in sections for x in s["questions"]]
+    assert letters == ["B", "C", "A"]
+    assert heard == [] and not any(f["kind"] == "missing_file" for f in flags)
+
+
+def test_run_custom_still_says_the_key_is_missing():
+    files = [doc("de.png", 3, [page(0, "questions", 3)])]
+    _, flags, _, _ = run(files, Fake({"questions": all_questions([1])}), half="custom")
+    assert [f["message"] for f in flags if f["kind"] == "missing_file"] == ["Không tìm thấy bảng đáp án của Test 3."]

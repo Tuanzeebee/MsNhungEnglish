@@ -112,11 +112,17 @@ QUESTIONS_SCHEMA = {
 }
 
 
-def read_questions(jpeg, page, size, client, snap=lambda box: box):
+CUSTOM_OPENING = "This is one page of an English test or exercise."
+
+
+def read_questions(jpeg, page, size, client, snap=lambda box: box, source="toeic"):
     """(questions, blocks) of one question page; size = (width, height) of the page image in pixels.
-    snap(Box) -> Box corrects a question's box before it is padded (crops.snap, which needs the image)."""
+    snap(Box) -> Box corrects a question's box before it is padded (crops.snap, which needs the image).
+    source "custom": a teacher's own exam, not a TOEIC book."""
     w, h = size
     prompt = QUESTIONS_PROMPT.format(w=w, h=h)
+    if source == "custom":
+        prompt = prompt.replace("This is one page of a scanned TOEIC test book.", CUSTOM_OPENING)
     raw_q, raw_b = _ask(client, "questions", [{"text": prompt}, llm.image_part(jpeg)], QUESTIONS_SCHEMA, "questions", "blocks")
     questions = []
     for q in raw_q:

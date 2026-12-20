@@ -219,3 +219,22 @@ def test_solve_keeps_the_flag_when_the_reply_is_useless():
     before = [dict(f) for f in flags]
     assist.run_solve(draft, flags, lambda key, box: b"jpg", Fake(lambda *_: {"answers": [{"id": 1, "answer": "E", "sure": True}, {"id": 99, "answer": "A", "sure": True}]}))
     assert flags == before and set(letters(draft)) == {""}
+
+
+def test_solve_without_part():
+    none = lambda prompt: {**q(prompt, list("wxyz")), "options": [{"content": c, "is_correct": False} for c in "wxyz"]}
+    sections = [{"part": None, "passage": None, "questions": [none("A ___")]}, {"part": None, "passage": None, "questions": [none("B ___")]},
+                {"part": None, "passage": "Story", "questions": [none("Why?"), none("Who?")]}]
+    flags = [{"path": f"sections[{si}].questions[{qi}]", "kind": "answer_missing", "message": f"Câu {n}: Không tìm thấy đáp án"}
+             for n, (si, qi) in enumerate([(0, 0), (1, 0), (2, 0), (2, 1)], 1)]
+    seen = []
+
+    def solver(parts, schema):
+        groups = json.loads(parts[0]["text"].split("\n", 1)[1])
+        seen.append(groups)
+        return {"answers": [{"id": x["id"], "answer": "B", "sure": True} for g in groups for x in g["questions"]]}
+
+    assist.run_solve({"exam": {"sections": sections}, "sources": []}, flags, lambda key, box: b"jpg", Fake(solver))
+    assert sorted(len(g) for g in seen) == [1, 2]  # the two lone questions share a call, like Part 5
+    assert any(g[0].get("passage") == "Story" and len(g[0]["questions"]) == 2 for g in seen)
+    assert letters({"exam": {"sections": sections}}) == ["B"] * 4

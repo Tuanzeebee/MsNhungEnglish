@@ -122,7 +122,7 @@ def process_book(conn, book):
     notes = []  # pages the map could not place, listed with the unrecognized files
     placed = pipeline.map_book(placed, lambda f: s3.get(f["key"]), client(), lambda: db.book_heartbeat(conn, book["id"]), notes)
     if loose:
-        placed, more = bookmap.settle(placed)
+        placed, more = (bookmap.settle_custom if book["kind"] == "custom" else bookmap.settle)(placed)
         notes += more
     db.finish_book(conn, book["id"], placed, unrecognized + notes, sorted(bookmap.tests_of(placed)))
 

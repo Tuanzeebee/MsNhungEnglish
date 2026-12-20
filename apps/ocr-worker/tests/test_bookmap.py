@@ -134,3 +134,11 @@ def test_settle_keeps_a_file_with_several_tests_apart():
     out, notes = bookmap.settle([loose("ca sach.pdf", *pages), MP3])
     assert bookmap.tests_of(out) == {1, 2}
     assert len(out) == 1 and "nghe.mp3" in notes[0]  # whose audio is it? the teacher is told
+
+
+def test_settle_custom():
+    files = [loose("de.pdf", page("questions"), page("questions", 3)), loose("dap an.pdf", page("answer_key"))]
+    out, notes = bookmap.settle_custom(files)
+    assert notes == [] and [f["test_no"] for f in out] == [1, 1]
+    assert numbers(out[0]["pages"]) == [1, 1] and out[1]["pages"][0]["tests"] == [1]
+    assert bookmap.tests_of(out) == {1}

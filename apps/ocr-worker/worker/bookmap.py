@@ -135,6 +135,14 @@ def settle(files):
     return [{**f, "test_no": n, **({"pages": [place(p) for p in f["pages"]]} if f["kind"] == "doc" else {})} for f in files], notes
 
 
+def settle_custom(files):
+    """A teacher's own exam is one exam, whatever its pages print: every file, content page and key -> number 1."""
+    def place(p):
+        return {**p, "test_no": 1} if p["role"] in CONTENT else {**p, "tests": [1]} if p["role"] == "answer_key" else p
+
+    return [{**f, "test_no": 1, **({"pages": [place(p) for p in f["pages"]]} if f["kind"] == "doc" else {})} for f in files], []
+
+
 def tests_of(files):
     """Tests that get a draft: a "Test N" folder with files, or pages of a whole-book file."""
     found = {f["test_no"] for f in files if f.get("test_no")}

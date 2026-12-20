@@ -164,7 +164,7 @@ def run_solve(draft, flags, crop, client=None, heard=None, tick=lambda: None):
         wanted = [(si, qi) for qi in range(len(s["questions"])) if f"sections[{si}].questions[{qi}]" in missing]
         if not wanted:
             continue
-        if s.get("part") == 5:
+        if s.get("part") == 5 or (s.get("part") is None and not s.get("passage")):  # a teacher's lone question
             part5 += wanted
         elif s.get("passage") or s.get("transcript") or heard.get(si) or (s.get("part") in (6, 7) and s.get("image_urls")):
             todo.append(wanted)  # else a listening group nobody heard: nothing to solve it from

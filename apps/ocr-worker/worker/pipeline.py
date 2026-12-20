@@ -75,10 +75,10 @@ def _image(jpeg):
     return cv2.cvtColor(cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
 
-def _read(job, pid, test_no, client):
+def _read(job, pid, test_no, client, source="toeic"):
     if job.role == "questions":
         img = _image(job.jpeg)
-        return reader.read_questions(job.jpeg, pid, job.size, client, lambda box: crops.snap(img, box))
+        return reader.read_questions(job.jpeg, pid, job.size, client, lambda box: crops.snap(img, box), source)
     if job.role == "answer_key":
         return reader.read_key(job.jpeg, test_no, client)
     return reader.read_transcript(job.jpeg, client)
@@ -87,7 +87,8 @@ def _read(job, pid, test_no, client):
 def run(test_no, book_title, files, read, store, audio_url, client, progress=lambda pct: None, transcribe=None, half=None):
     """files: this test's files (shared test-0 files included), docs carrying "pages"; read(file) -> bytes;
     store(name, jpeg) -> (key, public_url); transcribe(mp3, heartbeat) -> [markers.Word] or None;
-    half: "reading" / "listening" when only that half is wanted (reading by itself when there is no audio).
+    half: "reading" / "listening" when only that half is wanted (reading by itself when there is no audio);
+    "custom" for a teacher's own exam: every question it prints, no TOEIC parts, no audio.
     Returns (draft, flags, stats). Raises llm.QuotaExhausted / CallCapReached: whatever was read is cached."""
     jobs = []
     for f in files:
@@ -101,13 +102,14 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
             jobs.append(Job(p["role"], f, index, pages.jpeg(img), (img.shape[1], img.shape[0]), from_book))
 
     results, missing = {}, []
-    audio = [f for f in files if f.get("kind") == "audio"]
-    first, last, _ = HALVES[half or (None if audio else "reading")]  # without audio only the reading half can be used
-    printed = set(range(max(32, first), last + 1))
+    custom = half == "custom"
+    audio = [] if custom else [f for f in files if f.get("kind") == "audio"]
+    first, last, _ = HALVES["reading" if custom else half or (None if audio else "reading")]  # no audio: reading only
+    printed = set(range(max(32, first), last + 1))  # only steers reading a whole book's copy, which custom has none of
 
     def read_all(pids):
         with ThreadPoolExecutor(llm.concurrency()) as pool:
-            futures = {pool.submit(_read, jobs[pid], pid, test_no, client): pid for pid in pids}
+            futures = {pool.submit(_read, jobs[pid], pid, test_no, client, "custom" if custom else "toeic"): pid for pid in pids}
             for fut in as_completed(futures):
                 pid = futures[fut]
                 try:
@@ -154,11 +156,12 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     if not half and not audio and any(q.number > 100 for r in reads for q in r.questions):
         half = "reading"
         stats.notes.append("Sách không có file audio nên đề chỉ gồm phần Reading (câu 101–200). Muốn có Listening, hãy tải lại sách kèm file audio.")
-    first, last, _ = HALVES[half]
-    for r in reads:
-        r.questions = [q for q in r.questions if first <= q.number <= last]
-        r.blocks = [b for b in r.blocks if b.first <= last and b.last >= first]
-    groups = assemble.groups(reads)
+    if not custom:
+        first, last, _ = HALVES[half]
+        for r in reads:
+            r.questions = [q for q in r.questions if first <= q.number <= last]
+            r.blocks = [b for b in r.blocks if b.first <= last and b.last >= first]
+    groups = assemble.custom_groups(reads) if custom else assemble.groups(reads)
     numbers = sorted(q.number for g in groups for q in g.questions)
     stats.answers, answer_flags = merge_answers(stats.key, stats.marks, numbers)
 
@@ -169,10 +172,12 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
             n_crop += 1
             _, image.url = store(f"crops/{test_no}-{n_crop}.jpg", pages.jpeg(crops.crop(_image(page_jpeg[image.page_key]), image.box), quality=90))
 
-    if not audio and half != "reading":
+    if not audio and half not in ("reading", "custom"):
         missing.insert(0, "Thiếu file audio (.mp3).")
     if not reads:
         missing.append(f"Không tìm thấy trang đề của Test {test_no} trong các file đã tải lên.")
+    elif custom:
+        pass  # any numbers will do: no TOEIC part can be missing
     elif half == "listening" and not numbers:
         missing.append("Không tìm thấy câu Listening (câu 1–100) trong file đề.")
     elif half != "listening" and not any(n > 100 for n in numbers):
@@ -186,7 +191,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
     )
 
     # Audio marks for Part 1–4 from the narrator's "Number 7." / "Questions 32 through 34".
-    listening = [(g.first, g.last) for g in groups if g.part <= 4]
+    listening = [(g.first, g.last) for g in groups if g.part is not None and g.part <= 4]
     if transcribe and listening and audio:
         try:
             words = transcribe(read(audio[0]), lambda: progress(96))
@@ -198,7 +203,7 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
         stats.marks_found = len(marks)
         span = None
         for si, g in enumerate(groups):  # a group without a mark was said somewhere in the group before it
-            span = marks.get(g.first, span) if g.part <= 4 else None
+            span = marks.get(g.first, span) if g.part is not None and g.part <= 4 else None
             if span:
                 stats.heard[si] = " ".join(w.text for w in words if span[0] <= w.start_ms < span[1])
     return draft, flags, stats

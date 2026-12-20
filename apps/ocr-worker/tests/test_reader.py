@@ -120,3 +120,12 @@ def test_read_transcript():
 def test_read_page_rejects_bad_json(fn):
     with pytest.raises(ValueError):
         fn(Fake({"something": "else"}))
+
+
+def test_read_questions_custom_prompt():
+    client = Fake({"questions": [], "blocks": []})
+    reader.read_questions(b"jpg", page=0, size=(100, 100), client=client, source="custom")
+    reader.read_questions(b"jpg", page=0, size=(100, 100), client=client)
+    custom, toeic = (parts[0]["text"] for _, parts in client.seen)
+    assert custom.startswith("This is one page of an English test or exercise. Return every question")
+    assert "TOEIC" not in custom and "TOEIC" in toeic
