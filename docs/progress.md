@@ -112,6 +112,10 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 ## Từ vựng theo lớp (spec: docs/superpowers/specs/2026-12-20-class-vocab-design.md)
 
 - [ ] L1 — Kho từ: migration, dán bảng/CSV để nhập, kho lớp không hiện ở /tu-vung, script chuyển `từ vựng.pdf` (chờ đồng ý chi phí AI)
+  - Xong và đã chạy thật (Chrome qua Playwright, 390 và 1440px, tài khoản `[Dữ liệu mẫu] Cô thử`): dán bảng có dòng lỗi → xem trước báo
+    "Dòng 4: Thiếu nghĩa", phải tick "Bỏ qua các dòng lỗi" mới lưu được; kho mới không có trong `/v1/vocab-sets` công khai
+  - Script `scripts/vocab_pdf.py`: chạy thử 2 trang (3–4) bằng khóa thật: 2 lượt gọi, ~0,0033 USD, 17 từ đúng dấu và phiên âm.
+    Còn chờ đồng ý chạy 59 trang (4–62)
 - [ ] L2 — Lớp và học sinh trong lớp
 - [ ] L3 — Màn hình kiểm tra trên lớp: mốc tiến độ, học bù, sửa mốc
 - [ ] L4 — Trang học sinh "Lớp của tôi"
