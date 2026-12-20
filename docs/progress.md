@@ -118,7 +118,10 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
     Còn chờ đồng ý chạy 59 trang (4–62)
 - [x] L2 — Lớp và học sinh trong lớp. Đã chạy thật (390 và 1440px): tạo lớp `[Dữ liệu mẫu] T2-T4-T6 18h`, tìm
       `hs-thu` thấy đúng 1 học sinh, thêm / bỏ / thêm lại; sửa mốc vượt kho từ thì báo "Mốc phải nằm trong kho từ của lớp."
-- [ ] L3 — Màn hình kiểm tra trên lớp: mốc tiến độ, học bù, sửa mốc
+- [x] L3 — Màn hình kiểm tra trên lớp: mốc tiến độ, học bù, sửa mốc. Đã chạy thật (kho 45 từ, 390 và 1440px):
+      kiểm 1–20 → ← → / Space lật / Đổi chiều / Reset / Đọc ngược (bắt đầu từ 20) / R → "Kết thúc buổi" thì trang lớp
+      hiện "21 → 40"; "Mở lại (học bù)" 1–20 không đổi mốc; gõ 30 từ thì đoạn bị cắt ở 21–45; sửa mốc 40 → đoạn cuối
+      41–45 → "Lớp đã học hết kho từ"; sửa mốc về 20. Test `TestClassSessions` kiểm bấm "Kết thúc" hai lần không nhảy hai đoạn
 - [ ] L4 — Trang học sinh "Lớp của tôi"
 - [ ] L5 — Xin học ghép 1 buổi / chuyển lớp, cô duyệt
 

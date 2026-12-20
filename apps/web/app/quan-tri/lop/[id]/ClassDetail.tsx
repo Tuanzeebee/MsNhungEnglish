@@ -3,11 +3,16 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
+import { nextRange } from '@/lib/ranges';
 import { field, primary } from '../ClassList';
 
 type Detail = Schemas['ClassDetail'];
 type Member = Schemas['ClassMember'];
 type Deck = Schemas['DeckSummary'];
+
+const checkUrl = (id: number, from: number, to: number, kind: 'normal' | 'makeup') =>
+  `/quan-tri/lop/${id}/kiem-tra?from=${from}&to=${to}&kind=${kind}`;
+const when = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
 /** One class for the teacher: settings, students, and (see ClassSessions) the in-class checks. */
 export function ClassDetail({ id }: { id: number }) {
@@ -75,11 +80,7 @@ export function ClassDetail({ id }: { id: number }) {
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <section className="bg-white rounded-2xl p-5 md:p-6">
-          <p className="text-[15px] font-bold text-brand-ink">
-            Đã học tới từ {cls.progress} / {cls.word_count}
-          </p>
-        </section>
+        <Sessions cls={cls} onChange={load} onError={setError} />
         <Members cls={cls} onChange={load} onError={setError} />
       </div>
     </main>
@@ -252,6 +253,148 @@ function Members({
             </li>
           ))}
       </ul>
+    </section>
+  );
+}
+
+/** Progress, the button that starts today's check, "Sửa mốc", and the history with its makeup buttons. */
+function Sessions({
+  cls,
+  onChange,
+  onError,
+}: {
+  cls: Detail;
+  onChange: () => void;
+  onError: (msg: string) => void;
+}) {
+  const next = nextRange(cls.progress, cls.batch_size, cls.word_count);
+  const [fixing, setFixing] = useState(false);
+  const [mark, setMark] = useState(cls.progress);
+  const [makeup, setMakeup] = useState({ from: 1, to: Math.min(cls.batch_size, cls.word_count) });
+
+  async function saveMark() {
+    const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
+      params: { path: { id: cls.id } },
+      body: {
+        name: cls.name,
+        vocab_set_id: cls.vocab_set_id,
+        batch_size: cls.batch_size,
+        progress: mark,
+      },
+    });
+    if (error) return onError(errorText(error));
+    setFixing(false);
+    onChange();
+  }
+
+  return (
+    <section className="bg-white rounded-2xl p-5 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[15px] font-bold text-brand-ink">
+          Đã học tới từ {cls.progress} / {cls.word_count}
+        </p>
+        {!fixing && (
+          <button
+            onClick={() => {
+              setMark(cls.progress);
+              setFixing(true);
+            }}
+            className="text-[13px] font-bold text-brand"
+          >
+            Sửa mốc
+          </button>
+        )}
+      </div>
+      {fixing && (
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-[14px] font-bold text-brand-ink">
+            Đã học tới từ số
+            <input
+              type="number"
+              min={0}
+              max={cls.word_count}
+              value={mark}
+              onChange={(e) => setMark(Number(e.target.value))}
+              className={`${field} mt-1 block w-28 font-normal`}
+            />
+          </label>
+          <button onClick={saveMark} className={primary}>
+            Lưu mốc
+          </button>
+          <button
+            onClick={() => setFixing(false)}
+            className="h-10 px-3 text-[14px] font-bold text-body"
+          >
+            Huỷ
+          </button>
+        </div>
+      )}
+
+      {next ? (
+        <Link
+          href={checkUrl(cls.id, next.from, next.to, 'normal')}
+          className="mt-4 flex h-14 items-center justify-center rounded-xl bg-brand px-4 text-center text-[17px] font-extrabold text-white hover:bg-brand-dark"
+        >
+          Kiểm tra buổi này (từ {next.from} → {next.to})
+        </Link>
+      ) : (
+        <p className="mt-4 rounded-xl bg-tint-mint p-4 text-[15px] font-bold text-brand-ink">
+          Lớp đã học hết kho từ. Vẫn mở học bù được ở dưới.
+        </p>
+      )}
+
+      <h2 className="mt-6 text-[16px] font-extrabold text-brand-ink">Học bù cho bạn vắng</h2>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        {(['from', 'to'] as const).map((k) => (
+          <label key={k} className="text-[14px] font-bold text-brand-ink">
+            {k === 'from' ? 'Từ số' : 'Đến số'}
+            <input
+              type="number"
+              min={1}
+              max={cls.word_count}
+              value={makeup[k]}
+              onChange={(e) => setMakeup((m) => ({ ...m, [k]: Number(e.target.value) }))}
+              className={`${field} mt-1 block w-24 font-normal`}
+            />
+          </label>
+        ))}
+        <Link
+          href={checkUrl(cls.id, makeup.from, makeup.to, 'makeup')}
+          className="h-10 px-4 inline-flex items-center rounded-md border border-brand text-brand text-[14px] font-bold hover:bg-brand-soft"
+        >
+          Mở học bù
+        </Link>
+      </div>
+
+      <h2 className="mt-6 text-[16px] font-extrabold text-brand-ink">Các buổi đã kiểm</h2>
+      {cls.sessions.length === 0 ? (
+        <p className="mt-2 text-[14px] text-body">Chưa có buổi nào.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-gray-100">
+          {cls.sessions.map((s) => (
+            <li
+              key={s.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]"
+            >
+              <span>
+                <b className="text-brand-ink">
+                  Từ {s.from} → {s.to}
+                </b>{' '}
+                <span className="text-body">
+                  · {s.kind === 'makeup' ? 'Học bù' : 'Buổi thường'} ·{' '}
+                  {when.format(new Date(s.ended_at))}
+                </span>
+              </span>
+              <Link
+                href={checkUrl(cls.id, s.from, s.to, 'makeup')}
+                className="text-[13px] font-bold text-brand"
+              >
+                Mở lại (học bù)
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
