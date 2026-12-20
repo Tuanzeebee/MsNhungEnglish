@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -200,9 +201,9 @@ func (s *Service) EndSession(ctx context.Context, classID, userID int64, in Sess
 	return out, err
 }
 
-// Mine lists the classes a student belongs to.
-func (s *Service) Mine(ctx context.Context, userID int64) ([]Class, error) {
-	rows, err := s.q.ListMyClasses(ctx, userID)
+// Mine lists the classes a student belongs to, plus a class they were approved to visit on day today.
+func (s *Service) Mine(ctx context.Context, userID int64, today time.Time) ([]Class, error) {
+	rows, err := s.q.ListMyClasses(ctx, store.ListMyClassesParams{UserID: userID, Today: today})
 	if err != nil {
 		return nil, err
 	}
@@ -213,14 +214,15 @@ func (s *Service) Mine(ctx context.Context, userID int64) ([]Class, error) {
 	return out, nil
 }
 
-// View is a class with its words, for its members and the staff; anyone else gets ErrNotFound.
-func (s *Service) View(ctx context.Context, classID int64, p principal.Principal) (View, error) {
+// View is a class with its words, for its members, a student visiting it on day today, and the staff;
+// anyone else gets ErrNotFound.
+func (s *Service) View(ctx context.Context, classID int64, p principal.Principal, today time.Time) (View, error) {
 	if !p.IsStaff() {
-		ok, err := s.q.IsClassMember(ctx, store.IsClassMemberParams{ClassID: classID, UserID: p.UserID})
+		ok, err := s.q.CanSeeClass(ctx, store.CanSeeClassParams{ClassID: classID, UserID: p.UserID, Today: today})
 		if err != nil {
 			return View{}, err
 		}
-		if !ok {
+		if ok == nil || !*ok {
 			return View{}, ErrNotFound
 		}
 	}

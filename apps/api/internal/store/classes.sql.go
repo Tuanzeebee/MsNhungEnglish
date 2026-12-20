@@ -61,6 +61,67 @@ func (q *Queries) AdvanceClassProgress(ctx context.Context, arg AdvanceClassProg
 	return err
 }
 
+const canSeeClass = `-- name: CanSeeClass :one
+SELECT EXISTS (SELECT 1 FROM class_members m WHERE m.class_id = $1 AND m.user_id = $2)
+    OR EXISTS (SELECT 1 FROM class_requests r
+               WHERE r.to_class_id = $1 AND r.user_id = $2 AND r.kind = 'visit'
+                 AND r.status = 'approved' AND r.visit_date = $3::date)
+`
+
+type CanSeeClassParams struct {
+	ClassID int64
+	UserID  int64
+	Today   time.Time
+}
+
+// A member, or a student with a visit approved for today.
+func (q *Queries) CanSeeClass(ctx context.Context, arg CanSeeClassParams) (*bool, error) {
+	row := q.db.QueryRow(ctx, canSeeClass, arg.ClassID, arg.UserID, arg.Today)
+	var column_1 *bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const classDirectory = `-- name: ClassDirectory :many
+SELECT id, name FROM classes ORDER BY name, id
+`
+
+type ClassDirectoryRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) ClassDirectory(ctx context.Context) ([]ClassDirectoryRow, error) {
+	rows, err := q.db.Query(ctx, classDirectory)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClassDirectoryRow{}
+	for rows.Next() {
+		var i ClassDirectoryRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const classExists = `-- name: ClassExists :one
+SELECT EXISTS (SELECT 1 FROM classes WHERE id = $1)
+`
+
+func (q *Queries) ClassExists(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, classExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const classWordCount = `-- name: ClassWordCount :one
 SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int
 FROM classes c WHERE c.id = $1 FOR UPDATE
@@ -88,6 +149,50 @@ func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (int64
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const createClassRequest = `-- name: CreateClassRequest :one
+INSERT INTO class_requests (user_id, from_class_id, to_class_id, kind, visit_date, message)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id
+`
+
+type CreateClassRequestParams struct {
+	UserID      int64
+	FromClassID *int64
+	ToClassID   int64
+	Kind        string
+	VisitDate   *time.Time
+	Message     string
+}
+
+func (q *Queries) CreateClassRequest(ctx context.Context, arg CreateClassRequestParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createClassRequest,
+		arg.UserID,
+		arg.FromClassID,
+		arg.ToClassID,
+		arg.Kind,
+		arg.VisitDate,
+		arg.Message,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const decideClassRequest = `-- name: DecideClassRequest :exec
+UPDATE class_requests SET status = $2, reply = $3, decided_at = now() WHERE id = $1
+`
+
+type DecideClassRequestParams struct {
+	ID     int64
+	Status string
+	Reply  string
+}
+
+func (q *Queries) DecideClassRequest(ctx context.Context, arg DecideClassRequestParams) error {
+	_, err := q.db.Exec(ctx, decideClassRequest, arg.ID, arg.Status, arg.Reply)
+	return err
 }
 
 const deckWordCount = `-- name: DeckWordCount :one
@@ -197,6 +302,78 @@ func (q *Queries) ListClassMembers(ctx context.Context, classID int64) ([]ListCl
 	return items, nil
 }
 
+const listClassRequests = `-- name: ListClassRequests :many
+SELECT r.id, r.user_id, u.name AS user_name, r.from_class_id, fc.name AS from_class_name, r.to_class_id,
+       tc.name AS to_class_name, r.kind, r.visit_date, r.message, r.status, r.reply, r.created_at, r.decided_at
+FROM class_requests r
+JOIN users u ON u.id = r.user_id
+JOIN classes tc ON tc.id = r.to_class_id
+LEFT JOIN classes fc ON fc.id = r.from_class_id
+WHERE ($1::bigint IS NULL OR r.id = $1)
+  AND ($2::bigint IS NULL OR r.user_id = $2)
+  AND ($3::text IS NULL OR r.status = $3)
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT 200
+`
+
+type ListClassRequestsParams struct {
+	ID     *int64
+	UserID *int64
+	Status *string
+}
+
+type ListClassRequestsRow struct {
+	ID            int64
+	UserID        int64
+	UserName      string
+	FromClassID   *int64
+	FromClassName *string
+	ToClassID     int64
+	ToClassName   string
+	Kind          string
+	VisitDate     *time.Time
+	Message       string
+	Status        string
+	Reply         string
+	CreatedAt     time.Time
+	DecidedAt     *time.Time
+}
+
+func (q *Queries) ListClassRequests(ctx context.Context, arg ListClassRequestsParams) ([]ListClassRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listClassRequests, arg.ID, arg.UserID, arg.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClassRequestsRow{}
+	for rows.Next() {
+		var i ListClassRequestsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.UserName,
+			&i.FromClassID,
+			&i.FromClassName,
+			&i.ToClassID,
+			&i.ToClassName,
+			&i.Kind,
+			&i.VisitDate,
+			&i.Message,
+			&i.Status,
+			&i.Reply,
+			&i.CreatedAt,
+			&i.DecidedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listClassSessions = `-- name: ListClassSessions :many
 SELECT id, from_pos, to_pos, kind, ended_at FROM class_sessions
 WHERE class_id = $1
@@ -292,9 +469,17 @@ SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c
        (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count
 FROM classes c
 JOIN vocab_sets s ON s.id = c.vocab_set_id
-JOIN class_members m ON m.class_id = c.id AND m.user_id = $1
+WHERE c.id IN (SELECT m.class_id FROM class_members m WHERE m.user_id = $1
+               UNION
+               SELECT r.to_class_id FROM class_requests r
+               WHERE r.user_id = $1 AND r.kind = 'visit' AND r.status = 'approved' AND r.visit_date = $2::date)
 ORDER BY c.name, c.id
 `
+
+type ListMyClassesParams struct {
+	UserID int64
+	Today  time.Time
+}
 
 type ListMyClassesRow struct {
 	ID            int64
@@ -307,8 +492,8 @@ type ListMyClassesRow struct {
 	MemberCount   int32
 }
 
-func (q *Queries) ListMyClasses(ctx context.Context, userID int64) ([]ListMyClassesRow, error) {
-	rows, err := q.db.Query(ctx, listMyClasses, userID)
+func (q *Queries) ListMyClasses(ctx context.Context, arg ListMyClassesParams) ([]ListMyClassesRow, error) {
+	rows, err := q.db.Query(ctx, listMyClasses, arg.UserID, arg.Today)
 	if err != nil {
 		return nil, err
 	}
@@ -345,6 +530,33 @@ func (q *Queries) LockClass(ctx context.Context, id int64) (int64, error) {
 	var id_2 int64
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockClassRequest = `-- name: LockClassRequest :one
+SELECT id, user_id, from_class_id, to_class_id, kind, status FROM class_requests WHERE id = $1 FOR UPDATE
+`
+
+type LockClassRequestRow struct {
+	ID          int64
+	UserID      int64
+	FromClassID *int64
+	ToClassID   int64
+	Kind        string
+	Status      string
+}
+
+func (q *Queries) LockClassRequest(ctx context.Context, id int64) (LockClassRequestRow, error) {
+	row := q.db.QueryRow(ctx, lockClassRequest, id)
+	var i LockClassRequestRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.FromClassID,
+		&i.ToClassID,
+		&i.Kind,
+		&i.Status,
+	)
+	return i, err
 }
 
 const removeClassMember = `-- name: RemoveClassMember :exec

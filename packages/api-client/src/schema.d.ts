@@ -724,11 +724,107 @@ export interface paths {
         };
         /**
          * Lớp kèm toàn bộ từ của kho, theo thứ tự
-         * @description Chỉ thành viên lớp và giáo viên xem được; người khác nhận 404.
+         * @description Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được; người khác nhận 404.
          */
         get: operations["viewClass"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/class-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tên các lớp, để học sinh chọn lớp muốn học ghép hoặc chuyển sang */
+        get: operations["classDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/class-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yêu cầu học ghép / chuyển lớp của tôi, mới nhất trước */
+        get: operations["listMyClassRequests"];
+        put?: never;
+        /**
+         * Xin học ghép 1 buổi hoặc chuyển hẳn sang lớp khác (chỉ học sinh)
+         * @description `visit` cần `visit_date` không ở quá khứ (giờ Việt Nam). `from_class_id`, nếu có, phải là lớp đang học và khác `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
+         */
+        post: operations["createClassRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/class-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yêu cầu học ghép / chuyển lớp (giáo viên), mới nhất trước, tối đa 200 */
+        get: operations["listClassRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/class-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duyệt yêu cầu
+         * @description Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học sinh thấy lớp đích đúng ngày `visit_date`. Yêu cầu đã xử lý nhận 409.
+         */
+        post: operations["approveClassRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/class-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Từ chối yêu cầu, kèm lời nhắn */
+        post: operations["rejectClassRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1171,6 +1267,54 @@ export interface components {
             batch_size: number;
             progress: number;
             words: components["schemas"]["VocabWord"][];
+        };
+        ClassDirectoryEntry: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        ClassRequest: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            user_id: number;
+            user_name: string;
+            /** Format: int64 */
+            from_class_id: number | null;
+            /** @description Rỗng khi không có lớp cũ */
+            from_class_name: string;
+            /** Format: int64 */
+            to_class_id: number;
+            to_class_name: string;
+            /** @enum {string} */
+            kind: "visit" | "transfer";
+            /**
+             * Format: date
+             * @description YYYY-MM-DD, chỉ có với visit
+             */
+            visit_date: string | null;
+            message: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected";
+            reply: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+        };
+        ClassRequestInput: {
+            /** Format: int64 */
+            to_class_id: number;
+            /** Format: int64 */
+            from_class_id?: number | null;
+            /** @enum {string} */
+            kind: "visit" | "transfer";
+            /** Format: date */
+            visit_date?: string | null;
+            message?: string;
+        };
+        ClassRequestReply: {
+            reply: string;
         };
         KnownWords: {
             word_ids: number[];
@@ -2736,6 +2880,166 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    classDirectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassDirectoryEntry"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    listMyClassRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createClassRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Yêu cầu vừa gửi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listClassRequests: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    approveClassRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRequestReply"];
+            };
+        };
+        responses: {
+            /** @description Yêu cầu sau khi duyệt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    rejectClassRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRequestReply"];
+            };
+        };
+        responses: {
+            /** @description Yêu cầu sau khi từ chối */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

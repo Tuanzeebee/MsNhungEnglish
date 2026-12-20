@@ -68,8 +68,48 @@ SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c
        (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count
 FROM classes c
 JOIN vocab_sets s ON s.id = c.vocab_set_id
-JOIN class_members m ON m.class_id = c.id AND m.user_id = $1
+WHERE c.id IN (SELECT m.class_id FROM class_members m WHERE m.user_id = @user_id
+               UNION
+               SELECT r.to_class_id FROM class_requests r
+               WHERE r.user_id = @user_id AND r.kind = 'visit' AND r.status = 'approved' AND r.visit_date = @today::date)
 ORDER BY c.name, c.id;
 
 -- name: IsClassMember :one
 SELECT EXISTS (SELECT 1 FROM class_members WHERE class_id = $1 AND user_id = $2);
+
+-- name: CanSeeClass :one
+-- A member, or a student with a visit approved for today.
+SELECT EXISTS (SELECT 1 FROM class_members m WHERE m.class_id = @class_id AND m.user_id = @user_id)
+    OR EXISTS (SELECT 1 FROM class_requests r
+               WHERE r.to_class_id = @class_id AND r.user_id = @user_id AND r.kind = 'visit'
+                 AND r.status = 'approved' AND r.visit_date = @today::date);
+
+-- name: ClassDirectory :many
+SELECT id, name FROM classes ORDER BY name, id;
+
+-- name: ClassExists :one
+SELECT EXISTS (SELECT 1 FROM classes WHERE id = $1);
+
+-- name: CreateClassRequest :one
+INSERT INTO class_requests (user_id, from_class_id, to_class_id, kind, visit_date, message)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id;
+
+-- name: ListClassRequests :many
+SELECT r.id, r.user_id, u.name AS user_name, r.from_class_id, fc.name AS from_class_name, r.to_class_id,
+       tc.name AS to_class_name, r.kind, r.visit_date, r.message, r.status, r.reply, r.created_at, r.decided_at
+FROM class_requests r
+JOIN users u ON u.id = r.user_id
+JOIN classes tc ON tc.id = r.to_class_id
+LEFT JOIN classes fc ON fc.id = r.from_class_id
+WHERE (sqlc.narg('id')::bigint IS NULL OR r.id = sqlc.narg('id'))
+  AND (sqlc.narg('user_id')::bigint IS NULL OR r.user_id = sqlc.narg('user_id'))
+  AND (sqlc.narg('status')::text IS NULL OR r.status = sqlc.narg('status'))
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT 200;
+
+-- name: LockClassRequest :one
+SELECT id, user_id, from_class_id, to_class_id, kind, status FROM class_requests WHERE id = $1 FOR UPDATE;
+
+-- name: DecideClassRequest :exec
+UPDATE class_requests SET status = $2, reply = $3, decided_at = now() WHERE id = $1;

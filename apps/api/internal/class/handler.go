@@ -199,7 +199,7 @@ func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
 
 // Mine handles GET /v1/me/classes.
 func (h *Handler) Mine(w http.ResponseWriter, r *http.Request) {
-	out, err := h.s.Mine(r.Context(), principal.From(r.Context()).UserID)
+	out, err := h.s.Mine(r.Context(), principal.From(r.Context()).UserID, Today())
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -213,7 +213,7 @@ func (h *Handler) View(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v, err := h.s.View(r.Context(), id, principal.From(r.Context()))
+	v, err := h.s.View(r.Context(), id, principal.From(r.Context()), Today())
 	if err != nil {
 		fail(w, r, err)
 		return

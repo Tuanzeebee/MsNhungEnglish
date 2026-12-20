@@ -43,6 +43,20 @@ type ClassMember struct {
 	AddedAt time.Time
 }
 
+type ClassRequest struct {
+	ID          int64
+	UserID      int64
+	FromClassID *int64
+	ToClassID   int64
+	Kind        string
+	VisitDate   *time.Time
+	Message     string
+	Status      string
+	Reply       string
+	CreatedAt   time.Time
+	DecidedAt   *time.Time
+}
+
 type ClassSession struct {
 	ID        int64
 	ClassID   int64

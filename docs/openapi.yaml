@@ -923,7 +923,9 @@ paths:
       tags: [classes]
       operationId: viewClass
       summary: Lớp kèm toàn bộ từ của kho, theo thứ tự
-      description: Chỉ thành viên lớp và giáo viên xem được; người khác nhận 404.
+      description: >-
+        Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được;
+        người khác nhận 404.
       responses:
         '200':
           description: OK
@@ -932,6 +934,132 @@ paths:
               schema: { $ref: '#/components/schemas/ClassView' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/class-directory:
+    get:
+      tags: [classes]
+      operationId: classDirectory
+      summary: Tên các lớp, để học sinh chọn lớp muốn học ghép hoặc chuyển sang
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassDirectoryEntry' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/class-requests:
+    get:
+      tags: [classes]
+      operationId: listMyClassRequests
+      summary: Yêu cầu học ghép / chuyển lớp của tôi, mới nhất trước
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [classes]
+      operationId: createClassRequest
+      summary: Xin học ghép 1 buổi hoặc chuyển hẳn sang lớp khác (chỉ học sinh)
+      description: >-
+        `visit` cần `visit_date` không ở quá khứ (giờ Việt Nam). `from_class_id`, nếu có, phải là lớp đang học và khác
+        `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassRequestInput' }
+      responses:
+        '201':
+          description: Yêu cầu vừa gửi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/class-requests:
+    get:
+      tags: [classes]
+      operationId: listClassRequests
+      summary: Yêu cầu học ghép / chuyển lớp (giáo viên), mới nhất trước, tối đa 200
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, approved, rejected] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/class-requests/{id}/approve:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: approveClassRequest
+      summary: Duyệt yêu cầu
+      description: >-
+        Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học
+        sinh thấy lớp đích đúng ngày `visit_date`. Yêu cầu đã xử lý nhận 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassRequestReply' }
+      responses:
+        '200':
+          description: Yêu cầu sau khi duyệt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/class-requests/{id}/reject:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: rejectClassRequest
+      summary: Từ chối yêu cầu, kèm lời nhắn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassRequestReply' }
+      responses:
+        '200':
+          description: Yêu cầu sau khi từ chối
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
 components:
   securitySchemes:
@@ -1658,6 +1786,63 @@ components:
         words:
           type: array
           items: { $ref: '#/components/schemas/VocabWord' }
+    ClassDirectoryEntry:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    ClassRequest:
+      type: object
+      required:
+        [
+          id,
+          user_id,
+          user_name,
+          from_class_id,
+          from_class_name,
+          to_class_id,
+          to_class_name,
+          kind,
+          visit_date,
+          message,
+          status,
+          reply,
+          created_at,
+          decided_at,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        user_id: { type: integer, format: int64 }
+        user_name: { type: string }
+        from_class_id: { type: [integer, 'null'], format: int64 }
+        from_class_name: { type: string, description: Rỗng khi không có lớp cũ }
+        to_class_id: { type: integer, format: int64 }
+        to_class_name: { type: string }
+        kind: { type: string, enum: [visit, transfer] }
+        visit_date:
+          { type: [string, 'null'], format: date, description: 'YYYY-MM-DD, chỉ có với visit' }
+        message: { type: string }
+        status: { type: string, enum: [pending, approved, rejected] }
+        reply: { type: string }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
+    ClassRequestInput:
+      type: object
+      required: [to_class_id, kind]
+      additionalProperties: false
+      properties:
+        to_class_id: { type: integer, format: int64 }
+        from_class_id: { type: [integer, 'null'], format: int64 }
+        kind: { type: string, enum: [visit, transfer] }
+        visit_date: { type: [string, 'null'], format: date }
+        message: { type: string, maxLength: 1000 }
+    ClassRequestReply:
+      type: object
+      required: [reply]
+      additionalProperties: false
+      properties:
+        reply: { type: string, maxLength: 1000 }
     KnownWords:
       type: object
       required: [word_ids]

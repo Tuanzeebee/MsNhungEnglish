@@ -1,8 +1,14 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"testing"
+	"time"
+
+	"msnhung/api/internal/auth/principal"
+	"msnhung/api/internal/class"
 )
 
 type deckSummary struct {
@@ -297,4 +303,94 @@ func TestClassAccess(t *testing.T) {
 
 	teacher.json("DELETE", fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, userID(t, memberA)), nil, 204, nil)
 	memberA.json("GET", view, nil, 404, nil)
+}
+
+type classRequest struct {
+	ID          int64   `json:"id"`
+	Kind        string  `json:"kind"`
+	Status      string  `json:"status"`
+	Reply       string  `json:"reply"`
+	VisitDate   *string `json:"visit_date"`
+	ToClassName string  `json:"to_class_name"`
+	UserName    string  `json:"user_name"`
+}
+
+func TestClassRequests(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	student := registerStudent(t, srv.URL, "ghep@example.com", "Học sinh ghép")
+	sid := userID(t, student)
+	from, to := createClass(t, teacher, 30), createClass(t, teacher, 30)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d/members/%d", from.ID, sid), nil, 204, nil)
+
+	var dir []struct {
+		ID   int64  `json:"id"`
+		Name string `json:"name"`
+	}
+	student.json("GET", "/v1/class-directory", nil, 200, &dir)
+	if len(dir) != 2 {
+		t.Fatalf("class directory = %+v", dir)
+	}
+
+	today := time.Now().In(time.FixedZone("ICT", 7*3600))
+	day := func(d time.Time) string { return d.Format("2006-01-02") }
+	visit := map[string]any{"to_class_id": to.ID, "from_class_id": from.ID, "kind": "visit", "message": "Em bận tối thứ 4 ạ"}
+
+	visit["visit_date"] = day(today.AddDate(0, 0, -1))
+	student.json("POST", "/v1/me/class-requests", visit, 422, nil)
+	delete(visit, "visit_date")
+	student.json("POST", "/v1/me/class-requests", visit, 422, nil)
+	visit["visit_date"] = day(today)
+	var req classRequest
+	student.json("POST", "/v1/me/class-requests", visit, 201, &req)
+	if req.Status != "pending" || req.VisitDate == nil || *req.VisitDate != day(today) {
+		t.Fatalf("created request = %+v", req)
+	}
+	student.json("POST", "/v1/me/class-requests", visit, 409, nil)
+	teacher.json("POST", "/v1/me/class-requests", visit, 403, nil)
+	student.json("POST", "/v1/me/class-requests", map[string]any{"to_class_id": to.ID, "from_class_id": to.ID, "kind": "transfer"}, 422, nil)
+
+	if status, _ := student.do("GET", "/v1/manage/class-requests", nil); status != 403 {
+		t.Fatalf("student listing requests: status %d, want 403", status)
+	}
+	var pending []classRequest
+	teacher.json("GET", "/v1/manage/class-requests?status=pending", nil, 200, &pending)
+	if len(pending) != 1 || pending[0].UserName != "Học sinh ghép" || pending[0].ToClassName != to.Name {
+		t.Fatalf("pending = %+v", pending)
+	}
+	teacher.json("POST", fmt.Sprintf("/v1/manage/class-requests/%d/approve", req.ID), map[string]string{"reply": "Ok em"}, 200, nil)
+	teacher.json("POST", fmt.Sprintf("/v1/manage/class-requests/%d/reject", req.ID), map[string]string{"reply": ""}, 409, nil)
+
+	var mine []classSummary
+	student.json("GET", "/v1/me/classes", nil, 200, &mine)
+	if len(mine) != 2 {
+		t.Fatalf("classes on the visit day = %+v, want the own class and the visited one", mine)
+	}
+	student.json("GET", fmt.Sprintf("/v1/classes/%d", to.ID), nil, 200, nil)
+	if _, err := a.Classes.View(context.Background(), to.ID, principal.Principal{UserID: sid, Role: "student"}, class.Today().AddDate(0, 0, 1)); !errors.Is(err, class.ErrNotFound) {
+		t.Fatalf("visited class the next day: err %v, want ErrNotFound", err)
+	}
+
+	var move classRequest
+	student.json("POST", "/v1/me/class-requests", map[string]any{"to_class_id": to.ID, "from_class_id": from.ID, "kind": "transfer", "message": "Em xin chuyển hẳn"}, 201, &move)
+	teacher.json("POST", fmt.Sprintf("/v1/manage/class-requests/%d/approve", move.ID), map[string]string{"reply": ""}, 200, nil)
+	var fromDetail, toDetail classDetail
+	teacher.json("GET", fmt.Sprintf("/v1/manage/classes/%d", from.ID), nil, 200, &fromDetail)
+	teacher.json("GET", fmt.Sprintf("/v1/manage/classes/%d", to.ID), nil, 200, &toDetail)
+	if len(fromDetail.Members) != 0 || len(toDetail.Members) != 1 || toDetail.Members[0].ID != sid {
+		t.Fatalf("after transfer: from %+v, to %+v", fromDetail.Members, toDetail.Members)
+	}
+
+	var no classRequest
+	student.json("POST", "/v1/me/class-requests", map[string]any{"to_class_id": from.ID, "kind": "transfer"}, 201, &no)
+	var rejected classRequest
+	teacher.json("POST", fmt.Sprintf("/v1/manage/class-requests/%d/reject", no.ID), map[string]string{"reply": "Lớp đó đủ người rồi em"}, 200, &rejected)
+	if rejected.Status != "rejected" || rejected.Reply != "Lớp đó đủ người rồi em" {
+		t.Fatalf("rejected = %+v", rejected)
+	}
+	var history []classRequest
+	student.json("GET", "/v1/me/class-requests", nil, 200, &history)
+	if len(history) != 3 || history[0].Status != "rejected" {
+		t.Fatalf("my requests = %+v", history)
+	}
 }
