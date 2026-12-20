@@ -78,7 +78,7 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
     đầu từ 146). Đề TOEIC chỉ có Reading: DB dev chưa có đề nào như vậy, tạo thì cần tài khoản giáo viên, nên dòng chữ
     "có đồng hồ đếm giờ" mới chỉ có test `hasListening`. Mất mạng khi mở lại đề: chưa thử
   - **Chờ người dùng** (cần đăng nhập giáo viên, mật khẩu nằm trong `.env`): mở "Kết quả" của Test 3, thấy các lượt
-    của học viên thử (1 Thi thật đã nộp 0/198, 1 Ôn luyện Part 3 đang làm, 1 Ôn luyện Part 5 đã nộp 1/29), bấm vào
+    của học viên thử (1 Thi thật đã nộp 0/198, 1 Ôn luyện Part 3 đang làm, 1 Ôn luyện Part 5 đã nộp 1/29) — từ đợt kiểm tra 2026-12-20 có thêm vài lượt Thi thật và Ôn luyện Part 3 đang làm dở, bấm vào
     một lượt để xem bài làm
 
 ## Quản lý đề và nguồn đề (plan: docs/superpowers/plans/2026-12-20-exam-admin-and-sources.md)
@@ -90,7 +90,10 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] Q5 — Worker ghép nhóm và tạo bản nháp cho đề tự soạn (không chia Part, mặc định Grammar, Cơ bản)
 - [x] Q6 — Worker đọc đề tự soạn từ đầu đến cuối: mọi trang thuộc một đề, prompt không nhắc TOEIC, không chạy phần audio
 - [x] Q7 — Trang "Nhập đề từ file" có loại "Đề tự soạn"; duyệt bản nháp sửa được Kỹ năng, Trình độ, Thời gian
-  - `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`: đều qua; worker 161 test qua
+  - `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`: đều qua; worker 165 test qua
+  - Rà soát cả nhánh (agent code-reviewer) rồi sửa 5 lỗi, mỗi lỗi có test hỏng trước: đề tự soạn có trang lời thoại không
+    còn làm worker lỗi; đề quá 200 câu giờ báo "Đề quá 200 câu…" và bỏ phần quá; số câu in hai lần được báo; Thi thật
+    không nhảy sang nhóm chép từ Test khác có audio riêng; trang sửa đề báo lỗi khi không tải được đề
   - **Chạy thật** (tài khoản `[Dữ liệu mẫu] Học viên thử`, đề "Đề ETS 2023 – Test 3"): Thi thật phát audio chung từ
     đầu, không có nút "Nghe lại"; Ôn luyện Part 3 có "Nghe lại", bấm thì audio nhảy tới đoạn của nhóm. Không tràn ngang
     ở 390 và 1440px. Migration 00012 chạy lên, xuống, lên lại trên DB dev
