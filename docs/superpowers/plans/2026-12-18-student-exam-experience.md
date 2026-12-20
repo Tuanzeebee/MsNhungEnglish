@@ -1,7 +1,7 @@
 # Sinh viên làm đề sau khi cô duyệt — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Đề đã duyệt đến tay sinh viên với đúng số câu, hiện theo nhóm, không mất bài khi tải lại; cô xem được
 bảng điểm.
@@ -66,7 +66,7 @@ viện nào.
   `func (q FullQuestion) PrintedNumber() int32` (số đã lưu, không có thì `Position`).
 - Produces (web): `PublicQuestion.number`, `ReviewQuestion.number` luôn là số.
 
-- [ ] **Step 1: Test Validate.** Thêm `TestValidateNumbers` vào `parse_test.go`, dạng bảng, dùng đề 2 câu hợp lệ:
+- [x] **Step 1: Test Validate.** Thêm `TestValidateNumbers` vào `parse_test.go`, dạng bảng, dùng đề 2 câu hợp lệ:
 
 | Số hai câu | Lỗi mong đợi                                                                     |
 | ---------- | -------------------------------------------------------------------------------- |
@@ -76,30 +76,30 @@ viện nào.
 | 101, 101   | khoá `sections[0].questions[1]` = `Số câu 101 bị trùng.`                         |
 | 0, 201     | hai khoá, cùng nội dung `Số câu phải từ 1 đến 200.`                              |
 
-- [ ] **Step 2: Test tích hợp.** Tạo `student_test.go` với `TestQuestionNumbers`. Cô tạo đề TOEIC có một nhóm Part 7,
+- [x] **Step 2: Test tích hợp.** Tạo `student_test.go` với `TestQuestionNumbers`. Cô tạo đề TOEIC có một nhóm Part 7,
       gửi các câu theo thứ tự số `147, 149, 148`. Kiểm tra: `GET /v1/exams/{id}` trả `number` là `147, 148, 149` (đã
       sắp trong nhóm), `position` là `1, 2, 3`. Đề Grammar không gửi số thì `number` là `1, 2`, và
       `GET /v1/manage/exams/{id}` trả `number: null`. Kết quả sau khi nộp có cùng `number`.
-- [ ] **Step 3:** Chạy `cd apps/api && go test ./internal/exam ./internal/app -run 'TestValidateNumbers|TestQuestionNumbers'`
+- [x] **Step 3:** Chạy `cd apps/api && go test ./internal/exam ./internal/app -run 'TestValidateNumbers|TestQuestionNumbers'`
       (cần `TEST_DATABASE_URL` như `make test-api`). Expected: FAIL, không biên dịch được vì chưa có `Number`.
-- [ ] **Step 4: Migration.** Up: `ALTER TABLE questions ADD COLUMN number integer CHECK (number BETWEEN 1 AND 200);`
+- [x] **Step 4: Migration.** Up: `ALTER TABLE questions ADD COLUMN number integer CHECK (number BETWEEN 1 AND 200);`
       Down: `ALTER TABLE questions DROP COLUMN number;`. Thêm `number` vào `CreateQuestion`. Chạy `make migrate`,
       `make migrate-down && make migrate`, `make sqlc`. Expected: cả ba lượt đều thành công.
-- [ ] **Step 5: Go.** Thêm các trường ở Interfaces. `insertContent` sắp các câu trong một nhóm theo `Number` trước khi
+- [x] **Step 5: Go.** Thêm các trường ở Interfaces. `insertContent` sắp các câu trong một nhóm theo `Number` trước khi
       lưu, chỉ khi có số (không sắp trong `Normalize`, vì khoá lỗi `sections[i].questions[j]` phải khớp thứ tự web gửi).
-- [ ] **Step 6:** Sửa `docs/openapi.yaml` theo mục 3 của spec, chạy `make api-client`, rồi chạy lại lệnh ở Step 3.
+- [x] **Step 6:** Sửa `docs/openapi.yaml` theo mục 3 của spec, chạy `make api-client`, rồi chạy lại lệnh ở Step 3.
       Expected: PASS. Chạy thêm `go test ./...`: `TestRoutesMatchOpenAPI` vẫn PASS.
-- [ ] **Step 7: Worker, test trước.** Trong `test_draft.py`, câu 101 phải có `question["number"] == 101`. Trong
+- [x] **Step 7: Worker, test trước.** Trong `test_draft.py`, câu 101 phải có `question["number"] == 101`. Trong
       `test_assist.py`, `number` còn nguyên sau `run_fix`. Chạy `make test-worker`, Expected: FAIL ở `test_draft`. Thêm
       `"number": q.number` vào dict câu trong `build_draft`. Chạy lại, Expected: PASS.
-- [ ] **Step 8: Form của cô.** `toInput` trong `ExamAdmin.tsx` giữ `number`. Cả hai `QuestionEditor` hiện ô **"Số câu"**
+- [x] **Step 8: Form của cô.** `toInput` trong `ExamAdmin.tsx` giữ `number`. Cả hai `QuestionEditor` hiện ô **"Số câu"**
       (`type="number"`, 1–200) khi đề có ít nhất một câu mang số (bản nháp: kể cả số nằm trong `sources`), áp dụng cho cả câu mới thêm. `numberOf` trong `DraftReview.tsx`
       ưu tiên `question.number`.
-- [ ] **Step 9: Bản nháp cũ.** Thêm `TestPublishFillsNumbers` vào `import_test.go`: bản nháp có câu không mang `number` nhưng
+- [x] **Step 9: Bản nháp cũ.** Thêm `TestPublishFillsNumbers` vào `import_test.go`: bản nháp có câu không mang `number` nhưng
       `sources` (`kind = question`) có `number` 131 và 132 → đề tạo ra mang số 131, 132; câu đã có `number` thì không bị
       ghi đè; `sources` không có `number` nào → đề vẫn tạo được, đánh số theo vị trí. Chạy, Expected: FAIL. Trong `Publish`,
       trước `Validate`, chép `sources[].number` vào câu chưa có số theo `section` và `question`. Chạy lại, Expected: PASS.
-- [ ] **Step 10:** `make test-web`, `make lint`. Expected: exit 0. Commit:
+- [x] **Step 10:** `make test-web`, `make lint`. Expected: exit 0. Commit:
       `feat: keep the book's question numbers from import to result`
 
 ### Task 2: Sửa đề đã đăng: hoãn
@@ -137,23 +137,23 @@ ExamAttempt:
 - Produces (Go): `func (s *Service) ListForExam(ctx context.Context, examID int64) (ExamAttempts, error)`;
   `Result(ctx, viewerID, attemptID int64, staff bool)`.
 
-- [ ] **Step 1: Test** `TestTeacherSeesResults`: học viên A nộp Thi thật, B đang làm Ôn luyện Part 5, C quá hạn chưa nộp
+- [x] **Step 1: Test** `TestTeacherSeesResults`: học viên A nộp Thi thật, B đang làm Ôn luyện Part 5, C quá hạn chưa nộp
       (chỉnh `deadline_at` như trong `TestExamFlow`), cô tự làm một lượt. Kiểm tra:
   - danh sách có đúng 3 dòng, mới nhất trước, `status` đúng, không có lượt của cô, điểm của A khớp kết quả của A;
   - khách gọi → 401, học viên gọi → 403, đề không có → 404;
   - cô mở `GET /v1/attempts/{id}` của A → 200, `student_name` là tên A; A tự mở → `student_name` null; B mở → 404;
   - cô **nộp** hộ bài của B → 404 (quyền giáo viên chỉ áp cho việc xem).
-- [ ] **Step 2:** `go test ./internal/app -run TestTeacherSeesResults`. Expected: FAIL (404 route).
-- [ ] **Step 3: API.** Truy vấn `ListExamAttempts` nối `users`, lọc `u.role = 'student'`, sắp theo
+- [x] **Step 2:** `go test ./internal/app -run TestTeacherSeesResults`. Expected: FAIL (404 route).
+- [x] **Step 3: API.** Truy vấn `ListExamAttempts` nối `users`, lọc `u.role = 'student'`, sắp theo
       `a.started_at DESC, a.id DESC`, `LIMIT 500`. Thêm route, openapi, `make sqlc api-client`. Chạy lại Step 2, Expected: PASS; `go test ./...`
       PASS.
-- [ ] **Step 4: Web.** `ExamAdmin`: link **Kết quả** cạnh "Xem thử". Trang bảng điểm theo mục 2.7 của spec, dùng
+- [x] **Step 4: Web.** `ExamAdmin`: link **Kết quả** cạnh "Xem thử". Trang bảng điểm theo mục 2.7 của spec, dùng
       `formatDuration`, `scoreColor`, bảng cuộn ngang như `AttemptHistory`. Nhãn trạng thái: "Đã nộp", "Đang làm", "Không
       nộp". Rỗng thì ghi "Chưa có học viên nào làm đề này." `AttemptReview`: có `student_name` thì hiện "Bài làm của …",
       ẩn lời khen và hai nút Làm lại / Làm đề khác, thay bằng link "← Kết quả của đề" về `/quan-tri/ket-qua/{exam_id}`.
-- [ ] **Step 5: Chính sách bảo mật** (đọc skill `bct-compliance` trước). Sửa cuối câu ở dòng 24 thành: "lưu và hiển thị kết
+- [x] **Step 5: Chính sách bảo mật** (đọc skill `bct-compliance` trước). Sửa cuối câu ở dòng 24 thành: "lưu và hiển thị kết
       quả học tập của chính bạn; giáo viên của trung tâm xem được kết quả này để hướng dẫn bạn."
-- [ ] **Step 6:** `make test-web && make lint`, Expected: exit 0. Commit: `feat: show teachers who took an exam and their scores`
+- [x] **Step 6:** `make test-web && make lint`, Expected: exit 0. Commit: `feat: show teachers who took an exam and their scores`
 
 ### Task 4: Màn hình làm bài theo nhóm câu
 
@@ -174,7 +174,7 @@ export function screenOfSection(screens: Screen[], sectionId: number): number; /
 export function hasListening(sections: PublicExam['sections']): boolean; // có Part 1–4
 ```
 
-- [ ] **Step 1: Test.** `runner.check.ts` dùng `node:assert/strict` như `review.check.ts`:
+- [x] **Step 1: Test.** `runner.check.ts` dùng `node:assert/strict` như `review.check.ts`:
   - nhóm Part 7 có 3 câu → 1 màn hình 3 câu; Part 5 có 3 câu → 3 màn hình; Part 3 có 3 câu → 1 màn hình;
   - đề không có `part` (Grammar, 2 câu) → 2 màn hình;
   - `parts = [5]` chỉ còn màn hình của Part 5; nhóm không có câu nào thì bỏ;
@@ -182,11 +182,11 @@ export function hasListening(sections: PublicExam['sections']): boolean; // có 
 
   Thêm `node --no-warnings "apps/web/app/lam-bai/[id]/runner.check.ts"` vào `test-web`.
 
-- [ ] **Step 2:** `make test-web`. Expected: FAIL, không tìm thấy `screens.ts`.
-- [ ] **Step 3:** Viết `screens.ts` (chỉ `import type`, để node chạy thẳng). `make test-web`, Expected: PASS.
-- [ ] **Step 4: Tách component, chưa đổi hành vi.** Chuyển phần giới thiệu sang `ExamIntro`, thẻ câu hỏi sang
+- [x] **Step 2:** `make test-web`. Expected: FAIL, không tìm thấy `screens.ts`.
+- [x] **Step 3:** Viết `screens.ts` (chỉ `import type`, để node chạy thẳng). `make test-web`, Expected: PASS.
+- [x] **Step 4: Tách component, chưa đổi hành vi.** Chuyển phần giới thiệu sang `ExamIntro`, thẻ câu hỏi sang
       `QuestionCard` (`question, part, chosen, flagged, onChoose, onFlag`), bảng số sang `QuestionPalette`.
-- [ ] **Step 5: Hiện theo nhóm** như bảng 2.3 của spec:
+- [x] **Step 5: Hiện theo nhóm** như bảng 2.3 của spec:
   - `cur` là chỉ số màn hình. Mỗi câu có phần tử `id="q-{id}"`; bấm số thì đổi màn hình rồi `scrollIntoView`; chuyển
     màn hình bằng Trước / Tiếp thì về đầu trang;
   - tiêu đề câu là `Câu {number}`; bảng số dùng `number`, chia cụm theo Part, viền đậm cho mọi câu đang hiện; `role="radiogroup"`
@@ -194,13 +194,13 @@ export function hasListening(sections: PublicExam['sections']): boolean; // có 
   - Part 6–7 có bài đọc: khung rộng tối đa 1400px, từ `xl` là hai cột, cột bài đọc `sticky` và tự cuộn; màn hình khác giữ
     khung 1140px như cũ;
   - audio Thi thật tới nhóm nào thì nhảy tới `screenOfSection` của nhóm đó, vẫn chỉ nhảy khi đổi nhóm.
-- [ ] **Step 6: Ghi đúng loại đề.** `ToeicModePicker` nhận `listening: boolean`. Không có phần nghe: Thi thật ghi
+- [x] **Step 6: Ghi đúng loại đề.** `ToeicModePicker` nhận `listening: boolean`. Không có phần nghe: Thi thật ghi
       `{total} câu · {minutes} phút, có đồng hồ đếm giờ.`; Ôn luyện ghi `Không giới hạn giờ. Chọn Part muốn luyện:`.
       Trang không tìm thấy đề: nếu `GET /v1/me` trả 401 thì thêm "Nếu cô gửi link này cho bạn, hãy đăng nhập rồi mở lại."
       và nút Đăng nhập tới `/dang-nhap?next=/lam-bai/{id}`.
 - [ ] **Step 7: Trình duyệt** (Chrome, API giả lập bằng Playwright như các lần trước, dữ liệu tự viết) ở 390, 1280, 1440px,
       với đề đủ 7 Part và đề chỉ có Reading. Không tràn ngang, không lỗi console, bấm số 150 thì thấy đúng câu 150.
-- [ ] **Step 8:** `make test-web && make lint`, Expected: exit 0. Commit:
+- [x] **Step 8:** `make test-web && make lint`, Expected: exit 0. Commit:
       `feat(web): show each TOEIC question group on one screen with the book's numbers`
 
 ### Task 5: Tự lưu và làm tiếp
@@ -238,17 +238,17 @@ export function isExpired(p: Progress, now: number): boolean; // now > deadline 
 export function keepKnown(p: Progress, questionIds: Set<number>): Progress; // bỏ câu không còn trong đề
 ```
 
-- [ ] **Step 1: Test** trong `runner.check.ts` với store giả bằng `Map`:
+- [x] **Step 1: Test** trong `runner.check.ts` với store giả bằng `Map`:
   - lưu rồi đọc ra giống hệt; hai đề khác nhau không đè nhau;
   - JSON hỏng, `v: 2`, thiếu `answers`, hoặc `getItem` throw → `null`; `setItem` throw → `saveProgress` không throw;
   - `belongsTo` true với đúng `userId`, false với người khác;
   - `isExpired` false tại đúng `deadline + 120_000`, true sau đó 1 ms;
   - `keepKnown` bỏ câu trả lời và đánh dấu của câu lạ, giữ phần còn lại.
-- [ ] **Step 2:** `make test-web`. Expected: FAIL. Viết `progress.ts` với khoá `msnhung.attempt.{examId}`. Chạy lại, Expected:
+- [x] **Step 2:** `make test-web`. Expected: FAIL. Viết `progress.ts` với khoá `msnhung.attempt.{examId}`. Chạy lại, Expected:
       PASS.
-- [ ] **Step 3: Lưu.** Lưu khi `answers`, `flags`, `cur` đổi; vị trí audio lưu mỗi 5 giây trong nhịp đồng hồ sẵn có và khi
+- [x] **Step 3: Lưu.** Lưu khi `answers`, `flags`, `cur` đổi; vị trí audio lưu mỗi 5 giây trong nhịp đồng hồ sẵn có và khi
       `pagehide`. Xoá khi nộp xong, hoặc server trả `time_expired` / `exam_changed`. Mất mạng thì không xoá.
-- [ ] **Step 4: Làm tiếp.** Khi trang tải và có bài lưu, xét từ trên xuống:
+- [x] **Step 4: Làm tiếp.** Khi trang tải và có bài lưu, xét từ trên xuống:
 
 | Tình huống                                 | Kết quả                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------- |
@@ -262,9 +262,9 @@ Thẻ ghi `Đã làm {n}/{total} câu · còn {mm:ss}` (Ôn luyện không ghi g
 xoá bài lưu rồi hiện hai chế độ như thường. "Làm tiếp" phát audio từ `audioAt` ngay trong lần bấm đó để trình duyệt cho
 phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
 
-- [ ] **Step 5: Trình duyệt** (API giả lập): làm 3 câu, tải lại, Làm tiếp, 3 câu còn nguyên và đồng hồ không nhảy lên; từng
+- [x] **Step 5: Trình duyệt** (API giả lập): làm 3 câu, tải lại, Làm tiếp, 3 câu còn nguyên và đồng hồ không nhảy lên; từng
       dòng của bảng trên; chặn `localStorage` thì vẫn làm và nộp được.
-- [ ] **Step 6:** `make test-web && make lint`, Expected: exit 0. Commit: `feat(web): save answers while taking an exam and resume after a reload`
+- [x] **Step 6:** `make test-web && make lint`, Expected: exit 0. Commit: `feat(web): save answers while taking an exam and resume after a reload`
 
 ### Task 6: Lọc trang kết quả
 
@@ -272,11 +272,11 @@ phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
 
 - Modify: `apps/web/app/ket-qua/[id]/AttemptReview.tsx`
 
-- [ ] **Step 1: AttemptReview.** Hai nút bật/tắt `aria-pressed` "Tất cả ({total})" và "Chỉ câu sai ({wrong})"; ô chọn Part khi
+- [x] **Step 1: AttemptReview.** Hai nút bật/tắt `aria-pressed` "Tất cả ({total})" và "Chỉ câu sai ({wrong})"; ô chọn Part khi
       có từ 2 Part. Nhóm không còn câu nào sau khi lọc thì ẩn cả audio và bài đọc. Số câu dùng `number`. Lọc ra rỗng thì ghi
       "Không có câu nào sai trong phần này."
-- [ ] **Step 2: Trình duyệt** ở 390 và 1440px với bài 200 câu giả lập: lọc câu sai, lọc Part, kết hợp cả hai.
-- [ ] **Step 3:** `make test-web && make lint`, Expected: exit 0. Commit:
+- [x] **Step 2: Trình duyệt** ở 390 và 1440px với bài 200 câu giả lập: lọc câu sai, lọc Part, kết hợp cả hai.
+- [x] **Step 3:** `make test-web && make lint`, Expected: exit 0. Commit:
       `feat(web): filter the result page by wrong answers and part`
 
 ### Task 7: Chạy thật và tài liệu
@@ -285,8 +285,8 @@ phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
 
 - Modify: `docs/progress.md`
 
-- [ ] **Step 1:** `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`. Expected: tất cả exit 0.
-- [ ] **Step 2: Chạy thật trên dev stack, không giả lập API.** Đăng ký một học viên qua trang web, tên
+- [x] **Step 1:** `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`. Expected: tất cả exit 0.
+- [x] **Step 2: Chạy thật trên dev stack, không giả lập API.** Đăng ký một học viên qua trang web, tên
       `[Dữ liệu mẫu] Học viên thử` (tài khoản này ở lại DB dev). Mở đề Test 3 đã có:
   - Thi thật: audio phát, câu chuyển theo audio, tải lại trang rồi làm tiếp, nộp, xem kết quả, lọc câu sai;
   - Ôn luyện Part 3: nghe lại một nhóm.
@@ -295,5 +295,5 @@ phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
 - [ ] **Step 3: Phần của cô cần đăng nhập giáo viên**, mà mật khẩu nằm trong `.env` nên không đọc. Nhờ người dùng thử: mở Kết quả của đề Test 3, thấy lượt
       của học viên thử và bấm vào xem được bài. Ghi rõ trong báo cáo là phần này chờ người
       dùng.
-- [ ] **Step 4:** `docs/progress.md` thêm mục "Sinh viên làm đề" với S1–S6, ghi đúng phần nào đã chạy thật và phần nào mới giả
+- [x] **Step 4:** `docs/progress.md` thêm mục "Sinh viên làm đề" với S1–S6, ghi đúng phần nào đã chạy thật và phần nào mới giả
       lập. Commit: `docs: record the student exam experience work`

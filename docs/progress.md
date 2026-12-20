@@ -59,6 +59,27 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
 - [x] H5 — Nút "Xóa sách này" cho sách tải nhầm; chính sách bảo mật nói rõ giáo viên xem được kết quả
 - [x] H6 — Đo độc lập Test 4: 200/200 câu, không cờ, đáp án phần nghe khớp 100/100; 1/37 ảnh cắt bị mất dòng (ADR 0003)
+- [ ] H7 — Chạy thật ngày 20/12/2026 (dev stack, Chrome qua Playwright, không giả lập API). Còn chờ phần của cô
+  - `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`: đều qua. Test tích hợp `TestQuestionNumbers`,
+    `TestTeacherSeesResults`, `TestPublishFillsNumbers` chạy thật trên Postgres (không bị bỏ qua)
+  - **Đã chạy thật** với tài khoản `[Dữ liệu mẫu] Học viên thử` đăng ký qua trang web, đề "Đề ETS 2023 – Test 3":
+    - Thi thật: audio phát ngay khi bấm "Bắt đầu thi". Tua audio tới Part 3 thì màn hình nhảy sang nhóm câu 32–34
+    - Làm 3 câu rồi tải lại trang: thẻ "Bạn đang làm dở" hiện "Đã làm 3 câu · còn 119:47". Bấm "Làm tiếp" thì 3 câu
+      còn nguyên, đồng hồ không nhảy lên (119:48 → 119:44), audio phát tiếp từ chỗ cũ
+    - Bấm số 150 trên bảng số: thấy câu 150 cùng nhóm Part 7 với bài đọc ở cột bên. Không tràn ngang ở 390, 1280, 1440px
+    - Nộp bài: bài lưu trong trình duyệt bị xoá, mở lại đề không còn thẻ làm dở. Trang kết quả lọc "Chỉ câu sai" và
+      theo Part khớp bảng theo Part (Part 5: 29 câu, Part 7: 53 câu); bài Ôn luyện Part 5 đúng 1/29 thì lọc còn 28
+    - Ôn luyện Part 3: không có đồng hồ, mỗi màn hình một nhóm 3 câu, "Nghe lại" phát đoạn audio của nhóm
+    - Chặn `localStorage`: vẫn làm và nộp được, không có lỗi trên trang
+    - Thẻ làm tiếp trên đề Ngữ pháp (sửa bài lưu ngay trong trình duyệt): bài của tài khoản khác thì không hiện thẻ, không
+      xoá; bài của mình chưa nộp thì hiện thẻ; đã đăng xuất thì không hiện thẻ, không xoá, mời đăng nhập; quá hạn thì xoá
+      và báo "đã quá giờ nộp"; đã nộp thì xoá; "Bỏ, làm lại từ đầu" xoá rồi hiện nút bắt đầu
+  - **Chỉ kiểm bằng test:** số câu đúng sách. Test 3 có trước cột `number` nên hiện số theo vị trí (198 câu, Part 7 bắt
+    đầu từ 146). Đề TOEIC chỉ có Reading: DB dev chưa có đề nào như vậy, tạo thì cần tài khoản giáo viên, nên dòng chữ
+    "có đồng hồ đếm giờ" mới chỉ có test `hasListening`. Mất mạng khi mở lại đề: chưa thử
+  - **Chờ người dùng** (cần đăng nhập giáo viên, mật khẩu nằm trong `.env`): mở "Kết quả" của Test 3, thấy các lượt
+    của học viên thử (1 Thi thật đã nộp 0/198, 1 Ôn luyện Part 3 đang làm, 1 Ôn luyện Part 5 đã nộp 1/29), bấm vào
+    một lượt để xem bài làm
 
 ## Backlog — rà lại và làm sau
 
