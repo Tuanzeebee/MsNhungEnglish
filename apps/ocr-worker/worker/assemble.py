@@ -116,6 +116,55 @@ def groups(pages):
     return out
 
 
+
+def _merged(pages):
+    """{number: Question} and [(priority, page_key, Block)] of pages; a lower priority wins a number read twice."""
+    questions, blocks = {}, []
+    for p in sorted(pages, key=lambda p: p.priority):  # stable: keeps page order within a priority
+        for q in p.questions:
+            held = questions.get(q.number)
+            if held is None or (q.options and not held.options):  # a heading only names the question
+                questions[q.number] = Question(q.number, q.prompt, q.options, q.unclear, p.page_key, q.box)
+        for b in p.blocks:
+            blocks.append((p.priority, p.page_key, b))
+    return questions, blocks
+
+
+def custom_groups(pages):
+    """[Group] of a teacher's own exam (no parts): one question each, except questions sharing a passage
+    of two or more of them, which form one group with its text and crops. A picture goes to the group
+    holding its first number."""
+    questions, blocks = _merged(pages)
+    spans = _passage_spans_any([b for _, _, b in blocks])
+    by_span = {}
+    for n in sorted(questions):
+        first, last = next(((a, b) for a, b in spans if a <= n <= b), (n, n))
+        by_span.setdefault((first, last), Group(None, first, last, [], None)).questions.append(questions[n])
+    out = sorted(by_span.values(), key=lambda g: g.first)
+    for g in out:
+        texts = []
+        for _, key, b in blocks:
+            if b.box is None:
+                continue
+            if b.kind == "passage" and (b.first, b.last) == (g.first, g.last) and g.first < g.last:
+                g.images.append(Image(key, b.box, "passage"))
+                texts += [b.text] if b.text else []
+            elif b.kind == "picture" and g.first <= b.first <= g.last:
+                g.images.append(Image(key, b.box, "photo"))
+        g.passage = "\n\n".join(texts) if texts else None
+    return out
+
+
+def _passage_spans_any(blocks):
+    """Passage ranges of two or more questions, in reading order; one overlapping an earlier one is dropped."""
+    spans = []
+    for b in blocks:
+        r = (b.first, b.last)
+        if b.kind == "passage" and b.first < b.last and r not in spans and not any(a <= r[1] and r[0] <= c for a, c in spans):
+            spans.append(r)
+    return spans
+
+
 def transcripts(segments, groups):
     """{group.first: script} for listening groups; a segment goes to the group holding its first number."""
     out = {}
@@ -126,4 +175,4 @@ def transcripts(segments, groups):
     return out
 
 
-__all__ = ["Block", "Group", "Image", "PageQuestion", "PageRead", "Question", "groups", "part_of", "transcripts"]
+__all__ = ["Block", "Group", "Image", "PageQuestion", "PageRead", "Question", "custom_groups", "groups", "part_of", "transcripts"]

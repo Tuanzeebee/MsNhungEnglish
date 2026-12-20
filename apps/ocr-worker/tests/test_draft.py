@@ -82,3 +82,41 @@ def test_build_draft_flags_an_empty_option_slot():
     draft, flags = build(gs, {101: "B"})
     assert [o["is_correct"] for o in draft["exam"]["sections"][1]["questions"][0]["options"]] == [False, True, False, False]
     assert any(f["kind"] == "option_count" and "3 lựa chọn" in f["message"] for f in flags)
+
+
+# --- a teacher's own exam ---
+
+def own(numbers):
+    return [Group(part=None, first=n, last=n, questions=[q(n, f"Q{n}", ["a", "b", "c", "d"])], passage=None, images=[])
+            for n in numbers]
+
+
+def test_custom_draft_exam_fields():
+    draft, flags = build(own([1, 2, 4]), {1: "A", 2: "B", 4: "C"}, half="custom", book_title="[Dữ liệu mẫu] Đề tự soạn")
+    exam = draft["exam"]
+    assert exam["title"] == "[Dữ liệu mẫu] Đề tự soạn"
+    assert (exam["skill"], exam["level"], exam["minutes"], exam["visibility"]) == ("Grammar", "Cơ bản", 10, "members")
+    assert exam["audio_url"] is None
+    assert all(s.get("part") is None and s["transcript"] == "" for s in exam["sections"])
+    assert [s["questions"][0]["number"] for s in exam["sections"]] == [1, 2, 4]
+    assert [f["message"] for f in flags] == ["Không tách được câu 3."]
+
+
+def test_custom_draft_minutes_follow_the_count():
+    draft, _ = build(own(range(1, 31)), {}, half="custom")
+    assert draft["exam"]["minutes"] == 30
+    draft, _ = build(own(range(1, 401)), {}, half="custom")
+    assert draft["exam"]["minutes"] == 300
+
+
+def test_custom_draft_over_200_questions():
+    _, flags = build(own([1, 2, 201]), {1: "A", 2: "A", 201: "A"}, half="custom")
+    over = [f for f in flags if f["message"] == "Đề quá 200 câu, cô tách thành hai đề."]
+    assert len(over) == 1 and over[0]["path"] == ""
+
+
+def test_custom_draft_has_no_toeic_flags():
+    gs = own([1]) + [Group(part=None, first=2, last=3, questions=[q(2, "Look at the graphic", ["a", "b", "c", "d"]), q(3, "x", ["a", "b", "c", "d"])],
+                           passage="text", images=[])]
+    _, flags = build(gs, {1: "A", 2: "B", 3: "C"}, half="custom")
+    assert flags == []

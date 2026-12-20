@@ -109,3 +109,36 @@ def test_groups_a_picture_is_enough_for_a_listening_group():
     table = Block(68, 70, "passage", Box(1, 0, 0, 9, 9), "Stage 1 Framing")
     pages = [page("p1", [pq(68), pq(69, "Look at the graphic. Which?"), pq(70)], [picture]), page("p2", [], [table], priority=1)]
     assert [i.page_key for i in assemble.groups(pages)[-1].images] == ["p1"]
+
+
+# --- a teacher's own exam: no TOEIC numbering ---
+
+def test_custom_groups_one_question_each():
+    groups = assemble.custom_groups([page("p", [pq(1), pq(2), pq(3)])])
+    assert spans(groups) == [(None, 1, 1, [1]), (None, 2, 2, [2]), (None, 3, 3, [3])]
+    assert all(g.passage is None and g.images == [] for g in groups)
+
+
+def test_custom_groups_passage_joins_its_questions():
+    blocks = [Block(4, 6, "passage", Box(0, 1, 1, 10, 10), "Read the text.")]
+    groups = assemble.custom_groups([page("p", [pq(n) for n in range(3, 8)], blocks)])
+    assert spans(groups) == [(None, 3, 3, [3]), (None, 4, 6, [4, 5, 6]), (None, 7, 7, [7])]
+    assert groups[1].passage == "Read the text."
+    assert [(i.page_key, i.kind) for i in groups[1].images] == [("p", "passage")]
+
+
+def test_custom_groups_picture_goes_to_its_first_question():
+    blocks = [Block(2, 2, "picture", Box(0, 5, 5, 50, 50), "")]
+    groups = assemble.custom_groups([page("p", [pq(1), pq(2)], blocks)])
+    assert groups[0].images == [] and [i.kind for i in groups[1].images] == ["photo"]
+
+
+def test_custom_groups_single_question_passage_stays_alone():
+    blocks = [Block(2, 2, "passage", Box(0, 1, 1, 10, 10), "Short text")]
+    groups = assemble.custom_groups([page("p", [pq(1), pq(2), pq(3)], blocks)])
+    assert spans(groups) == [(None, 1, 1, [1]), (None, 2, 2, [2]), (None, 3, 3, [3])]
+
+
+def test_custom_groups_keeps_the_read_with_options():
+    groups = assemble.custom_groups([page("a", [pq(1, "heading", options=())]), page("b", [pq(1, "real")])])
+    assert [q.prompt for g in groups for q in g.questions] == ["real"]

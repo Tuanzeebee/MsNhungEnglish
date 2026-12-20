@@ -12,9 +12,15 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
     """groups: assemble.Group list (images carry their stored url); answers: {n: letter};
     transcripts: {group.first: text}; missing: Vietnamese missing-file messages;
     answer_flags: merge_answers flags ({number, kind, message}); pages: S3 keys of every page scan;
-    half: "listening" / "reading" when groups hold only that half of the test."""
+    half: "listening" / "reading" when groups hold only that half of the test; "custom" for a teacher's own
+    exam (no parts, numbered from 1, titled after the upload)."""
     flags, sources, sections = [], [], []
-    first_question, last_question, minutes = HALVES[half]
+    custom = half == "custom"
+    if custom:
+        n = max((q.number for g in groups for q in g.questions), default=0)
+        first_question, last_question, minutes = 1, n, min(300, max(10, sum(len(g.questions) for g in groups)))
+    else:
+        first_question, last_question, minutes = HALVES[half]
     seen = set()
     where = {}  # question number -> path
 
@@ -25,11 +31,11 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
             flags.append({"path": path, "kind": kind, "message": message})
 
     for si, g in enumerate(groups):
-        listening = g.part <= 4
+        listening = g.part is not None and g.part <= 4
         images = [i for i in g.images if i.url]
         section = {
             "part": g.part,
-            "passage": g.passage if g.part in (6, 7) else None,
+            "passage": g.passage if custom or g.part in (6, 7) else None,
             "image_urls": [i.url for i in images],
             "transcript": transcripts.get(g.first, "") if listening else "",
             "questions": [],
@@ -71,13 +77,15 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
     for n in range(first_question, last_question + 1):
         if n not in where:
             flag("", "missing_question", f"Không tách được câu {n}.")
+    if custom and last_question > 200:
+        flag("", "missing_question", "Đề quá 200 câu, cô tách thành hai đề.")
     for message in missing:
         flag("", "missing_file", message)
 
     exam = {
-        "title": f"{book_title} – Test {test_no}" + (f" ({half.capitalize()})" if half else ""),
-        "skill": "TOEIC",
-        "level": "Trung cấp",
+        "title": book_title if custom else f"{book_title} – Test {test_no}" + (f" ({half.capitalize()})" if half else ""),
+        "skill": "Grammar" if custom else "TOEIC",
+        "level": "Cơ bản" if custom else "Trung cấp",
         "minutes": minutes,
         "cover": "blue",
         "visibility": "members",
