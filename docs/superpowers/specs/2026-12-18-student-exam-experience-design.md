@@ -1,19 +1,19 @@
 # Thiết kế: Sinh viên làm đề sau khi cô duyệt
 
-Ngày: 2026-12-18 · Trạng thái: chờ duyệt · Phạm vi: web + API (app mobile làm sau)
+Ngày: 2026-12-18 · Trạng thái: đã duyệt 2026-12-20, trừ phần hoãn ở mục 6 · Phạm vi: web + API (app mobile làm sau)
 
 ## 1. Mục tiêu
 
 Cô duyệt xong một đề nhập từ sách và bấm "Tạo đề". Từ lúc đó:
 
 - sinh viên làm đề mà không mất bài, không lạc số câu, đọc được bài đọc cạnh câu hỏi;
-- cô sửa được đáp án sai sau khi đăng mà không làm hỏng bài của sinh viên;
+- nộp bài xong, sinh viên thấy ngay câu nào đúng, câu nào sai theo file đáp án của cô;
 - cô xem được ai đã làm và được mấy điểm.
 
 Luồng hiện có (Phòng thi → chọn Thi thật / Ôn luyện → làm bài → kết quả theo Part) giữ nguyên. Đây là bản vá các chỗ
 thiếu, không làm lại giao diện.
 
-## 2. Bảy thay đổi
+## 2. Các thay đổi
 
 ### 2.1 Không mất bài khi tải lại trang
 
@@ -44,24 +44,12 @@ thiếu, không làm lại giao diện.
 
 - Nút Trước / Tiếp chuyển cả nhóm. Bảng số câu chia theo Part, bấm số nào thì cuộn tới câu đó.
 
-### 2.4 Sửa đề đã đăng
-
-- Lưu đề thì **cập nhật tại chỗ**: câu và lựa chọn cũ giữ mã, chỉ thêm hoặc xoá phần cô thêm hoặc xoá.
-- Cô đổi đáp án đúng thì **mọi bài đã nộp được chấm lại ngay**, điểm đổi theo.
-- Xoá một câu thì câu đó không còn tính trong bài đã nộp (200 câu thành 199).
-- Thêm một câu thì bài đã nộp giữ nguyên tổng cũ, câu mới không bị tính là bỏ trống.
-- Người đang làm dở nộp được bình thường, chấm theo đáp án mới nhất. Câu đã bị xoá thì bỏ qua.
-- Chỉ khi **không câu trả lời nào** còn thuộc đề mới báo "Đề vừa được giáo viên cập nhật".
-- Bài nộp trước thay đổi này mà đã mất phần từng câu thì giữ điểm, kèm dòng "Đề đã được thay nên không còn phần xem
-  lại từng câu".
+### 2.4 Sửa đề đã đăng: hoãn (mục 6)
 
 ### 2.5 Trang kết quả
 
 - Có lọc **Tất cả / Chỉ câu sai** (câu bỏ trống là câu sai) và lọc theo Part.
-- Đề mới nhập chưa có lời giải. Khi cô bấm "Tạo đề" mà còn câu chưa có lời giải, trang báo số câu thiếu và hỏi có đăng
-  luôn không. Nút "Dịch lời giải" đổi tên thành **"AI viết lời giải"** cho đúng việc nó làm.
-- Trang tổng quan sách có dòng nhắc tương tự cạnh nút "Đăng tất cả đề đã sạch".
-- Không tự chạy AI viết lời giải, vì tốn tiền OpenAI và cô cần duyệt.
+- Mỗi câu ghi đáp án đúng và đáp án sinh viên đã chọn, như hiện tại. Lời giải từng câu: hoãn (mục 6).
 
 ### 2.6 Ghi đúng loại đề
 
@@ -86,20 +74,15 @@ thiếu, không làm lại giao diện.
 | Chỗ                                      | Thay đổi                                                                            |
 | ---------------------------------------- | ----------------------------------------------------------------------------------- |
 | Migration `00011_question_number.sql`    | `questions.number integer NULL CHECK (number BETWEEN 1 AND 200)`                    |
-| `QuestionInput`                          | thêm `id` (chỉ dùng khi sửa) và `number`, đều không bắt buộc                        |
-| `SectionInput`, `OptionInput`            | thêm `id`, không bắt buộc                                                           |
+| `QuestionInput`                          | thêm `number`, không bắt buộc                                                       |
 | `PublicQuestion`, `ReviewQuestion`       | thêm `number`, luôn có (không lưu số thì lấy `position`)                            |
 | `FullQuestion`                           | thêm `number`, có thể null                                                          |
-| `PUT /v1/exams/{id}`                     | cập nhật theo `id`; `id` không thuộc đề → 409 `exam_changed`                        |
 | `GET /v1/manage/exams/{id}/attempts` mới | `{exam_title, attempts: [...]}`, chỉ giáo viên                                      |
 | `GET /v1/attempts/{id}`                  | giáo viên xem được bài của học viên; thêm `student_name` (null khi là bài của mình) |
 
-Không gửi `id` nào khi `PUT` thì kết quả như hiện tại: thay toàn bộ nội dung.
-
 ## 4. Kiểm thử
 
-- **Go (DB thật):** số câu; sửa tại chỗ giữ mã; chấm lại khi đổi đáp án, xoá câu, thêm câu; người đang làm nộp sau khi
-  sửa; phân quyền bảng điểm.
+- **Go (DB thật):** số câu; phân quyền và nội dung bảng điểm.
 - **Python:** bản nháp có `number`, và `number` còn nguyên sau khi AI sửa câu.
 - **Web:** phần logic thuần (chia màn hình, lưu và khôi phục bài) test bằng node; trình duyệt thật ở 390, 1280 và
   1440px.
@@ -110,3 +93,12 @@ Không gửi `id` nào khi `PUT` thì kết quả như hiện tại: thay toàn 
 - Đề TOEIC trên app mobile, quy đổi điểm 5–990.
 - Lưu bài lên server để đổi máy làm tiếp.
 - Lớp học, giao đề theo lớp, thống kê câu nào nhiều người sai, xuất Excel.
+
+## 6. Hoãn theo quyết định ngày 2026-12-20
+
+Cô đã có sẵn file đáp án, nên hai phần này để sau:
+
+- **Sửa đề đã đăng tại chỗ và chấm lại.** Cho tới khi làm: lưu lại một đề đã đăng vẫn xoá rồi tạo lại câu hỏi. Người
+  đang làm không nộp được (`exam_changed`), bài đã nộp giữ điểm nhưng mất phần xem lại từng câu. Cần sửa đáp án thì sửa
+  **trước khi** tạo đề.
+- **AI viết lời giải** tự động và phần nhắc khi đề chưa có lời giải. Nút "Dịch lời giải" giữ như cũ.

@@ -3,11 +3,10 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Đề đã duyệt đến tay sinh viên với đúng số câu, hiện theo nhóm, không mất bài khi tải lại; cô sửa được đề đã
-đăng và xem được bảng điểm.
+**Goal:** Đề đã duyệt đến tay sinh viên với đúng số câu, hiện theo nhóm, không mất bài khi tải lại; cô xem được
+bảng điểm.
 
-**Architecture:** Server vẫn là nơi quyết định giờ và điểm. `exam.Update` chuyển từ xoá-tạo-lại sang cập nhật theo `id`
-rồi chấm lại bài đã nộp trong cùng transaction. Phần web tách logic thuần (chia màn hình, lưu bài) ra hai file có test,
+**Architecture:** Server vẫn là nơi quyết định giờ và điểm. Phần web tách logic thuần (chia màn hình, lưu bài) ra hai file có test,
 `ExamRunner` chỉ còn giữ trạng thái.
 
 **Tech Stack:** Go chi + pgx + sqlc + goose, Next.js 16 + React 19 + Tailwind v4, Python 3.12 (worker). Không thêm thư
@@ -29,19 +28,16 @@ viện nào.
 
 ## Review Focus
 
-1. Cả lớp nộp cùng lúc khi hết giờ: nộp bài không được giữ một kết nối DB rồi chờ thêm kết nối thứ hai (Task 2).
-2. Cô lưu đề đúng lúc sinh viên nộp: điểm phải theo đáp án mới nhất, không bị chấm bằng đáp án cũ (Task 2).
-3. Cô bấm Lưu hai lần sau khi thêm câu: câu mới không bị xoá rồi tạo lại (Task 2).
-4. Máy dùng chung: học viên B hoặc cô mở đề mà học viên A làm dở, không ai thấy thẻ "làm tiếp" của A (Task 5).
-5. `localStorage` bị chặn hoặc chứa dữ liệu hỏng: vẫn làm bài được, chỉ là không lưu (Task 5).
+1. Máy dùng chung: học viên B hoặc cô mở đề mà học viên A làm dở, không ai thấy thẻ "làm tiếp" của A (Task 5).
+2. `localStorage` bị chặn hoặc chứa dữ liệu hỏng: vẫn làm bài được, chỉ là không lưu (Task 5).
 
 ## Cấu trúc file
 
 | File                                                                           | Việc                                           |
 | ------------------------------------------------------------------------------ | ---------------------------------------------- |
 | `apps/api/db/migrations/00011_question_number.sql` (mới)                       | Cột `questions.number`                         |
-| `apps/api/internal/exam/{types,service,handler}.go`                            | Số câu, cập nhật theo `id`, chấm lại           |
-| `apps/api/internal/attempt/{service,handler}.go`                               | Nộp bài có khoá, bảng điểm, giáo viên xem bài  |
+| `apps/api/internal/exam/{types,service,handler}.go`                            | Số câu                                         |
+| `apps/api/internal/attempt/{service,handler}.go`                               | Bảng điểm, giáo viên xem bài                   |
 | `apps/api/internal/app/student_test.go` (mới)                                  | Test tích hợp của Task 1–3                     |
 | `apps/ocr-worker/worker/draft.py`                                              | Ghi `number` vào câu                           |
 | `apps/web/app/lam-bai/[id]/screens.ts` (mới)                                   | Chia đề thành màn hình (hàm thuần)             |
@@ -106,82 +102,9 @@ viện nào.
 - [ ] **Step 10:** `make test-web`, `make lint`. Expected: exit 0. Commit:
       `feat: keep the book's question numbers from import to result`
 
-### Task 2: Sửa đề đã đăng mà không hỏng bài của sinh viên
+### Task 2: Sửa đề đã đăng: hoãn
 
-**Files:**
-
-- Modify: `apps/api/db/queries/{exams,attempts}.sql`, `apps/api/internal/exam/{types,service,handler}.go`,
-  `apps/api/internal/attempt/service.go`, `docs/openapi.yaml`, `apps/web/app/quan-tri/ExamAdmin.tsx`,
-  `apps/web/app/ket-qua/[id]/AttemptReview.tsx`
-- Test: `apps/api/internal/app/student_test.go`
-
-**Interfaces:**
-
-- Consumes: `Number` từ Task 1.
-- Produces (Go): `ID *int64` (`json:"id,omitempty"`) trên `SectionInput`, `QuestionInput`, `OptionInput`;
-  `exam.ErrStale`; `func (s *Service) GetTx(ctx context.Context, tx pgx.Tx, id int64) (FullExam, error)` (`Get` và
-  `GetTx` dùng chung một hàm đọc nhận `*store.Queries`).
-
-- [ ] **Step 1: Test.** Thêm `TestEditPublishedExam`. Đề TOEIC 3 câu (Part 5) có số 101–103. Học viên 1 nộp: câu 101
-      đúng, 102 sai (chọn B), 103 bỏ trống, được 1/3. Học viên 2 bắt đầu nhưng chưa nộp. Lấy đề đầy đủ qua
-      `/v1/manage/exams/{id}` rồi `PUT` lại kèm `id`, kiểm tra lần lượt:
-
-  1. Chỉ sửa chữ câu 101: mọi `id` của nhóm, câu, lựa chọn không đổi; học viên 1 vẫn 1/3 và `chosen_option_id` còn
-     nguyên.
-  2. Đổi đáp án đúng câu 102 thành B: học viên 1 thành 2/3, cả ở `/v1/me/attempts` lẫn trang kết quả.
-  3. Đổi chỗ câu 101 và 102 (đổi cả `number`): `PUT` trả 200, `id` không đổi, không vướng `UNIQUE (exam_id, position)`.
-  4. Thêm câu 104 không có `id`: học viên 1 vẫn 2/3 và kết quả chỉ có 3 câu. `PUT` lại với `id` vừa nhận về: `id` câu 104
-     không đổi.
-  5. Xoá câu 103: học viên 1 thành 2/2. Học viên 2 nộp kèm câu trả lời cho câu 103 đã xoá: 200, `total` là 3.
-  6. `PUT` với `id` câu của đề khác, hoặc một `id` gửi hai lần: 409 `exam_changed`, nội dung đề không đổi.
-
-- [ ] **Step 2: Test chạy song song.** Thêm `TestSubmitWhileEditing`: mở transaction giữ khoá dòng đề
-      (`SELECT … FROM exams WHERE id = $1 FOR UPDATE`), gọi nộp bài trong goroutine, đổi đáp án đúng trong transaction đó
-      rồi commit. Điểm trả về phải theo đáp án mới.
-      Thêm `TestManySubmitsSmallPool`: pool `MaxConns = 2`, 10 học viên nộp cùng lúc, tất cả trả 200 trong 10 giây.
-- [ ] **Step 3:** `go test ./internal/app -run 'TestEditPublishedExam|TestSubmitWhileEditing|TestManySubmitsSmallPool'`.
-      Expected: hai test đầu FAIL. `TestManySubmitsSmallPool` PASS ngay từ đầu: nó chốt rằng khoá thêm ở Step 5 không
-      gây kẹt.
-- [ ] **Step 4: `exam.Update`.** Trong một transaction, theo thứ tự:
-  1. `UpdateExam` (khoá dòng đề).
-  2. Dời chỗ tạm để không vướng UNIQUE và `options_one_correct_idx`: `position = -position` cho nhóm, câu, lựa chọn của
-     đề; `is_correct = false` cho mọi lựa chọn.
-  3. Xoá câu và lựa chọn của đề không có trong danh sách `id` gửi lên. Nhóm bị bỏ thì xoá **sau** bước 4, vì xoá nhóm
-     kéo theo cả câu vừa được chuyển sang nhóm khác.
-  4. Phần có `id` thì `UPDATE … WHERE id = $1` kèm điều kiện thuộc đúng đề / đúng câu; 0 dòng → `ErrStale`. Phần không
-     có `id` thì tạo mới như `insertContent`.
-  5. Chấm lại:
-
-```sql
--- name: RegradeAnswers :exec
-UPDATE attempt_answers aa
-SET is_correct = COALESCE((SELECT o.is_correct FROM options o WHERE o.id = aa.option_id), false)
-FROM attempts a
-WHERE a.id = aa.attempt_id AND a.exam_id = $1;
-
--- name: RegradeAttempts :exec
-UPDATE attempts a SET correct = s.correct, total = s.total
-FROM (
-    SELECT aa.attempt_id, count(*) FILTER (WHERE aa.is_correct)::int AS correct, count(*)::int AS total
-    FROM attempt_answers aa JOIN attempts x ON x.id = aa.attempt_id
-    WHERE x.exam_id = $1 GROUP BY aa.attempt_id
-) s
-WHERE a.id = s.attempt_id;
-```
-
-`id` lặp trong input → `ErrStale`. Handler đổi `ErrStale` thành 409 `exam_changed`, "Đề đã được sửa ở nơi khác. Vui
-lòng tải lại trang rồi sửa lại." Thêm response 409 cho `PUT` trong openapi. `Create` bỏ qua mọi `id`.
-
-- [ ] **Step 5: `attempt.Submit`.** Chuyển việc đọc đề và chấm vào trong transaction: khoá dòng đề bằng
-      `SELECT id FROM exams WHERE id = $1 FOR SHARE`, rồi `exams.GetTx(ctx, tx, …)`. Không gọi `s.q` hay `s.exams.Get` khi transaction đang mở. Câu trả lời
-      có `question_id` lạ thì bỏ qua; gửi ít nhất một câu mà không câu nào thuộc đề → `ErrExamChanged`.
-- [ ] **Step 6: `attempt.Result`.** Chỉ đưa vào `sections` và `part_scores` những câu có dòng trong `attempt_answers`; nhóm
-      không còn câu nào thì bỏ.
-- [ ] **Step 7:** `cd apps/api && go test ./...`. Expected: PASS, gồm cả `TestExamFlow` và `TestToeicFlow` không sửa gì.
-- [ ] **Step 8: Web.** `toInput` giữ `id` của nhóm, câu, lựa chọn. Sau khi lưu thành công gọi `setForm(toInput(data))`.
-      `AttemptReview`: `sections` rỗng thì hiện "Đề đã được thay nên không còn phần xem lại từng câu." Chạy
-      `make api-client && make test-web && make lint`, Expected: exit 0.
-- [ ] **Step 9:** Commit: `feat: edit a published exam in place and regrade submitted attempts`
+Hoãn theo mục 6 của spec. Bản chi tiết còn trong git ở commit `3b5c1bb`.
 
 ### Task 3: Bảng điểm cho cô
 
@@ -343,37 +266,24 @@ phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
       dòng của bảng trên; chặn `localStorage` thì vẫn làm và nộp được.
 - [ ] **Step 6:** `make test-web && make lint`, Expected: exit 0. Commit: `feat(web): save answers while taking an exam and resume after a reload`
 
-### Task 6: Trang kết quả và nhắc lời giải
+### Task 6: Lọc trang kết quả
 
 **Files:**
 
-- Modify: `apps/web/app/ket-qua/[id]/AttemptReview.tsx`, `apps/web/app/quan-tri/nhap-de/ban-nhap/[id]/{DraftReview.tsx,review.ts,review.check.ts}`,
-  `apps/web/app/quan-tri/nhap-de/[id]/BookOverview.tsx`, `docs/ocr-worker.md`
+- Modify: `apps/web/app/ket-qua/[id]/AttemptReview.tsx`
 
-**Interfaces:**
-
-- Produces: `export function missingExplanations(content: Content): number` trong `review.ts` (câu có `explanation` rỗng
-  sau khi trim).
-
-- [ ] **Step 1: Test** trong `review.check.ts`: đề 3 câu, lời giải `'x'`, `''`, `'  '` → 2. `make test-web`, Expected: FAIL. Viết
-      hàm, chạy lại, Expected: PASS.
-- [ ] **Step 2: DraftReview.** Nút đổi tên thành "AI viết lời giải". `publish()` gộp hai cảnh báo vào một hộp xác nhận, chỉ
-      hiện dòng có số lớn hơn 0: `Còn {n} chỗ chưa kiểm tra.` và `{m} câu chưa có lời giải, học viên sẽ chỉ thấy đáp án
-đúng. Sau khi tạo đề thì không dùng được nút "AI viết lời giải" cho đề này nữa.`, kết thúc bằng `Vẫn tạo đề?`
-- [ ] **Step 3: BookOverview.** Dưới nút đăng tất cả thêm dòng: "Đề chưa có lời giải thì học viên chỉ thấy đáp án đúng. Mở
-      từng đề để tạo lời giải trước khi đăng."
-- [ ] **Step 4: AttemptReview.** Hai nút bật/tắt `aria-pressed` "Tất cả ({total})" và "Chỉ câu sai ({wrong})"; ô chọn Part khi
+- [ ] **Step 1: AttemptReview.** Hai nút bật/tắt `aria-pressed` "Tất cả ({total})" và "Chỉ câu sai ({wrong})"; ô chọn Part khi
       có từ 2 Part. Nhóm không còn câu nào sau khi lọc thì ẩn cả audio và bài đọc. Số câu dùng `number`. Lọc ra rỗng thì ghi
       "Không có câu nào sai trong phần này."
-- [ ] **Step 5: Trình duyệt** ở 390 và 1440px với bài 200 câu giả lập: lọc câu sai, lọc Part, kết hợp cả hai.
-- [ ] **Step 6:** `make test-web && make lint`, Expected: exit 0. Commit:
-      `feat(web): filter the result page and warn about missing explanations`
+- [ ] **Step 2: Trình duyệt** ở 390 và 1440px với bài 200 câu giả lập: lọc câu sai, lọc Part, kết hợp cả hai.
+- [ ] **Step 3:** `make test-web && make lint`, Expected: exit 0. Commit:
+      `feat(web): filter the result page by wrong answers and part`
 
 ### Task 7: Chạy thật và tài liệu
 
 **Files:**
 
-- Modify: `docs/progress.md`, `docs/architecture.md`
+- Modify: `docs/progress.md`
 
 - [ ] **Step 1:** `make test`, `make lint`, `pnpm format:check`, `pnpm --filter web build`. Expected: tất cả exit 0.
 - [ ] **Step 2: Chạy thật trên dev stack, không giả lập API.** Đăng ký một học viên qua trang web, tên
@@ -382,8 +292,8 @@ phát. Còn trong hạn 2 phút chờ thì vào bài và tự nộp.
   - Ôn luyện Part 3: nghe lại một nhóm.
   - Đề Test 3 có trước cột `number` nên không cho thấy số câu đúng sách. Báo cáo phải ghi phần số câu mới kiểm chứng bằng
     test và API giả lập.
-- [ ] **Step 3: Phần của cô cần đăng nhập giáo viên**, mà mật khẩu nằm trong `.env` nên không đọc. Nhờ người dùng thử: mở Kết
-      quả của đề Test 3, sửa đáp án một câu, xem điểm của học viên thử đổi theo. Ghi rõ trong báo cáo là phần này chờ người
+- [ ] **Step 3: Phần của cô cần đăng nhập giáo viên**, mà mật khẩu nằm trong `.env` nên không đọc. Nhờ người dùng thử: mở Kết quả của đề Test 3, thấy lượt
+      của học viên thử và bấm vào xem được bài. Ghi rõ trong báo cáo là phần này chờ người
       dùng.
 - [ ] **Step 4:** `docs/progress.md` thêm mục "Sinh viên làm đề" với S1–S6, ghi đúng phần nào đã chạy thật và phần nào mới giả
-      lập. `docs/architecture.md`: sửa đề tại chỗ và chấm lại. Commit: `docs: record the student exam experience work`
+      lập. Commit: `docs: record the student exam experience work`
