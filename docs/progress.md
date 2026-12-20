@@ -109,6 +109,14 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
     và Part 3 của một Test khác, đăng, mở bằng tài khoản học viên thử và nghe được nhóm Part 3; (3) nếu đồng ý tốn lượt
     AI: tải một PDF đề tự soạn, duyệt, đăng; (4) nếu có: tải một sách TOEIC NXB khác
 
+## Từ vựng theo lớp (spec: docs/superpowers/specs/2026-12-20-class-vocab-design.md)
+
+- [ ] L1 — Kho từ: migration, dán bảng/CSV để nhập, kho lớp không hiện ở /tu-vung, script chuyển `từ vựng.pdf` (chờ đồng ý chi phí AI)
+- [ ] L2 — Lớp và học sinh trong lớp
+- [ ] L3 — Màn hình kiểm tra trên lớp: mốc tiến độ, học bù, sửa mốc
+- [ ] L4 — Trang học sinh "Lớp của tôi"
+- [ ] L5 — Xin học ghép 1 buổi / chuyển lớp, cô duyệt
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")
@@ -116,5 +124,4 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [ ] Quy đổi điểm TOEIC (5–990) theo bảng trong sách; tạm thời chỉ hiện số câu đúng (không bịa số liệu)
 - [ ] App mobile: giao diện đề TOEIC (2 chế độ, audio, ảnh) — làm sau khi web ổn
 - [ ] Chặn tua audio chế độ Thi thật: hiện chỉ chặn ở giao diện, chấp nhận vì là luyện thi
-- [ ] Phần C — Lớp học + kiểm tra từ vựng theo buổi (spec riêng)
 - [ ] Phần B — Từ vựng từ PDF + kiểm tra cuối buổi + bảng xếp hạng tuần (spec riêng)
