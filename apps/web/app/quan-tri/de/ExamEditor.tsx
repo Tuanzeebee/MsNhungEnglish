@@ -1,0 +1,267 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { errorMessage } from '@msnhung/api-client';
+import { browserApi, type Schemas } from '@/lib/api';
+import {
+  blankExam,
+  blankQuestion,
+  COVERS,
+  input,
+  LEVELS,
+  SKILLS,
+  toInput,
+  toPayload,
+  type ExamInput,
+  type QuestionInput,
+  type SectionInput,
+} from './form';
+import { SectionEditor } from './SectionEditor';
+
+type Msg = { ok: boolean; text: string; details?: string[] };
+
+/**
+ * Create (id null) or edit one exam (-1: the URL held no exam id). Next keeps a page you leave alive but
+ * hidden, state included: a new key per visit makes "Tạo đề mới" open an empty form, not the last one.
+ */
+export function ExamEditor({ id }: { id: number | null }) {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => () => setVisit((v) => v + 1), []);
+  return <Editor key={visit} id={id} />;
+}
+
+function Editor({ id }: { id: number | null }) {
+  const [examId, setExamId] = useState(id);
+  const [form, setForm] = useState<ExamInput>(blankExam);
+  const [state, setState] = useState<'loading' | 'ready' | 'missing'>(
+    id === null ? 'ready' : id > 0 ? 'loading' : 'missing', // -1: not a number in the URL
+  );
+  const [msg, setMsg] = useState<Msg | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (id === null || id <= 0) return;
+    browserApi
+      .GET('/v1/manage/exams/{id}', { params: { path: { id } } })
+      .then(({ data, response }) => {
+        if (data) {
+          setForm(toInput(data));
+          setState('ready');
+        } else if (response.status === 404) setState('missing');
+        else setMsg({ ok: false, text: 'Không tải được đề, vui lòng tải lại trang.' });
+      })
+      .catch(() => setMsg({ ok: false, text: 'Không tải được đề, vui lòng tải lại trang.' }));
+  }, [id]);
+
+  const set = (patch: Partial<ExamInput>) => setForm((f) => ({ ...f, ...patch }));
+  const setSection = (si: number, patch: Partial<SectionInput>) =>
+    setForm((f) => ({
+      ...f,
+      sections: f.sections.map((s, i) => (i === si ? { ...s, ...patch } : s)),
+    }));
+  const setQuestion = (si: number, qi: number, q: QuestionInput | null) =>
+    setForm((f) => ({
+      ...f,
+      sections: f.sections.map((s, i) =>
+        i !== si
+          ? s
+          : {
+              ...s,
+              questions: !q
+                ? s.questions.filter((_, j) => j !== qi)
+                : qi >= s.questions.length
+                  ? [...s.questions, q]
+                  : s.questions.map((x, j) => (j === qi ? q : x)),
+            },
+      ),
+    }));
+  const questionCount = form.sections.reduce((n, s) => n + s.questions.length, 0);
+
+  async function save() {
+    setSaving(true);
+    setMsg(null);
+    const body = toPayload(form);
+    const { data, error } = examId
+      ? await browserApi.PUT('/v1/exams/{id}', { params: { path: { id: examId } }, body })
+      : await browserApi.POST('/v1/exams', { body });
+    setSaving(false);
+    if (error)
+      return setMsg({
+        ok: false,
+        text: errorMessage(error),
+        details: Object.values(error.error.details ?? {}),
+      });
+    setMsg({
+      ok: true,
+      text: form.published ? 'Đã lưu và đăng đề.' : 'Đã lưu bản nháp (chưa đăng).',
+    });
+    if (!examId) {
+      setExamId(data.id);
+      // Same page, new URL: the "saved" message stays and a reload opens this exam.
+      window.history.replaceState(null, '', `/quan-tri/de/${data.id}`);
+    }
+  }
+
+  if (state === 'missing')
+    return (
+      <main className="mx-auto max-w-site px-4 py-8">
+        <p className="text-[16px] font-bold text-brand-ink">Không tìm thấy đề.</p>
+        <Link href="/quan-tri" className="mt-3 inline-block text-[14px] text-brand font-bold">
+          ← Quản lý đề
+        </Link>
+      </main>
+    );
+
+  return (
+    <main className="mx-auto max-w-site px-4 py-8">
+      <Link href="/quan-tri" className="text-[14px] text-brand font-bold">
+        ← Quản lý đề
+      </Link>
+      {state === 'loading' ? (
+        <div className="mt-3 h-[420px] rounded-2xl bg-white/70 animate-pulse" />
+      ) : (
+        <section className="mt-3 bg-white rounded-2xl shadow-sm p-6">
+          <h1 className="text-[24px] font-extrabold text-brand-ink">
+            {examId ? 'Sửa đề' : 'Tạo đề mới'}
+          </h1>
+
+          <div className="mt-5 grid sm:grid-cols-2 gap-4">
+            <label className="sm:col-span-2 block">
+              <span className="text-[13px] font-bold text-brand-ink">Tên đề *</span>
+              <input
+                value={form.title}
+                onChange={(e) => set({ title: e.target.value })}
+                className={input}
+                placeholder="VD: Thì hiện tại đơn - Đề số 2"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[13px] font-bold text-brand-ink">Kỹ năng</span>
+              <select
+                value={form.skill}
+                onChange={(e) => set({ skill: e.target.value as Schemas['Skill'] })}
+                className={input}
+              >
+                {SKILLS.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[13px] font-bold text-brand-ink">Trình độ</span>
+              <select
+                value={form.level}
+                onChange={(e) => set({ level: e.target.value as Schemas['Level'] })}
+                className={input}
+              >
+                {LEVELS.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[13px] font-bold text-brand-ink">Thời gian (phút)</span>
+              <input
+                type="number"
+                min={1}
+                max={300}
+                value={form.minutes}
+                onChange={(e) => set({ minutes: Number(e.target.value) })}
+                className={input}
+              />
+            </label>
+            <div>
+              <span className="text-[13px] font-bold text-brand-ink">Màu ảnh bìa</span>
+              <div className="mt-1 flex gap-2">
+                {COVERS.map(({ c, cls }) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`Màu ${c}`}
+                    aria-pressed={form.cover === c}
+                    onClick={() => set({ cover: c })}
+                    className={`w-10 h-10 rounded-md border-2 ${cls} ${form.cover === c ? 'border-brand' : 'border-transparent'}`}
+                  />
+                ))}
+              </div>
+            </div>
+            <label className="sm:col-span-2 flex items-center gap-2 text-[14px] font-semibold text-brand-ink">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(e) => set({ published: e.target.checked })}
+                className="w-4 h-4 accent-brand"
+              />
+              Đăng đề (học viên nhìn thấy). Bỏ chọn để lưu bản nháp.
+            </label>
+            <label className="sm:col-span-2 flex items-center gap-2 text-[14px] font-semibold text-brand-ink">
+              <input
+                type="checkbox"
+                checked={form.visibility === 'members'}
+                onChange={(e) => set({ visibility: e.target.checked ? 'members' : 'public' })}
+                className="w-4 h-4 accent-brand"
+              />
+              Chỉ học viên đã đăng nhập mới thấy (dùng cho đề có bản quyền như ETS).
+            </label>
+          </div>
+
+          {form.sections.map((s, si) => (
+            <SectionEditor
+              key={si}
+              index={si}
+              count={form.sections.length}
+              section={s}
+              onChange={(patch) => setSection(si, patch)}
+              onQuestion={(qi, q) => setQuestion(si, qi, q)}
+              onRemove={() =>
+                setForm((f) => ({ ...f, sections: f.sections.filter((_, i) => i !== si) }))
+              }
+              meta={form}
+            />
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              set({
+                sections: [
+                  ...form.sections,
+                  { passage: '', audio_url: '', questions: [blankQuestion()] },
+                ],
+              })
+            }
+            className="mt-4 w-full h-10 rounded-md border border-dashed border-brand text-brand font-bold text-[13px] hover:bg-brand-soft"
+          >
+            + Thêm phần (đoạn văn / audio mới)
+          </button>
+
+          <div className="mt-6 pt-5 border-t border-gray-200 flex flex-wrap items-center gap-3">
+            <button
+              onClick={save}
+              disabled={saving}
+              className="h-11 px-6 rounded-md bg-brand text-white font-extrabold hover:bg-brand-dark disabled:opacity-60"
+            >
+              {saving ? 'Đang lưu...' : form.published ? 'Lưu & đăng đề' : 'Lưu bản nháp'}
+            </button>
+            <span className="text-[14px] text-body">{questionCount} câu hỏi</span>
+            {msg && (
+              <div
+                role="status"
+                className={`w-full text-[14px] font-semibold ${msg.ok ? 'text-green-600' : 'text-red-600'}`}
+              >
+                {msg.text}
+                {msg.details && msg.details.length > 0 && (
+                  <ul className="mt-1 list-disc pl-5 font-normal">
+                    {msg.details.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

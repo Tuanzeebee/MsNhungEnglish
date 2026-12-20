@@ -8,10 +8,18 @@ import { Logo } from '@/components/Logo';
 import { browserApi, type User } from '@/lib/api';
 
 // Add a line here when a new admin section gets its page.
-const NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = [
-  { href: '/quan-tri', label: 'Quản lý đề', icon: 'list', exact: true },
-  { href: '/quan-tri/nhap-de', label: 'Nhập đề ETS', icon: 'book' },
-];
+// exact: only that path (plus `prefixes`), else every path under href.
+const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefixes?: string[] }[] =
+  [
+    {
+      href: '/quan-tri',
+      label: 'Quản lý đề',
+      icon: 'list',
+      exact: true,
+      prefixes: ['/quan-tri/de/', '/quan-tri/ket-qua/'],
+    },
+    { href: '/quan-tri/nhap-de', label: 'Nhập đề ETS', icon: 'book' },
+  ];
 
 /** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -43,7 +51,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
       </p>
       <ul className="flex-1 px-3 space-y-1">
         {NAV.map((n) => {
-          const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+          const active = n.exact
+            ? pathname === n.href || !!n.prefixes?.some((p) => pathname.startsWith(p))
+            : pathname.startsWith(n.href);
           return (
             <li key={n.href}>
               <Link
