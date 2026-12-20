@@ -9,11 +9,13 @@ import { browserApi, type ExamSummary } from '@/lib/api';
 // Filters by skill / level / title on the client (the list is small).
 export function ExamBrowser({ exams: initial }: { exams: ExamSummary[] }) {
   // The server renders the public list; signed-in users also get members-only exams (ETS), so
-  // refetch with the session cookie once mounted.
+  // refetch with the session cookie once mounted. /me goes first: it refreshes an expired session,
+  // while /exams would quietly answer as for a guest.
   const [exams, setExams] = useState(initial);
   useEffect(() => {
     browserApi
-      .GET('/v1/exams')
+      .GET('/v1/me')
+      .then(() => browserApi.GET('/v1/exams'))
       .then(({ data }) => data && setExams(data))
       .catch(() => {});
   }, []);

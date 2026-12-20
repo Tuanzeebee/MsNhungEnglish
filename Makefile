@@ -84,6 +84,7 @@ worker-accuracy: ## OCR accuracy on a local ETS folder: make worker-accuracy d="
 test-web: ## Web typecheck + self-checks of pure helpers
 	pnpm --filter web typecheck
 	node --no-warnings "apps/web/app/quan-tri/nhap-de/ban-nhap/[id]/review.check.ts"
+	node --no-warnings "apps/web/app/lam-bai/[id]/runner.check.ts"
 
 test-mobile: ## Mobile typecheck
 	pnpm --filter mobile typecheck
