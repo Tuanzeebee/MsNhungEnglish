@@ -1,8 +1,8 @@
 """Reads a vocabulary book PDF into a CSV the teacher proofreads, then pastes into /quan-tri/tu-vung.
 
-    python -m scripts.vocab_pdf /tmp/book.pdf --out /tmp/words.csv [--cache DIR] [--max-calls N] [--pages 3-62]
+    python -m scripts.vocab_pdf /tmp/book.pdf --out /tmp/words.csv [--cache DIR] [--max-calls N] [--pages 4-62]
 
---pages is 1-based and inclusive (default: page 3 to the end; pages 1-2 of the book are the cover and a blank page).
+--pages is 1-based and inclusive (default: page 4 to the end; pages 1-3 of the book are the cover and blank pages).
 --cache keeps every reply as JSON so a rerun costs no calls; --max-calls stops after N real requests (every call costs
 money). Run it on a dev machine only; never commit the PDF or the CSV."""
 
@@ -14,7 +14,7 @@ from worker import llm, pages, vocab_pdf
 
 
 def page_range(spec, total):
-    first, _, last = (spec or "3-").partition("-")
+    first, _, last = (spec or "4-").partition("-")
     return range(int(first), (int(last) if last else total) + 1)
 
 
