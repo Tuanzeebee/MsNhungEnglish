@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
 import { browserApi, type Schemas } from '@/lib/api';
@@ -12,6 +13,8 @@ type DraftRow = Schemas['ImportDraftSummary'];
 const btn = 'h-8 px-3 rounded-md text-[13px] font-bold disabled:opacity-50';
 
 export function BookOverview({ id }: { id: number }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false); // asked once, waiting for the second click
   const [book, setBook] = useState<Book | null | undefined>(undefined);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -89,6 +92,17 @@ export function BookOverview({ id }: { id: number }) {
     load();
   }
 
+  async function remove() {
+    if (!deleting) return setDeleting(true); // first click asks, second click deletes
+    setDeleting(false);
+    setBusyId(-1);
+    setMsg(null);
+    const { error } = await browserApi.DELETE('/v1/imports/{id}', { params: { path: { id } } });
+    if (!error) return router.push('/quan-tri/nhap-de');
+    setBusyId(null);
+    setMsg({ ok: false, text: errorMessage(error) });
+  }
+
   const drafts = book.drafts ?? [];
   const clean = drafts.filter((d) => d.status === 'ready' && d.flag_count === 0).length;
 
@@ -105,15 +119,31 @@ export function BookOverview({ id }: { id: number }) {
             {working && ' · tự cập nhật mỗi 3 giây'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={publishClean}
-          disabled={busyId !== null || clean === 0}
-          className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] disabled:opacity-50"
-        >
-          Đăng tất cả đề đã sạch ({clean})
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={remove}
+            onBlur={() => setDeleting(false)}
+            disabled={busyId !== null}
+            className="h-10 px-5 rounded-md border border-red-600 bg-white text-red-600 font-bold text-[14px] disabled:opacity-50"
+          >
+            {deleting ? 'Bấm lần nữa để xóa' : 'Xóa sách này'}
+          </button>
+          <button
+            type="button"
+            onClick={publishClean}
+            disabled={busyId !== null || clean === 0}
+            className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] disabled:opacity-50"
+          >
+            Đăng tất cả đề đã sạch ({clean})
+          </button>
+        </div>
       </div>
+      {deleting && (
+        <p className="mt-3 text-[14px] text-body" role="status">
+          Xóa là mất cả sách và các bản nháp chưa đăng, không lấy lại được. Đề đã đăng vẫn còn.
+        </p>
+      )}
 
       {book.error && (
         <p className="mt-4 text-[14px] text-red-600" role="alert">

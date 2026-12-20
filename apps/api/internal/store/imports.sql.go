@@ -61,6 +61,18 @@ func (q *Queries) CreateImportBook(ctx context.Context, arg CreateImportBookPara
 	return i, err
 }
 
+const deleteImportBook = `-- name: DeleteImportBook :execrows
+DELETE FROM import_books WHERE id = $1
+`
+
+func (q *Queries) DeleteImportBook(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteImportBook, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getImportBook = `-- name: GetImportBook :one
 SELECT id, title, status, auto_ai, files, unrecognized, error, created_by, created_at, heartbeat_at, kind FROM import_books WHERE id = $1
 `

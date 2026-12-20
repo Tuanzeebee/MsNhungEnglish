@@ -302,3 +302,13 @@ def test_quota_messages():
     assert main.quota_message(llm.QuotaExhausted(at, "billing")) == f"Tài khoản AI hết tiền, nhờ kỹ thuật nạp thêm; {later}"
     assert main.quota_message(llm.QuotaExhausted(at, "config")) == f"Khóa hoặc model AI chưa đúng, nhờ kỹ thuật kiểm tra; {later}"
     assert main.quota_message(llm.Busy(at)) == f"AI đang quá tải; {later}"
+
+
+def test_a_book_deleted_while_it_is_read_stops_the_worker(conn):
+    """Every page map call costs money: the next heartbeat after the delete ends the job."""
+    make_draft(conn, 1)
+    book = db.claim_book(conn)
+    db.book_heartbeat(conn, book["id"])
+    conn.execute("DELETE FROM import_books WHERE id = %s", (book["id"],))
+    with pytest.raises(db.JobLost):
+        db.book_heartbeat(conn, book["id"])

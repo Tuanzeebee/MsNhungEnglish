@@ -13,7 +13,7 @@ DUE = "(heartbeat_at IS NULL OR heartbeat_at <= now())"
 
 
 class JobLost(Exception):
-    """The draft is no longer running (reclaimed, retried or published): stop working on it."""
+    """The job is gone (draft reclaimed, retried or published, or the book deleted): stop working on it."""
 
 
 def _claim(conn, sql):
@@ -90,7 +90,8 @@ def fail_book(conn, book_id, message):
 
 
 def book_heartbeat(conn, book_id):
-    conn.execute("UPDATE import_books SET heartbeat_at = now() WHERE id = %s", (book_id,))
+    if conn.execute("UPDATE import_books SET heartbeat_at = now() WHERE id = %s", (book_id,)).rowcount == 0:
+        raise JobLost(book_id)
 
 
 def finish_book(conn, book_id, files, unrecognized, test_nos):

@@ -211,6 +211,8 @@ def run_once(conn):
         except llm.QuotaExhausted as e:
             log.info("book %s put off (%s) until %s", book["id"], e.reason, e.retry_at)
             db.defer_book(conn, book["id"], e.retry_at, quota_message(e))
+        except db.JobLost:
+            log.info("book %s was deleted while it was read: dropped", book["id"])
         except Exception:
             log.error("book %s failed:\n%s", book["id"], traceback.format_exc())
             db.fail_book(conn, book["id"], "Không đọc được các file đã tải lên. Hãy thử tải lại; nếu vẫn lỗi, báo cho kỹ thuật.")
@@ -223,7 +225,7 @@ def run_once(conn):
             log.info("draft %s put off (%s) until %s", job["id"], e.reason, e.retry_at)
             db.defer_draft(conn, job["id"], e.retry_at, quota_message(e))
         except db.JobLost:
-            log.info("draft %s is no longer running here (reclaimed, retried or published): dropped", job["id"])
+            log.info("draft %s is no longer running here (reclaimed, retried, published or deleted): dropped", job["id"])
         except Exception:
             log.error("draft %s failed:\n%s", job["id"], traceback.format_exc())
             db.fail_draft(conn, job["id"], "Xử lý đề bị lỗi. Bấm Chạy lại; nếu vẫn lỗi, báo cho kỹ thuật.")

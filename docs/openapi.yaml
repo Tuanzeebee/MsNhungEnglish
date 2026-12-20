@@ -501,6 +501,15 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [imports]
+      operationId: deleteImport
+      summary: Xóa sách tải nhầm cùng các bản nháp (đề đã đăng vẫn giữ)
+      responses:
+        '204': { description: 'Đã xóa' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/imports/{id}/publish-clean:
     parameters: [{ $ref: '#/components/parameters/ID' }]
     post:

@@ -174,6 +174,21 @@ func (s *Service) Get(ctx context.Context, id int64) (Book, error) {
 	return book, nil
 }
 
+// Delete removes a book and its drafts, in any state: a worker still reading it stops at its next
+// heartbeat. Exams already published from it stay.
+// ponytail: the uploaded files stay in S3, since published exams play and show some of them; sweep
+// unreferenced keys if storage ever matters.
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	n, err := s.q.DeleteImportBook(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *Service) GetDraft(ctx context.Context, id int64) (Draft, error) {
 	d, err := s.q.GetImportDraft(ctx, id)
 	if err != nil {

@@ -127,6 +127,7 @@ func (a *App) Router() (http.Handler, error) {
 			r.Get("/imports", importH.List)
 			r.Post("/imports", importH.Create)
 			r.Get("/imports/{id}", importH.Get)
+			r.Delete("/imports/{id}", importH.Delete)
 			r.Post("/imports/{id}/publish-clean", importH.PublishClean)
 			r.Get("/import-drafts/{id}", importH.GetDraft)
 			r.Put("/import-drafts/{id}", importH.SaveDraft)

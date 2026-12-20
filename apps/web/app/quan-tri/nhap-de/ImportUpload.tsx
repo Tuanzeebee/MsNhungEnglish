@@ -53,6 +53,8 @@ const SLOTS: Record<Kind, [SlotName, string][]> = {
   book: [['book', '']],
 };
 
+const NOTHING: Record<SlotName, File[]> = { exam: [], key: [], audio: [], book: [] };
+
 const pathOf = (f: File) => f.webkitRelativePath || f.name;
 const sameFile = (f: File) => `${pathOf(f)}|${f.size}|${f.lastModified}`;
 /** The title suggested for a pick: the folder's name, or the first file's without its extension. */
@@ -184,12 +186,7 @@ function PickedRow({
 export function ImportUpload() {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>('reading');
-  const [picked, setPicked] = useState<Record<SlotName, File[]>>({
-    exam: [],
-    key: [],
-    audio: [],
-    book: [],
-  });
+  const [picked, setPicked] = useState(NOTHING);
   const [title, setTitle] = useState('');
   const [ai, setAi] = useState<boolean | null>(null); // null until GET /v1/imports answers
   const [books, setBooks] = useState<Schemas['ImportBook'][]>([]);
@@ -277,6 +274,10 @@ export function ImportUpload() {
       setBusy(false);
       return setMsg(errorMessage(error));
     }
+    // Next keeps this page alive behind the book's: leave an empty form to come back to.
+    setPicked(NOTHING);
+    setTitle('');
+    setBusy(false);
     router.push(`/quan-tri/nhap-de/${data.id}`);
   }
 

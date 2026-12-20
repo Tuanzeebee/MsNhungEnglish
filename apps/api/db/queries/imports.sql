@@ -9,6 +9,9 @@ SELECT * FROM import_books ORDER BY id DESC LIMIT 100;
 -- name: GetImportBook :one
 SELECT * FROM import_books WHERE id = $1;
 
+-- name: DeleteImportBook :execrows
+DELETE FROM import_books WHERE id = $1;
+
 -- name: ListBookDrafts :many
 SELECT id, test_no, status, progress, jsonb_array_length(flags)::int AS flag_count, error, exam_id
 FROM import_drafts WHERE book_id = $1 ORDER BY test_no;

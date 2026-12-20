@@ -54,6 +54,9 @@ Hàng đợi nằm trong Postgres (bảng `import_books`, `import_drafts`). Work
 `FOR UPDATE SKIP LOCKED`, nên chạy nhiều worker cùng lúc vẫn không trùng việc. Nếu worker chết giữa chừng, việc đang
 chạy mà quá **10 phút** không có nhịp (`heartbeat_at`) sẽ được worker khác lấy lại. Không cần RabbitMQ hay Redis.
 
+**Xóa sách tải nhầm:** nút "Xóa sách này" ở trang của sách xóa sách và các bản nháp chưa đăng; đề đã đăng vẫn còn. Worker
+đang đọc sách đó sẽ dừng ở nhịp kế tiếp, nên không gọi AI thêm. File đã tải lên vẫn nằm trong S3 vì đề đã đăng dùng chung.
+
 ## Chạy ở máy dev
 
 `make dev` đã khởi động service `ocr-worker` cùng các service khác. Xem log: `make logs s=ocr-worker`.

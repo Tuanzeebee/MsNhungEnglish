@@ -396,7 +396,8 @@ export interface paths {
         get: operations["getImport"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Xóa sách tải nhầm cùng các bản nháp (đề đã đăng vẫn giữ) */
+        delete: operations["deleteImport"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1766,6 +1767,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ImportBook"];
                 };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xóa */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

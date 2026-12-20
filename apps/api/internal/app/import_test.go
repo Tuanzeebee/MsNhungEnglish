@@ -57,6 +57,22 @@ func insertDraft(t *testing.T, a *App, bookID int64, testNo int, status, draft, 
 	return id
 }
 
+// examJSON is a small draft; with correct=false its first question has no right answer.
+func examJSON(correct bool) string {
+	e := map[string]any{"exam": map[string]any{
+		"title": "[Dữ liệu mẫu] ETS 2023 – Test 1", "skill": "TOEIC", "level": "Trung cấp", "minutes": 120,
+		"cover": "blue", "visibility": "members",
+		"sections": []map[string]any{
+			{"part": 1, "questions": []map[string]any{{"prompt": "", "options": []map[string]any{
+				{"content": "A", "is_correct": correct}, {"content": "B"}, {"content": "C"}, {"content": "D"}}}}},
+			{"part": 5, "questions": []map[string]any{{"prompt": "She ___ to work.", "options": []map[string]any{
+				{"content": "go"}, {"content": "goes", "is_correct": true}}}}},
+		},
+	}, "sources": []any{}}
+	b, _ := json.Marshal(e)
+	return string(b)
+}
+
 func withAI(c *config.Config) { c.AIEnabled = true }
 
 // Without OPENAI_API_KEY nothing can read the book: uploading and every AI action are refused.
@@ -188,20 +204,6 @@ func TestImportPublish(t *testing.T) {
 	teacher := teacherClient(t, a, srv.URL)
 	book := createBook(t, teacher)
 
-	examJSON := func(correct bool) string {
-		e := map[string]any{"exam": map[string]any{
-			"title": "[Dữ liệu mẫu] ETS 2023 – Test 1", "skill": "TOEIC", "level": "Trung cấp", "minutes": 120,
-			"cover": "blue", "visibility": "members",
-			"sections": []map[string]any{
-				{"part": 1, "questions": []map[string]any{{"prompt": "", "options": []map[string]any{
-					{"content": "A", "is_correct": correct}, {"content": "B"}, {"content": "C"}, {"content": "D"}}}}},
-				{"part": 5, "questions": []map[string]any{{"prompt": "She ___ to work.", "options": []map[string]any{
-					{"content": "go"}, {"content": "goes", "is_correct": true}}}}},
-			},
-		}, "sources": []any{}}
-		b, _ := json.Marshal(e)
-		return string(b)
-	}
 	good := insertDraft(t, a, book.ID, 1, "ready", examJSON(true), "[]")
 	bad := insertDraft(t, a, book.ID, 2, "ready", examJSON(false), "[]")
 	flagged := insertDraft(t, a, book.ID, 3, "ready", examJSON(true), `[{"path":"sections[0]","kind":"low_conf","message":"x"}]`)
@@ -241,6 +243,39 @@ func TestImportPublish(t *testing.T) {
 	if full.ID == 0 || full.ID == examID {
 		t.Fatalf("flagged publish created exam %d", full.ID)
 	}
+}
+
+// A book uploaded by mistake goes away with its drafts; an exam already published from it stays.
+func TestDeleteImport(t *testing.T) {
+	a, srv := setup(t, withAI)
+	teacher := teacherClient(t, a, srv.URL)
+	book, other := createBook(t, teacher), createBook(t, teacher)
+	done := insertDraft(t, a, book.ID, 1, "ready", examJSON(true), "[]")
+	running := insertDraft(t, a, book.ID, 2, "running", "null", "[]")
+	var full struct{ ID int64 }
+	teacher.json("POST", fmt.Sprintf("/v1/import-drafts/%d/publish", done), nil, 201, &full)
+
+	path := fmt.Sprintf("/v1/imports/%d", book.ID)
+	if s, _ := newClient(t, srv.URL, false).do("DELETE", path, nil); s != 401 {
+		t.Fatalf("guest delete: %d, want 401", s)
+	}
+	student := newClient(t, srv.URL, false)
+	student.json("POST", "/v1/auth/register", map[string]string{"email": "hv1@example.com", "name": "Học viên 1", "password": "student-pass"}, 201, nil)
+	if s, _ := student.do("DELETE", path, nil); s != 403 {
+		t.Fatalf("student delete: %d, want 403", s)
+	}
+
+	teacher.json("DELETE", path, nil, 204, nil)
+	for _, gone := range []string{path, fmt.Sprintf("/v1/import-drafts/%d", running)} {
+		if s, _ := teacher.do("GET", gone, nil); s != 404 {
+			t.Errorf("GET %s after delete: %d, want 404", gone, s)
+		}
+	}
+	if s, _ := teacher.do("DELETE", path, nil); s != 404 {
+		t.Errorf("second delete: %d, want 404", s)
+	}
+	teacher.json("GET", fmt.Sprintf("/v1/manage/exams/%d", full.ID), nil, 200, nil)
+	teacher.json("GET", fmt.Sprintf("/v1/imports/%d", other.ID), nil, 200, nil)
 }
 
 // Drafts read before questions carried their number have it only in sources.
