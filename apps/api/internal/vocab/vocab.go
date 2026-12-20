@@ -32,6 +32,7 @@ type Word struct {
 	PartOfSpeech string `json:"part_of_speech"`
 	Meaning      string `json:"meaning"`
 	Example      string `json:"example"`
+	Family       string `json:"family"`
 }
 
 // SetInput is used by the seed command.
