@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { clipOf } from '@/components/clip';
 import { ClipPlayer } from '@/components/ClipPlayer';
 import { CenterCard, ExamTopBar } from '@/components/ExamTopBar';
 import { Icon } from '@/components/Icon';
@@ -353,15 +354,8 @@ function Runner({ id }: { id: number }) {
   const last = cur >= screens.length - 1;
   const { section, questions } = screens[Math.min(cur, screens.length - 1)];
   const part = section.part ?? null;
-  // Practice: replay this section's slice of the exam audio.
-  const clip =
-    isToeic &&
-    mode === 'practice' &&
-    exam.audio_url &&
-    section.audio_start_ms != null &&
-    section.audio_end_ms != null
-      ? { src: exam.audio_url, start: section.audio_start_ms, end: section.audio_end_ms }
-      : null;
+  // The group's own clip (copied from another exam), or in practice its slice of the exam audio.
+  const clip = clipOf(section, exam.audio_url, isToeic && mode === 'practice');
   const hasText = !!section.passage || section.image_urls.length > 0;
   const reading = (part === 6 || part === 7) && hasText; // text beside its questions on wide screens
   const toggleFlag = (qid: number) =>
@@ -415,7 +409,9 @@ function Runner({ id }: { id: number }) {
                 key={section.id}
                 className={`min-w-0 bg-white rounded-2xl p-6 shadow-sm space-y-4 ${reading ? 'xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto' : ''}`}
               >
-                {section.audio_url && <audio controls src={section.audio_url} className="w-full" />}
+                {section.audio_url && !clip && (
+                  <audio controls src={section.audio_url} className="w-full" />
+                )}
                 {clip && <ClipPlayer src={clip.src} startMs={clip.start} endMs={clip.end} />}
                 <SectionMedia section={section} />
               </div>

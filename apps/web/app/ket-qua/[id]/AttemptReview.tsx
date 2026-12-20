@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { clipOf, type Clip } from '@/components/clip';
 import { ClipPlayer } from '@/components/ClipPlayer';
 import { CenterCard, ExamTopBar } from '@/components/ExamTopBar';
 import { Icon } from '@/components/Icon';
@@ -284,14 +285,10 @@ export function AttemptReview({ id }: { id: number }) {
               )}
               {sections.map((s) => (
                 <div key={s.questions[0].id} className="space-y-5">
-                  {s.audio_url && <audio controls src={s.audio_url} className="w-full" />}
-                  {result.exam_audio_url && s.audio_start_ms != null && s.audio_end_ms != null && (
-                    <ClipPlayer
-                      src={result.exam_audio_url}
-                      startMs={s.audio_start_ms}
-                      endMs={s.audio_end_ms}
-                    />
+                  {s.audio_url && !clipOf(s, result.exam_audio_url, true) && (
+                    <audio controls src={s.audio_url} className="w-full" />
                   )}
+                  <SectionClip clip={clipOf(s, result.exam_audio_url, true)} />
                   {(s.passage || s.image_urls.length > 0) && (
                     <div className="rounded-xl bg-gray-50 p-5">
                       <SectionMedia section={s} />
@@ -365,4 +362,8 @@ export function AttemptReview({ id }: { id: number }) {
       </main>
     </>
   );
+}
+
+function SectionClip({ clip }: { clip: Clip | null }) {
+  return clip && <ClipPlayer src={clip.src} startMs={clip.start} endMs={clip.end} />;
 }

@@ -9,6 +9,7 @@ import {
   saveProgress,
   type Progress,
 } from './progress.ts';
+import { clipOf } from '../../../components/clip.ts';
 import { hasListening, screenOfSection, sectionAt, toScreens, type Section } from './screens.ts';
 
 let nextId = 1;
@@ -86,4 +87,30 @@ assert.equal(isExpired(saved, saved.deadline + 120_000), false);
 assert.equal(isExpired(saved, saved.deadline + 120_001), true);
 const kept = keepKnown(saved, new Set([12]));
 assert.deepEqual([kept.answers, kept.flags, kept.attemptId], [{ 12: 121 }, [12], 42]);
+// --- clipOf: which audio a group plays ---
+const own = 'https://x/own.mp3';
+const whole = 'https://x/test.mp3';
+const marks = { audio_start_ms: 1000, audio_end_ms: 5000 };
+assert.deepEqual(clipOf({ audio_url: own, ...marks }, whole, false), {
+  src: own,
+  start: 1000,
+  end: 5000,
+});
+assert.deepEqual(clipOf({ audio_url: own, ...marks }, whole, true), {
+  src: own,
+  start: 1000,
+  end: 5000,
+});
+assert.deepEqual(clipOf({ audio_url: null, ...marks }, whole, true), {
+  src: whole,
+  start: 1000,
+  end: 5000,
+});
+assert.equal(clipOf({ audio_url: null, ...marks }, whole, false), null);
+assert.equal(clipOf({ audio_url: null, ...marks }, null, true), null);
+assert.equal(
+  clipOf({ audio_url: own, audio_start_ms: 1000, audio_end_ms: null }, whole, true),
+  null,
+);
+assert.equal(clipOf({ audio_url: own }, whole, true), null); // no marks: the page plays the whole file
 console.log('runner.check.ts: ok');

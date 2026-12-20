@@ -127,7 +127,7 @@ export function ExamIntro({
             available={[
               ...new Set(exam.sections.flatMap((s) => (s.part != null ? [s.part] : []))),
             ].sort((a, b) => a - b)}
-            listening={hasListening(exam.sections)}
+            listening={hasListening(exam.sections) && !!exam.audio_url} // a mixed exam has no audio for the whole test
             onStart={onStart}
           />
         ) : (
