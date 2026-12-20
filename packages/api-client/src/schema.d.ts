@@ -223,6 +223,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/manage/exams/{id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Học viên đã làm đề này và điểm (giáo viên)
+         * @description Mới nhất trước, tối đa 500 lượt, chỉ tính tài khoản học viên.
+         */
+        get: operations["listExamAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exams/{id}/attempts": {
         parameters: {
             query?: never;
@@ -254,7 +276,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Kết quả + giải thích của một bài đã nộp */
+        /**
+         * Kết quả + giải thích của một bài đã nộp
+         * @description Học viên chỉ xem được bài của mình; giáo viên xem được bài của mọi học viên.
+         */
         get: operations["getAttemptResult"];
         put?: never;
         post?: never;
@@ -738,6 +763,8 @@ export interface components {
             duration_seconds: number;
         };
         AttemptResult: components["schemas"]["AttemptSummary"] & {
+            /** @description Tên học viên khi giáo viên xem bài; null khi là bài của chính mình */
+            student_name: string | null;
             /** @description Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms) */
             exam_audio_url: string | null;
             mode: components["schemas"]["AttemptMode"];
@@ -745,6 +772,33 @@ export interface components {
             /** @description Điểm theo từng Part TOEIC (rỗng với đề thường) */
             part_scores: components["schemas"]["PartScore"][];
             sections: components["schemas"]["ReviewSection"][];
+        };
+        ExamAttempts: {
+            exam_title: string;
+            attempts: components["schemas"]["ExamAttempt"][];
+        };
+        ExamAttempt: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            student_id: number;
+            student_name: string;
+            student_email: string;
+            mode: components["schemas"]["AttemptMode"];
+            parts: number[] | null;
+            /**
+             * @description expired: hết giờ mà không nộp
+             * @enum {string}
+             */
+            status: "submitted" | "running" | "expired";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** @description null khi chưa nộp */
+            correct: number | null;
+            total: number | null;
+            duration_seconds: number | null;
         };
         PartScore: {
             part: number;
@@ -1444,6 +1498,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FullExam"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listExamAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamAttempts"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

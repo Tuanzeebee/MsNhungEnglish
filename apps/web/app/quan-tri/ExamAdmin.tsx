@@ -352,6 +352,9 @@ export function ExamAdmin() {
                   <Link href={`/lam-bai/${e.id}`} className="text-brand">
                     Xem thử
                   </Link>
+                  <Link href={`/quan-tri/ket-qua/${e.id}`} className="text-brand">
+                    Kết quả
+                  </Link>
                   <button
                     onClick={() => remove(e.id)}
                     onBlur={() => setDeleting(null)}

@@ -71,9 +71,10 @@ func (q *Queries) CreateAttemptAnswer(ctx context.Context, arg CreateAttemptAnsw
 }
 
 const getAttempt = `-- name: GetAttempt :one
-SELECT a.id, a.user_id, a.exam_id, a.started_at, a.deadline_at, a.submitted_at, a.correct, a.total, a.mode, a.parts, e.title AS exam_title
+SELECT a.id, a.user_id, a.exam_id, a.started_at, a.deadline_at, a.submitted_at, a.correct, a.total, a.mode, a.parts, e.title AS exam_title, u.name AS student_name
 FROM attempts a
 JOIN exams e ON e.id = a.exam_id
+JOIN users u ON u.id = a.user_id
 WHERE a.id = $1
 `
 
@@ -89,6 +90,7 @@ type GetAttemptRow struct {
 	Mode        string
 	Parts       []int16
 	ExamTitle   string
+	StudentName string
 }
 
 func (q *Queries) GetAttempt(ctx context.Context, id int64) (GetAttemptRow, error) {
@@ -106,6 +108,7 @@ func (q *Queries) GetAttempt(ctx context.Context, id int64) (GetAttemptRow, erro
 		&i.Mode,
 		&i.Parts,
 		&i.ExamTitle,
+		&i.StudentName,
 	)
 	return i, err
 }
@@ -128,6 +131,62 @@ func (q *Queries) ListAttemptAnswers(ctx context.Context, attemptID int64) ([]At
 			&i.QuestionID,
 			&i.OptionID,
 			&i.IsCorrect,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExamAttempts = `-- name: ListExamAttempts :many
+SELECT a.id, a.user_id AS student_id, u.name AS student_name, u.email AS student_email, a.mode, a.parts,
+       a.started_at, a.deadline_at, a.submitted_at, a.correct, a.total
+FROM attempts a
+JOIN users u ON u.id = a.user_id
+WHERE a.exam_id = $1 AND u.role = 'student'
+ORDER BY a.started_at DESC, a.id DESC
+LIMIT 500
+`
+
+type ListExamAttemptsRow struct {
+	ID           int64
+	StudentID    int64
+	StudentName  string
+	StudentEmail string
+	Mode         string
+	Parts        []int16
+	StartedAt    time.Time
+	DeadlineAt   time.Time
+	SubmittedAt  *time.Time
+	Correct      *int32
+	Total        *int32
+}
+
+func (q *Queries) ListExamAttempts(ctx context.Context, examID int64) ([]ListExamAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listExamAttempts, examID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExamAttemptsRow{}
+	for rows.Next() {
+		var i ListExamAttemptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.StudentID,
+			&i.StudentName,
+			&i.StudentEmail,
+			&i.Mode,
+			&i.Parts,
+			&i.StartedAt,
+			&i.DeadlineAt,
+			&i.SubmittedAt,
+			&i.Correct,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

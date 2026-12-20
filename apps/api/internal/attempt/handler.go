@@ -59,7 +59,22 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.Result(r.Context(), principal.From(r.Context()).UserID, id)
+	caller := principal.From(r.Context())
+	res, err := h.svc.Result(r.Context(), caller.UserID, id, caller.IsStaff())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, res)
+}
+
+// ListForExam handles GET /v1/manage/exams/{id}/attempts (staff): who took the exam, with scores.
+func (h *Handler) ListForExam(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.IDParam(w, r, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListForExam(r.Context(), id)
 	if err != nil {
 		h.fail(w, r, err)
 		return

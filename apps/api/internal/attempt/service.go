@@ -60,11 +60,34 @@ type Summary struct {
 // Result is a submitted attempt with the full review (answers + explanations).
 type Result struct {
 	Summary
+	StudentName  *string         `json:"student_name"`   // set when staff read a student's result
 	ExamAudioURL *string         `json:"exam_audio_url"` // the exam's whole audio, for replaying parts
 	Mode         string          `json:"mode"`
 	Parts        []int16         `json:"parts"`
 	PartScores   []PartScore     `json:"part_scores"`
 	Sections     []ReviewSection `json:"sections"`
+}
+
+// ExamAttempts is the teacher's list of who took an exam.
+type ExamAttempts struct {
+	ExamTitle string        `json:"exam_title"`
+	Attempts  []ExamAttempt `json:"attempts"`
+}
+
+// ExamAttempt is one student's attempt. Score and duration are nil until it is submitted.
+type ExamAttempt struct {
+	ID              int64      `json:"id"`
+	StudentID       int64      `json:"student_id"`
+	StudentName     string     `json:"student_name"`
+	StudentEmail    string     `json:"student_email"`
+	Mode            string     `json:"mode"`
+	Parts           []int16    `json:"parts"`
+	Status          string     `json:"status"` // submitted, running, expired
+	StartedAt       time.Time  `json:"started_at"`
+	SubmittedAt     *time.Time `json:"submitted_at"`
+	Correct         *int32     `json:"correct"`
+	Total           *int32     `json:"total"`
+	DurationSeconds *int64     `json:"duration_seconds"`
 }
 
 // PartScore is the score of one TOEIC part.
@@ -197,12 +220,15 @@ func (s *Service) Submit(ctx context.Context, userID, attemptID int64, answers [
 	if err != nil {
 		return Result{}, err
 	}
-	return s.Result(ctx, userID, attemptID)
+	return s.Result(ctx, userID, attemptID, false)
 }
 
-// Result returns the review of a submitted attempt owned by userID.
-func (s *Service) Result(ctx context.Context, userID, attemptID int64) (Result, error) {
-	a, err := s.owned(ctx, userID, attemptID)
+// Result returns the review of a submitted attempt. Students read their own, staff read anyone's.
+func (s *Service) Result(ctx context.Context, viewerID, attemptID int64, staff bool) (Result, error) {
+	a, err := s.q.GetAttempt(ctx, attemptID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && a.UserID != viewerID && !staff) {
+		return Result{}, ErrNotFound // don't reveal other users' attempts
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -228,6 +254,9 @@ func (s *Service) Result(ctx context.Context, userID, attemptID int64) (Result, 
 		Summary: summary(a.ID, a.ExamID, a.ExamTitle, a.Correct, a.Total, a.StartedAt, *a.SubmittedAt),
 		Mode:    a.Mode, Parts: a.Parts, PartScores: []PartScore{}, Sections: []ReviewSection{},
 		ExamAudioURL: full.AudioURL,
+	}
+	if a.UserID != viewerID {
+		res.StudentName = &a.StudentName
 	}
 	scores := map[int16]*PartScore{}
 	for _, sec := range full.Sections {
@@ -280,6 +309,38 @@ func (s *Service) ListMine(ctx context.Context, userID int64) ([]Summary, error)
 	out := make([]Summary, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, summary(r.ID, r.ExamID, r.ExamTitle, r.Correct, r.Total, r.StartedAt, *r.SubmittedAt))
+	}
+	return out, nil
+}
+
+// ListForExam returns the students' attempts at an exam, newest first (staff only).
+func (s *Service) ListForExam(ctx context.Context, examID int64) (ExamAttempts, error) {
+	e, err := s.q.GetExam(ctx, examID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ExamAttempts{}, exam.ErrNotFound
+	}
+	if err != nil {
+		return ExamAttempts{}, err
+	}
+	rows, err := s.q.ListExamAttempts(ctx, examID)
+	if err != nil {
+		return ExamAttempts{}, err
+	}
+	out := ExamAttempts{ExamTitle: e.Title, Attempts: make([]ExamAttempt, 0, len(rows))}
+	for _, r := range rows {
+		a := ExamAttempt{
+			ID: r.ID, StudentID: r.StudentID, StudentName: r.StudentName, StudentEmail: r.StudentEmail,
+			Mode: r.Mode, Parts: r.Parts, Status: "running", StartedAt: r.StartedAt, SubmittedAt: r.SubmittedAt,
+			Correct: r.Correct, Total: r.Total,
+		}
+		switch {
+		case r.SubmittedAt != nil:
+			a.Status = "submitted"
+			a.DurationSeconds = ptr(int64(r.SubmittedAt.Sub(r.StartedAt).Seconds()))
+		case s.now().After(r.DeadlineAt.Add(Grace)):
+			a.Status = "expired"
+		}
+		out.Attempts = append(out.Attempts, a)
 	}
 	return out, nil
 }

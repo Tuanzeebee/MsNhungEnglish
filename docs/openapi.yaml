@@ -311,6 +311,23 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/manage/exams/{id}/attempts:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [attempts]
+      operationId: listExamAttempts
+      summary: Học viên đã làm đề này và điểm (giáo viên)
+      description: Mới nhất trước, tối đa 500 lượt, chỉ tính tài khoản học viên.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExamAttempts' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/exams/{id}/attempts:
     parameters: [{ $ref: '#/components/parameters/ID' }]
     post:
@@ -341,6 +358,7 @@ paths:
       tags: [attempts]
       operationId: getAttemptResult
       summary: Kết quả + giải thích của một bài đã nộp
+      description: Học viên chỉ xem được bài của mình; giáo viên xem được bài của mọi học viên.
       responses:
         '200':
           description: OK
@@ -1074,8 +1092,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/AttemptSummary'
         - type: object
-          required: [exam_audio_url, mode, parts, part_scores, sections]
+          required: [student_name, exam_audio_url, mode, parts, part_scores, sections]
           properties:
+            student_name:
+              type: [string, 'null']
+              description: 'Tên học viên khi giáo viên xem bài; null khi là bài của chính mình'
             exam_audio_url:
               type: [string, 'null']
               description: 'Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms)'
@@ -1088,6 +1109,45 @@ components:
             sections:
               type: array
               items: { $ref: '#/components/schemas/ReviewSection' }
+    ExamAttempts:
+      type: object
+      required: [exam_title, attempts]
+      properties:
+        exam_title: { type: string }
+        attempts: { type: array, items: { $ref: '#/components/schemas/ExamAttempt' } }
+    ExamAttempt:
+      type: object
+      required:
+        [
+          id,
+          student_id,
+          student_name,
+          student_email,
+          mode,
+          parts,
+          status,
+          started_at,
+          submitted_at,
+          correct,
+          total,
+          duration_seconds,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        student_id: { type: integer, format: int64 }
+        student_name: { type: string }
+        student_email: { type: string }
+        mode: { $ref: '#/components/schemas/AttemptMode' }
+        parts: { type: [array, 'null'], items: { type: integer } }
+        status:
+          type: string
+          enum: [submitted, running, expired]
+          description: 'expired: hết giờ mà không nộp'
+        started_at: { type: string, format: date-time }
+        submitted_at: { type: [string, 'null'], format: date-time }
+        correct: { type: [integer, 'null'], description: 'null khi chưa nộp' }
+        total: { type: [integer, 'null'] }
+        duration_seconds: { type: [integer, 'null'] }
     PartScore:
       type: object
       required: [part, correct, total]

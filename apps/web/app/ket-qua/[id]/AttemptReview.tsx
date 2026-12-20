@@ -24,6 +24,8 @@ export function AttemptReview({ id }: { id: number }) {
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [status, setStatus] = useState(0);
   const [ring, setRing] = useState(RING);
+  const [onlyWrong, setOnlyWrong] = useState(false);
+  const [part, setPart] = useState(0); // 0: every part
 
   useEffect(() => {
     browserApi.GET('/v1/attempts/{id}', { params: { path: { id } } }).then(({ data, response }) => {
@@ -83,7 +85,10 @@ export function AttemptReview({ id }: { id: number }) {
 
   const { correct, total } = result;
   const pct = total ? correct / total : 0;
-  let n = 0;
+  const sections = result.sections
+    .filter((s) => !part || s.part === part)
+    .map((s) => ({ ...s, questions: s.questions.filter((q) => !onlyWrong || !q.is_correct) }))
+    .filter((s) => s.questions.length > 0);
 
   return (
     <>
@@ -124,20 +129,28 @@ export function AttemptReview({ id }: { id: number }) {
               </div>
             </div>
             <div className="flex-1 text-center sm:text-left">
-              <p className="text-[26px] font-extrabold text-brand-ink">
-                {pct >= 0.8
-                  ? 'Xuất sắc!'
-                  : pct >= 0.6
-                    ? 'Làm tốt lắm!'
-                    : pct >= 0.4
-                      ? 'Cố lên nhé!'
-                      : 'Cần ôn thêm'}
-              </p>
-              <p className="mt-2 text-body text-[15px]">
-                {pct >= 0.8
-                  ? 'Bạn nắm rất chắc phần này. Thử đề khó hơn nhé!'
-                  : 'Xem lại giải thích bên dưới, ghi chú những câu sai và làm lại sau 1-2 ngày.'}
-              </p>
+              {result.student_name ? (
+                <p className="text-[26px] font-extrabold text-brand-ink">
+                  Bài làm của {result.student_name}
+                </p>
+              ) : (
+                <>
+                  <p className="text-[26px] font-extrabold text-brand-ink">
+                    {pct >= 0.8
+                      ? 'Xuất sắc!'
+                      : pct >= 0.6
+                        ? 'Làm tốt lắm!'
+                        : pct >= 0.4
+                          ? 'Cố lên nhé!'
+                          : 'Cần ôn thêm'}
+                  </p>
+                  <p className="mt-2 text-body text-[15px]">
+                    {pct >= 0.8
+                      ? 'Bạn nắm rất chắc phần này. Thử đề khó hơn nhé!'
+                      : 'Xem lại giải thích bên dưới, ghi chú những câu sai và làm lại sau 1-2 ngày.'}
+                  </p>
+                </>
+              )}
               <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-1 text-[14px] text-brand-ink">
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="timer" className="w-4 h-4" strokeWidth={1.9} />
@@ -153,18 +166,29 @@ export function AttemptReview({ id }: { id: number }) {
                 </span>
               </div>
               <div className="mt-6 flex flex-wrap justify-center sm:justify-start gap-3">
-                <Link
-                  href={`/lam-bai/${result.exam_id}`}
-                  className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
-                >
-                  Làm lại
-                </Link>
-                <Link
-                  href="/phong-thi"
-                  className="h-10 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
-                >
-                  Làm đề khác
-                </Link>
+                {result.student_name ? (
+                  <Link
+                    href={`/quan-tri/ket-qua/${result.exam_id}`}
+                    className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                  >
+                    ← Kết quả của đề
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href={`/lam-bai/${result.exam_id}`}
+                      className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                    >
+                      Làm lại
+                    </Link>
+                    <Link
+                      href="/phong-thi"
+                      className="h-10 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                    >
+                      Làm đề khác
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -217,9 +241,49 @@ export function AttemptReview({ id }: { id: number }) {
             <h2 className="text-[20px] font-extrabold text-brand-ink">
               Xem lại bài làm & giải thích
             </h2>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[14px]">
+              {(
+                [
+                  [false, `Tất cả (${total})`],
+                  [true, `Chỉ câu sai (${total - correct})`],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={onlyWrong === value}
+                  onClick={() => setOnlyWrong(value)}
+                  className={`h-9 px-4 rounded-md border font-bold ${onlyWrong === value ? 'border-brand bg-brand text-white' : 'border-gray-300 text-brand-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+              {result.part_scores.length > 1 && (
+                <select
+                  aria-label="Lọc theo Part"
+                  value={part}
+                  onChange={(e) => setPart(Number(e.target.value))}
+                  className="h-9 rounded-md border border-gray-300 bg-white px-3 font-semibold text-brand-ink"
+                >
+                  <option value={0}>Mọi Part</option>
+                  {result.part_scores.map((p) => (
+                    <option key={p.part} value={p.part}>
+                      Part {p.part}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
             <div className="mt-5 space-y-5">
-              {result.sections.map((s, si) => (
-                <div key={si} className="space-y-5">
+              {sections.length === 0 && (
+                <p className="text-[14px] text-body">
+                  {result.sections.length
+                    ? 'Không có câu nào sai trong phần này.'
+                    : 'Đề không còn nữa nên không xem lại được từng câu.'}
+                </p>
+              )}
+              {sections.map((s) => (
+                <div key={s.questions[0].id} className="space-y-5">
                   {s.audio_url && <audio controls src={s.audio_url} className="w-full" />}
                   {result.exam_audio_url && s.audio_start_ms != null && s.audio_end_ms != null && (
                     <ClipPlayer
@@ -244,7 +308,6 @@ export function AttemptReview({ id }: { id: number }) {
                     </details>
                   )}
                   {s.questions.map((q) => {
-                    n++;
                     return (
                       <div
                         key={q.id}
@@ -252,9 +315,9 @@ export function AttemptReview({ id }: { id: number }) {
                       >
                         <div className="flex items-start gap-3">
                           <span
-                            className={`shrink-0 w-7 h-7 rounded-full grid place-items-center text-[13px] font-extrabold text-white ${q.is_correct ? 'bg-green-500' : 'bg-red-500'}`}
+                            className={`shrink-0 min-w-7 h-7 px-1.5 rounded-full grid place-items-center text-[13px] font-extrabold text-white ${q.is_correct ? 'bg-green-500' : 'bg-red-500'}`}
                           >
-                            {n}
+                            {q.number}
                           </span>
                           <p className="font-bold text-brand-ink text-[16px] whitespace-pre-line">
                             {q.prompt ||

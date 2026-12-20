@@ -121,6 +121,7 @@ func (a *App) Router() (http.Handler, error) {
 			r.Put("/exams/{id}", examH.Update)
 			r.Delete("/exams/{id}", examH.Delete)
 			r.Get("/manage/exams/{id}", examH.GetFull)
+			r.Get("/manage/exams/{id}/attempts", attemptH.ListForExam)
 			r.Post("/uploads/presign", uploads.Presign)
 
 			r.Get("/imports", importH.List)
