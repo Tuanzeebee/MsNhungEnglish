@@ -8,16 +8,21 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"msnhung/api/internal/auth/principal"
 	"msnhung/api/internal/store"
 	"msnhung/api/internal/user"
+	"msnhung/api/internal/vocab"
 )
 
 type Service struct {
-	pool *pgxpool.Pool
-	q    *store.Queries
+	pool  *pgxpool.Pool
+	q     *store.Queries
+	vocab *vocab.Service
 }
 
-func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }
+func NewService(pool *pgxpool.Pool, words *vocab.Service) *Service {
+	return &Service{pool: pool, q: store.New(pool), vocab: words}
+}
 
 func (s *Service) List(ctx context.Context) ([]Class, error) {
 	rows, err := s.q.ListClasses(ctx)
@@ -193,4 +198,39 @@ func (s *Service) EndSession(ctx context.Context, classID, userID int64, in Sess
 		return err
 	})
 	return out, err
+}
+
+// Mine lists the classes a student belongs to.
+func (s *Service) Mine(ctx context.Context, userID int64) ([]Class, error) {
+	rows, err := s.q.ListMyClasses(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Class, len(rows))
+	for i, r := range rows {
+		out[i] = fromRow(store.GetClassRow(r))
+	}
+	return out, nil
+}
+
+// View is a class with its words, for its members and the staff; anyone else gets ErrNotFound.
+func (s *Service) View(ctx context.Context, classID int64, p principal.Principal) (View, error) {
+	if !p.IsStaff() {
+		ok, err := s.q.IsClassMember(ctx, store.IsClassMemberParams{ClassID: classID, UserID: p.UserID})
+		if err != nil {
+			return View{}, err
+		}
+		if !ok {
+			return View{}, ErrNotFound
+		}
+	}
+	c, err := s.get(ctx, s.q, classID)
+	if err != nil {
+		return View{}, err
+	}
+	words, err := s.vocab.WordsOf(ctx, c.VocabSetID)
+	if err != nil {
+		return View{}, err
+	}
+	return View{ID: c.ID, Name: c.Name, BatchSize: c.BatchSize, Progress: c.Progress, Words: words}, nil
 }

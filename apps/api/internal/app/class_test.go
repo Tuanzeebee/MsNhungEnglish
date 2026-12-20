@@ -257,3 +257,44 @@ func TestClassSessions(t *testing.T) {
 	}
 	teacher.json("POST", "/v1/manage/classes/999999/sessions", map[string]any{"from": 1, "to": 2, "kind": "normal"}, 404, nil)
 }
+
+func TestClassAccess(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	memberA := registerStudent(t, srv.URL, "xem-a@example.com", "Học sinh A")
+	outsider := registerStudent(t, srv.URL, "xem-b@example.com", "Học sinh B")
+	c := createClass(t, teacher, 45)
+	view := fmt.Sprintf("/v1/classes/%d", c.ID)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, userID(t, memberA)), nil, 204, nil)
+
+	var mine []classSummary
+	memberA.json("GET", "/v1/me/classes", nil, 200, &mine)
+	if len(mine) != 1 || mine[0].ID != c.ID || mine[0].WordCount != 45 {
+		t.Fatalf("my classes = %+v", mine)
+	}
+	type classView struct {
+		ID        int64 `json:"id"`
+		BatchSize int   `json:"batch_size"`
+		Progress  int   `json:"progress"`
+		Words     []struct {
+			Word   string `json:"word"`
+			Family string `json:"family"`
+		} `json:"words"`
+	}
+	var v classView
+	memberA.json("GET", view, nil, 200, &v)
+	if len(v.Words) != 45 || v.Words[0].Word != "word1" || v.Words[44].Word != "word45" || v.Words[0].Family != "họ" || v.BatchSize != 20 {
+		t.Fatalf("class view = %+v", v)
+	}
+
+	outsider.json("GET", "/v1/me/classes", nil, 200, &mine)
+	if len(mine) != 0 {
+		t.Fatalf("outsider's classes = %+v", mine)
+	}
+	outsider.json("GET", view, nil, 404, nil)
+	teacher.json("GET", view, nil, 200, nil)
+	newClient(t, srv.URL, false).json("GET", view, nil, 401, nil)
+
+	teacher.json("DELETE", fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, userID(t, memberA)), nil, 204, nil)
+	memberA.json("GET", view, nil, 404, nil)
+}

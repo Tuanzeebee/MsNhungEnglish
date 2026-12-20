@@ -196,3 +196,27 @@ func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusCreated, c)
 }
+
+// Mine handles GET /v1/me/classes.
+func (h *Handler) Mine(w http.ResponseWriter, r *http.Request) {
+	out, err := h.s.Mine(r.Context(), principal.From(r.Context()).UserID)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+// View handles GET /v1/classes/{id}.
+func (h *Handler) View(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.IDParam(w, r, "id")
+	if !ok {
+		return
+	}
+	v, err := h.s.View(r.Context(), id, principal.From(r.Context()))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, v)
+}

@@ -148,6 +148,22 @@ func (q *Queries) GetClass(ctx context.Context, id int64) (GetClassRow, error) {
 	return i, err
 }
 
+const isClassMember = `-- name: IsClassMember :one
+SELECT EXISTS (SELECT 1 FROM class_members WHERE class_id = $1 AND user_id = $2)
+`
+
+type IsClassMemberParams struct {
+	ClassID int64
+	UserID  int64
+}
+
+func (q *Queries) IsClassMember(ctx context.Context, arg IsClassMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isClassMember, arg.ClassID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listClassMembers = `-- name: ListClassMembers :many
 SELECT u.id, u.name, u.email
 FROM class_members m JOIN users u ON u.id = m.user_id
@@ -250,6 +266,56 @@ func (q *Queries) ListClasses(ctx context.Context) ([]ListClassesRow, error) {
 	items := []ListClassesRow{}
 	for rows.Next() {
 		var i ListClassesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.VocabSetID,
+			&i.VocabSetTitle,
+			&i.BatchSize,
+			&i.Progress,
+			&i.WordCount,
+			&i.MemberCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMyClasses = `-- name: ListMyClasses :many
+SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
+       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+       (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count
+FROM classes c
+JOIN vocab_sets s ON s.id = c.vocab_set_id
+JOIN class_members m ON m.class_id = c.id AND m.user_id = $1
+ORDER BY c.name, c.id
+`
+
+type ListMyClassesRow struct {
+	ID            int64
+	Name          string
+	VocabSetID    int64
+	VocabSetTitle string
+	BatchSize     int32
+	Progress      int32
+	WordCount     int32
+	MemberCount   int32
+}
+
+func (q *Queries) ListMyClasses(ctx context.Context, userID int64) ([]ListMyClassesRow, error) {
+	rows, err := q.db.Query(ctx, listMyClasses, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMyClassesRow{}
+	for rows.Next() {
+		var i ListMyClassesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,

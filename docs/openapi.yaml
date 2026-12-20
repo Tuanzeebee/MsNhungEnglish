@@ -902,6 +902,37 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /v1/me/classes:
+    get:
+      tags: [classes]
+      operationId: listMyClasses
+      summary: Các lớp của tôi (học sinh)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/classes/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [classes]
+      operationId: viewClass
+      summary: Lớp kèm toàn bộ từ của kho, theo thứ tự
+      description: Chỉ thành viên lớp và giáo viên xem được; người khác nhận 404.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassView' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1616,6 +1647,17 @@ components:
         from: { type: integer, minimum: 1 }
         to: { type: integer, minimum: 1 }
         kind: { type: string, enum: [normal, makeup] }
+    ClassView:
+      type: object
+      required: [id, name, batch_size, progress, words]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        batch_size: { type: integer }
+        progress: { type: integer }
+        words:
+          type: array
+          items: { $ref: '#/components/schemas/VocabWord' }
     KnownWords:
       type: object
       required: [word_ids]

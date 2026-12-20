@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"msnhung/api/internal/store"
+	"msnhung/api/internal/vocab"
 )
 
 const defaultBatch = 20
@@ -69,6 +70,15 @@ type SessionInput struct {
 	From int    `json:"from"`
 	To   int    `json:"to"`
 	Kind string `json:"kind"`
+}
+
+// View is a class as its students study it: the whole word bank, in order.
+type View struct {
+	ID        int64        `json:"id"`
+	Name      string       `json:"name"`
+	BatchSize int          `json:"batch_size"`
+	Progress  int          `json:"progress"`
+	Words     []vocab.Word `json:"words"`
 }
 
 func fromRow(r store.GetClassRow) Class {

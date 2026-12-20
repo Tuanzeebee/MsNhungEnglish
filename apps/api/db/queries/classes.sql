@@ -61,3 +61,15 @@ INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES
 
 -- name: AdvanceClassProgress :exec
 UPDATE classes SET progress = GREATEST(progress, sqlc.arg(to_pos)::int) WHERE id = $1;
+
+-- name: ListMyClasses :many
+SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
+       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+       (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count
+FROM classes c
+JOIN vocab_sets s ON s.id = c.vocab_set_id
+JOIN class_members m ON m.class_id = c.id AND m.user_id = $1
+ORDER BY c.name, c.id;
+
+-- name: IsClassMember :one
+SELECT EXISTS (SELECT 1 FROM class_members WHERE class_id = $1 AND user_id = $2);

@@ -49,6 +49,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *App {
 	issuer := auth.NewIssuer(cfg.JWTSecret, cfg.AccessTTL)
 	users := user.NewService(store.New(pool))
 	exams := exam.NewService(pool)
+	words := vocab.NewService(pool)
 	return &App{
 		Config:   cfg,
 		Pool:     pool,
@@ -57,8 +58,8 @@ func New(cfg config.Config, pool *pgxpool.Pool) *App {
 		Auth:     auth.NewService(pool, users, issuer, cfg.RefreshTTL),
 		Exams:    exams,
 		Attempts: attempt.NewService(pool, exams),
-		Vocab:    vocab.NewService(pool),
-		Classes:  class.NewService(pool),
+		Vocab:    words,
+		Classes:  class.NewService(pool, words),
 	}
 }
 
@@ -113,6 +114,8 @@ func (a *App) Router() (http.Handler, error) {
 			r.Get("/me/attempts", attemptH.ListMine)
 			r.Get("/me/known-words", a.Vocab.GetKnown)
 			r.Put("/me/known-words", a.Vocab.PutKnown)
+			r.Get("/me/classes", classH.Mine)
+			r.Get("/classes/{id}", classH.View)
 			r.Post("/exams/{id}/attempts", attemptH.Start)
 			r.Post("/attempts/{id}/submit", attemptH.Submit)
 			r.Get("/attempts/{id}", attemptH.Get)
