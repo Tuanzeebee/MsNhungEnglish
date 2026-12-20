@@ -28,6 +28,31 @@ type AttemptAnswer struct {
 	IsCorrect  bool
 }
 
+type Class struct {
+	ID         int64
+	Name       string
+	VocabSetID int64
+	BatchSize  int32
+	Progress   int32
+	CreatedAt  time.Time
+}
+
+type ClassMember struct {
+	ClassID int64
+	UserID  int64
+	AddedAt time.Time
+}
+
+type ClassSession struct {
+	ID        int64
+	ClassID   int64
+	FromPos   int32
+	ToPos     int32
+	Kind      string
+	EndedAt   time.Time
+	CreatedBy *int64
+}
+
 type Course struct {
 	ID        int64
 	Slug      string
@@ -172,6 +197,7 @@ type VocabSet struct {
 	Position  int32
 	IsSample  bool
 	CreatedAt time.Time
+	Public    bool
 }
 
 type VocabWord struct {
@@ -183,4 +209,5 @@ type VocabWord struct {
 	PartOfSpeech string
 	Meaning      string
 	Example      string
+	Family       string
 }

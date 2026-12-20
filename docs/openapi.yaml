@@ -658,6 +658,100 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /v1/manage/vocab-sets:
+    get:
+      tags: [vocab]
+      operationId: listDecks
+      summary: Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeckSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [vocab]
+      operationId: createDeck
+      summary: Tạo kho từ của lớp (không hiện ở trang từ vựng công khai)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeckInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/vocab-sets/parse:
+    post:
+      tags: [vocab]
+      operationId: parseDeck
+      summary: Đọc bảng dán từ Excel/Google Sheets hoặc nội dung CSV, không lưu
+      description: >-
+        Cột: STT, Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề.
+        Tối đa 5000 dòng, mỗi ô tối đa 500 ký tự. `errors[].row` tính từ 1, kể cả dòng tiêu đề.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ParseInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ParseResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/manage/vocab-sets/{id}/words:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [vocab]
+      operationId: appendDeckWords
+      summary: Nhập thêm từ vào cuối kho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WordsInput' }
+      responses:
+        '200':
+          description: Số từ của kho sau khi nhập
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WordCount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/vocab-sets/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    delete:
+      tags: [vocab]
+      operationId: deleteDeck
+      summary: Xoá kho từ (409 khi còn lớp dùng)
+      responses:
+        '204': { description: 'Đã xoá' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1217,7 +1311,7 @@ components:
           items: { $ref: '#/components/schemas/VocabWord' }
     VocabWord:
       type: object
-      required: [id, word, ipa, part_of_speech, meaning, example]
+      required: [id, word, ipa, part_of_speech, meaning, example, family]
       properties:
         id: { type: integer, format: int64 }
         word: { type: string }
@@ -1225,6 +1319,82 @@ components:
         part_of_speech: { type: string }
         meaning: { type: string }
         example: { type: string }
+        family: { type: string, description: 'Họ của từ' }
+    VocabWordInput:
+      type: object
+      required: [word, meaning]
+      additionalProperties: false
+      properties:
+        word: { type: string, maxLength: 500 }
+        meaning: { type: string, maxLength: 500 }
+        ipa: { type: string, maxLength: 500 }
+        part_of_speech: { type: string, maxLength: 500 }
+        family: { type: string, maxLength: 500 }
+        example: { type: string, maxLength: 500 }
+    DeckSummary:
+      type: object
+      required: [id, title, public, word_count, class_count]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        public:
+          {
+            type: boolean,
+            description: 'true = bộ từ theo chủ đề ở trang /tu-vung; false = kho của lớp',
+          }
+        word_count: { type: integer }
+        class_count: { type: integer }
+    DeckInput:
+      type: object
+      required: [title, words]
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 200 }
+        words:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/VocabWordInput' }
+    WordsInput:
+      type: object
+      required: [words]
+      additionalProperties: false
+      properties:
+        words:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/VocabWordInput' }
+    Created:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+    WordCount:
+      type: object
+      required: [word_count]
+      properties:
+        word_count: { type: integer }
+    ParseInput:
+      type: object
+      required: [text]
+      additionalProperties: false
+      properties:
+        text: { type: string }
+    ParseResult:
+      type: object
+      required: [words, errors]
+      properties:
+        words:
+          type: array
+          items: { $ref: '#/components/schemas/VocabWordInput' }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/RowError' }
+    RowError:
+      type: object
+      required: [row, message]
+      properties:
+        row: { type: integer }
+        message: { type: string }
     KnownWords:
       type: object
       required: [word_ids]

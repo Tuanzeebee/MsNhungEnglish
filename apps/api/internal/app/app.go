@@ -124,6 +124,12 @@ func (a *App) Router() (http.Handler, error) {
 			r.Get("/manage/exams/{id}/attempts", attemptH.ListForExam)
 			r.Post("/uploads/presign", uploads.Presign)
 
+			r.Get("/manage/vocab-sets", a.Vocab.ManageList)
+			r.Post("/manage/vocab-sets", a.Vocab.CreateDeckHandler)
+			r.Post("/manage/vocab-sets/parse", a.Vocab.Parse)
+			r.Post("/manage/vocab-sets/{id}/words", a.Vocab.AppendWordsHandler)
+			r.Delete("/manage/vocab-sets/{id}", a.Vocab.DeleteDeckHandler)
+
 			r.Get("/imports", importH.List)
 			r.Post("/imports", importH.Create)
 			r.Get("/imports/{id}", importH.Get)

@@ -27,6 +27,33 @@ func (q *Queries) AddKnownWords(ctx context.Context, arg AddKnownWordsParams) er
 	return err
 }
 
+const countClassesUsingDeck = `-- name: CountClassesUsingDeck :one
+SELECT count(*)::int FROM classes WHERE vocab_set_id = $1
+`
+
+func (q *Queries) CountClassesUsingDeck(ctx context.Context, vocabSetID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, countClassesUsingDeck, vocabSetID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const createDeck = `-- name: CreateDeck :one
+INSERT INTO vocab_sets (slug, title, public) VALUES ($1, $2, false) RETURNING id
+`
+
+type CreateDeckParams struct {
+	Slug  string
+	Title string
+}
+
+func (q *Queries) CreateDeck(ctx context.Context, arg CreateDeckParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createDeck, arg.Slug, arg.Title)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createVocabSet = `-- name: CreateVocabSet :one
 INSERT INTO vocab_sets (slug, title, icon, position, is_sample)
 VALUES ($1, $2, $3, $4, $5)
@@ -55,8 +82,8 @@ func (q *Queries) CreateVocabSet(ctx context.Context, arg CreateVocabSetParams) 
 }
 
 const createVocabWord = `-- name: CreateVocabWord :exec
-INSERT INTO vocab_words (set_id, position, word, ipa, part_of_speech, meaning, example)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO vocab_words (set_id, position, word, ipa, part_of_speech, meaning, example, family)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateVocabWordParams struct {
@@ -67,6 +94,7 @@ type CreateVocabWordParams struct {
 	PartOfSpeech string
 	Meaning      string
 	Example      string
+	Family       string
 }
 
 func (q *Queries) CreateVocabWord(ctx context.Context, arg CreateVocabWordParams) error {
@@ -78,8 +106,21 @@ func (q *Queries) CreateVocabWord(ctx context.Context, arg CreateVocabWordParams
 		arg.PartOfSpeech,
 		arg.Meaning,
 		arg.Example,
+		arg.Family,
 	)
 	return err
+}
+
+const deleteDeck = `-- name: DeleteDeck :execrows
+DELETE FROM vocab_sets WHERE id = $1
+`
+
+func (q *Queries) DeleteDeck(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDeck, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteKnownWords = `-- name: DeleteKnownWords :exec
@@ -100,6 +141,82 @@ func (q *Queries) GetVocabSetIDBySlug(ctx context.Context, slug string) (int64, 
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listDeckWords = `-- name: ListDeckWords :many
+SELECT id, set_id, position, word, ipa, part_of_speech, meaning, example, family FROM vocab_words WHERE set_id = $1 ORDER BY position
+`
+
+func (q *Queries) ListDeckWords(ctx context.Context, setID int64) ([]VocabWord, error) {
+	rows, err := q.db.Query(ctx, listDeckWords, setID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VocabWord{}
+	for rows.Next() {
+		var i VocabWord
+		if err := rows.Scan(
+			&i.ID,
+			&i.SetID,
+			&i.Position,
+			&i.Word,
+			&i.Ipa,
+			&i.PartOfSpeech,
+			&i.Meaning,
+			&i.Example,
+			&i.Family,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDecks = `-- name: ListDecks :many
+SELECT s.id, s.title, s.public,
+       (SELECT count(*) FROM vocab_words w WHERE w.set_id = s.id)::int AS word_count,
+       (SELECT count(*) FROM classes c WHERE c.vocab_set_id = s.id)::int AS class_count
+FROM vocab_sets s
+ORDER BY s.public, s.created_at DESC, s.id DESC
+`
+
+type ListDecksRow struct {
+	ID         int64
+	Title      string
+	Public     bool
+	WordCount  int32
+	ClassCount int32
+}
+
+func (q *Queries) ListDecks(ctx context.Context) ([]ListDecksRow, error) {
+	rows, err := q.db.Query(ctx, listDecks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDecksRow{}
+	for rows.Next() {
+		var i ListDecksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Public,
+			&i.WordCount,
+			&i.ClassCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listKnownWordIDs = `-- name: ListKnownWordIDs :many
@@ -127,7 +244,7 @@ func (q *Queries) ListKnownWordIDs(ctx context.Context, userID int64) ([]int64, 
 }
 
 const listVocabSets = `-- name: ListVocabSets :many
-SELECT id, slug, title, icon, position, is_sample, created_at FROM vocab_sets ORDER BY position, id
+SELECT id, slug, title, icon, position, is_sample, created_at, public FROM vocab_sets WHERE public ORDER BY position, id
 `
 
 func (q *Queries) ListVocabSets(ctx context.Context) ([]VocabSet, error) {
@@ -147,6 +264,7 @@ func (q *Queries) ListVocabSets(ctx context.Context) ([]VocabSet, error) {
 			&i.Position,
 			&i.IsSample,
 			&i.CreatedAt,
+			&i.Public,
 		); err != nil {
 			return nil, err
 		}
@@ -159,7 +277,9 @@ func (q *Queries) ListVocabSets(ctx context.Context) ([]VocabSet, error) {
 }
 
 const listVocabWords = `-- name: ListVocabWords :many
-SELECT id, set_id, position, word, ipa, part_of_speech, meaning, example FROM vocab_words ORDER BY set_id, position
+SELECT w.id, w.set_id, w.position, w.word, w.ipa, w.part_of_speech, w.meaning, w.example, w.family FROM vocab_words w JOIN vocab_sets s ON s.id = w.set_id
+WHERE s.public
+ORDER BY w.set_id, w.position
 `
 
 func (q *Queries) ListVocabWords(ctx context.Context) ([]VocabWord, error) {
@@ -180,6 +300,7 @@ func (q *Queries) ListVocabWords(ctx context.Context) ([]VocabWord, error) {
 			&i.PartOfSpeech,
 			&i.Meaning,
 			&i.Example,
+			&i.Family,
 		); err != nil {
 			return nil, err
 		}
@@ -189,4 +310,26 @@ func (q *Queries) ListVocabWords(ctx context.Context) ([]VocabWord, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockDeck = `-- name: LockDeck :one
+SELECT id FROM vocab_sets WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockDeck(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockDeck, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const maxWordPosition = `-- name: MaxWordPosition :one
+SELECT coalesce(max(position), 0)::int FROM vocab_words WHERE set_id = $1
+`
+
+func (q *Queries) MaxWordPosition(ctx context.Context, setID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, maxWordPosition, setID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }

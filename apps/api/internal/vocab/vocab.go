@@ -65,7 +65,7 @@ func (s *Service) List(ctx context.Context) ([]Set, error) {
 	}
 	bySet := map[int64][]Word{}
 	for _, w := range words {
-		bySet[w.SetID] = append(bySet[w.SetID], Word{ID: w.ID, Word: w.Word, IPA: w.Ipa, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example})
+		bySet[w.SetID] = append(bySet[w.SetID], Word{ID: w.ID, Word: w.Word, IPA: w.Ipa, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example, Family: w.Family})
 	}
 	out := make([]Set, 0, len(sets))
 	for _, st := range sets {
@@ -114,7 +114,7 @@ func (s *Service) CreateSetIfMissing(ctx context.Context, in SetInput, position 
 		}
 		for i, w := range in.Words {
 			if err := q.CreateVocabWord(ctx, store.CreateVocabWordParams{
-				SetID: id, Position: int32(i + 1), Word: w.Word, Ipa: w.IPA, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example,
+				SetID: id, Position: int32(i + 1), Word: w.Word, Ipa: w.IPA, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example, Family: w.Family,
 			}); err != nil {
 				return err
 			}
