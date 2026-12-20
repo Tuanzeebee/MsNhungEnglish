@@ -100,7 +100,7 @@ CREATE TABLE class_requests (
 - `POST …/sessions` nhận `{from, to, kind}`. Server kiểm tra `1 ≤ from ≤ to ≤ số từ`.
   - `kind = normal`: ghi lịch sử và đặt `progress = GREATEST(progress, to)`, trong cùng một transaction.
   - `kind = makeup` (mở lại cho bạn vắng): chỉ ghi lịch sử, mốc giữ nguyên.
-- Sửa mốc bằng tay (`PATCH` lớp, trường `progress`) dùng khi cô bấm nhầm "Kết thúc". Giá trị phải nằm trong
+- Sửa mốc bằng tay (`PUT` lớp, trường `progress`) dùng khi cô bấm nhầm "Kết thúc". Giá trị phải nằm trong
   `0 ≤ progress ≤ số từ`.
 - `progress = số từ` nghĩa là lớp đã học hết. Màn hình báo "Lớp đã học hết kho từ" và chỉ còn cho mở học bù.
 
@@ -118,7 +118,7 @@ Nhóm `staff` (admin và giáo viên):
 | `GET /v1/manage/students?q=`                           | Tìm học sinh theo tên hoặc email, tối đa 20 kết quả                                                                                                                     |
 | `GET /v1/manage/classes` · `POST /v1/manage/classes`   | Danh sách lớp (tên, kho, mốc, sĩ số) · tạo lớp `{name, vocab_set_id, batch_size}`                                                                                       |
 | `GET /v1/manage/classes/{id}`                          | Lớp, thành viên, 30 buổi gần nhất                                                                                                                                       |
-| `PATCH /v1/manage/classes/{id}`                        | Sửa `name`, `vocab_set_id`, `batch_size`, `progress`                                                                                                                    |
+| `PUT /v1/manage/classes/{id}`                          | Sửa `name`, `vocab_set_id`, `batch_size`, `progress`                                                                                                                    |
 | `DELETE /v1/manage/classes/{id}`                       | Xoá lớp                                                                                                                                                                 |
 | `PUT` / `DELETE /v1/manage/classes/{id}/members/{uid}` | Thêm / bỏ học sinh. Chỉ nhận user có `role = 'student'`                                                                                                                 |
 | `POST /v1/manage/classes/{id}/sessions`                | Kết thúc buổi (mục 5)                                                                                                                                                   |
