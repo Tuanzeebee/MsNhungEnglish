@@ -44,7 +44,7 @@ type FileRef struct {
 
 type CreateInput struct {
 	Title  string    `json:"title"`
-	Kind   string    `json:"kind"` // book (default) | reading | listening
+	Kind   string    `json:"kind"` // book (default) | reading | listening | custom (a teacher's own exam)
 	AutoAI bool      `json:"auto_ai"`
 	Files  []FileRef `json:"files"`
 }
@@ -107,8 +107,8 @@ func (in *CreateInput) validate() ValidationErrors {
 	if in.Kind == "" {
 		in.Kind = "book"
 	}
-	if !slices.Contains([]string{"book", "reading", "listening"}, in.Kind) {
-		errs["kind"] = "Loại đề phải là book, reading hoặc listening."
+	if !slices.Contains([]string{"book", "reading", "listening", "custom"}, in.Kind) {
+		errs["kind"] = "Loại đề phải là book, reading, listening hoặc custom."
 	}
 	if len(in.Files) == 0 || len(in.Files) > maxFiles {
 		errs["files"] = fmt.Sprintf("Cần từ 1 đến %d file.", maxFiles)

@@ -917,11 +917,11 @@ export interface components {
             }[];
         };
         /**
-         * @description book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100
+         * @description book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100; custom: đề cô tự soạn (PDF/ảnh), số câu tuỳ ý
          * @default book
          * @enum {string}
          */
-        ImportKind: "book" | "reading" | "listening";
+        ImportKind: "book" | "reading" | "listening" | "custom";
         /** @enum {string} */
         ImportStatus: "queued" | "running" | "ready" | "failed";
         /** @enum {string} */

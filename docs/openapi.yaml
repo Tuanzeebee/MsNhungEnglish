@@ -1339,9 +1339,9 @@ components:
               size: { type: integer, format: int64 }
     ImportKind:
       type: string
-      enum: [book, reading, listening]
+      enum: [book, reading, listening, custom]
       default: book
-      description: 'book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100'
+      description: 'book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100; custom: đề cô tự soạn (PDF/ảnh), số câu tuỳ ý'
     ImportStatus:
       type: string
       enum: [queued, running, ready, failed]

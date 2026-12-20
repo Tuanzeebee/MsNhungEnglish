@@ -407,3 +407,25 @@ func TestMigrationRenamesGeminiStatuses(t *testing.T) {
 		t.Fatalf("after down: %s", got)
 	}
 }
+
+func TestCreateImportCustom(t *testing.T) {
+	a, srv := setup(t, withAI)
+	teacher := teacherClient(t, a, srv.URL)
+
+	var book importBook
+	teacher.json("POST", "/v1/imports", map[string]any{
+		"title": "[Dữ liệu mẫu] Đề ngữ pháp tự soạn", "kind": "custom",
+		"files": []map[string]any{{"path": "de.pdf", "key": "uploads/de.pdf", "size": 1}},
+	}, 201, &book)
+	teacher.json("GET", fmt.Sprintf("/v1/imports/%d", book.ID), nil, 200, &book)
+	if book.Kind != "custom" {
+		t.Fatalf("kind %q, want custom", book.Kind)
+	}
+
+	s, out := teacher.do("POST", "/v1/imports", map[string]any{
+		"title": "x", "kind": "quiz", "files": []map[string]any{{"path": "a.pdf", "key": "uploads/a.pdf", "size": 1}},
+	})
+	if want := "Loại đề phải là book, reading, listening hoặc custom."; s != 422 || !strings.Contains(string(out), want) {
+		t.Fatalf("bad kind: %d %s, want 422 %q", s, out, want)
+	}
+}

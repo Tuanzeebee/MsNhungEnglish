@@ -51,6 +51,10 @@ const SLOTS: Record<Kind, [SlotName, string][]> = {
     ['key', 'Đáp án/'],
   ],
   book: [['book', '']],
+  custom: [
+    ['exam', 'Đề/'],
+    ['key', 'Đáp án/'],
+  ],
 };
 
 const NOTHING: Record<SlotName, File[]> = { exam: [], key: [], audio: [], book: [] };
