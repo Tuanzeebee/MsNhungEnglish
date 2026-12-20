@@ -57,6 +57,9 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] H3 — Làm bài theo nhóm câu, Part 6–7 có bài đọc bên cạnh; đề chỉ có Reading không nhắc tới audio
 - [x] H4 — Tự lưu bài làm trong trình duyệt, tải lại trang thì làm tiếp được
 
+- [x] H5 — Nút "Xóa sách này" cho sách tải nhầm; chính sách bảo mật nói rõ giáo viên xem được kết quả
+- [x] H6 — Đo độc lập Test 4: 200/200 câu, không cờ, đáp án phần nghe khớp 100/100; 1/37 ảnh cắt bị mất dòng (ADR 0003)
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

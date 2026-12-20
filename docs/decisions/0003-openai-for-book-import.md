@@ -25,6 +25,15 @@ Vì vậy worker gửi ảnh `detail: "original"`, yêu cầu khung theo pixel v
 - Xem bằng mắt 71 ảnh cắt: 1 ảnh mất mép phải, không có cờ.
 - Chi phí đo: 0,40 USD cho 241 lượt gọi (1,128 triệu token vào, 148 nghìn token ra, nhân giá ở phần Hệ quả). Đọc mới hoàn toàn hai Test, kể cả bản đồ của PDF cả sách, hết 0,24 USD, tức khoảng 0,12 USD mỗi Test; một sách 10 Test ước khoảng 1–1,5 USD.
 
+## Đo độc lập (Test 4, 20/12/2026)
+
+Test 4 chưa từng được dùng để sửa code.
+
+- Tách đủ 200/200 câu, không câu nào bị cờ, đủ 200 đáp án. Câu 1–100 có hai nguồn đáp án (bảng đáp án và transcript), khớp 100/100. Đáp án câu 101–200 chỉ có một nguồn nên không đối chiếu được.
+- Xem bằng mắt 37 ảnh cắt: 1 ảnh (bài đọc câu 176–180, hai cột) mất một phần dòng cuối cột trái, không có cờ. Phần chữ của bài đó vẫn đủ. Cô nên lướt qua ảnh khi duyệt, kể cả đề không có cờ.
+- Không dùng `--audio`, nên chưa đo mốc audio của Test 4.
+- Chi phí: 0,15 USD cho 88 lượt gọi (436 nghìn token vào, 52 nghìn token ra), kể cả bản đồ của PDF cả sách.
+
 Hai điều học được về model này:
 
 - Gặp phiếu tô trống, model **bịa** ra 100 đáp án. Hỏi thẳng "có trống không" vẫn sai 1/6 lần. Bắt chép lại những gì in cạnh câu 1 rồi mới phân loại kiểu bảng thì đúng 24/24 lần; code còn đối chiếu chữ chép lại với ô đầu tiên và bỏ cả bảng nếu không khớp. Sửa `KEY_PROMPT` thì phải thử lại với phiếu trống.
