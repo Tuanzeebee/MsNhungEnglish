@@ -169,7 +169,7 @@ def transcripts(segments, groups):
     """{group.first: script} for listening groups; a segment goes to the group holding its first number."""
     out = {}
     for first, _, text in segments:
-        g = next((g for g in groups if g.part <= 4 and g.first <= first <= g.last), None)
+        g = next((g for g in groups if g.part is not None and g.part <= 4 and g.first <= first <= g.last), None)
         if g:
             out[g.first] = f"{out[g.first]}\n{text}" if g.first in out else text
     return out

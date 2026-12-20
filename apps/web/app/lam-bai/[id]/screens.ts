@@ -28,7 +28,11 @@ export function hasListening(sections: Section[]): boolean {
   return sections.some((s) => s.part != null && s.part <= 4);
 }
 
-/** The last section whose audio has started at `ms` (exam mode follows it), null before the first. */
+/** The last section whose audio has started at `ms` (exam mode follows it), null before the first.
+ * A section with its own file (copied from another Test) is not on the exam's audio. */
 export function sectionAt(sections: Section[], ms: number): Section | null {
-  return sections.findLast((s) => s.audio_start_ms != null && s.audio_start_ms <= ms) ?? null;
+  return (
+    sections.findLast((s) => !s.audio_url && s.audio_start_ms != null && s.audio_start_ms <= ms) ??
+    null
+  );
 }

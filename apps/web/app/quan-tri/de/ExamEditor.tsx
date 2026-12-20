@@ -140,7 +140,11 @@ function Editor({ id }: { id: number | null }) {
       <Link href="/quan-tri" className="text-[14px] text-brand font-bold">
         ← Quản lý đề
       </Link>
-      {state === 'loading' ? (
+      {state === 'loading' && msg ? (
+        <p className="mt-4 text-[14px] text-red-600" role="alert">
+          {msg.text}
+        </p>
+      ) : state === 'loading' ? (
         <div className="mt-3 h-[420px] rounded-2xl bg-white/70 animate-pulse" />
       ) : (
         <section className="mt-3 bg-white rounded-2xl shadow-sm p-6">

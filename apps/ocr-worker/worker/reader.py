@@ -66,8 +66,8 @@ def _ask(client, kind, parts, schema, *keys):
     return _need(client.call(kind, parts, schema, check=lambda r: _need(r, *keys)), *keys)
 
 
-def _number(v):
-    return v if isinstance(v, int) and 1 <= v <= 200 else None
+def _number(v, top=200):
+    return v if isinstance(v, int) and 1 <= v <= top else None
 
 
 def _options(raw):
@@ -123,17 +123,18 @@ def read_questions(jpeg, page, size, client, snap=lambda box: box, source="toeic
     prompt = QUESTIONS_PROMPT.format(w=w, h=h)
     if source == "custom":
         prompt = prompt.replace("This is one page of a scanned TOEIC test book.", CUSTOM_OPENING)
+    top = 999 if source == "custom" else 200  # past 200 the draft says so instead of losing them quietly
     raw_q, raw_b = _ask(client, "questions", [{"text": prompt}, llm.image_part(jpeg)], QUESTIONS_SCHEMA, "questions", "blocks")
     questions = []
     for q in raw_q:
-        n = _number(q.get("number")) if isinstance(q, dict) else None
+        n = _number(q.get("number"), top) if isinstance(q, dict) else None
         if n:
             box = box_px(q.get("box_2d"), w, h, page, pad=0)
             questions.append(PageQuestion(n, str(q.get("prompt") or "").strip(), _options(q.get("options")),
                                           bool(q.get("unclear")), box and pad_box(snap(box), w, h)))
     blocks = []
     for b in raw_b:
-        first, last = (_number(b.get("first")), _number(b.get("last"))) if isinstance(b, dict) else (None, None)
+        first, last = (_number(b.get("first"), top), _number(b.get("last"), top)) if isinstance(b, dict) else (None, None)
         if first and last and first <= last and b.get("kind") in ("picture", "passage"):
             blocks.append(Block(first, last, b["kind"], box_px(b.get("box_2d"), w, h, page), str(b.get("text") or "").strip()))
     return questions, blocks

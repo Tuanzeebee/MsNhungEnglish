@@ -161,6 +161,16 @@ def run(test_no, book_title, files, read, store, audio_url, client, progress=lam
         for r in reads:
             r.questions = [q for q in r.questions if first <= q.number <= last]
             r.blocks = [b for b in r.blocks if b.first <= last and b.last >= first]
+    if custom:  # exercises that each start again at 1: only one of each number is kept, so the teacher is told
+        pages_of = {}
+        for i, r in enumerate(reads):
+            for q in r.questions:
+                if q.options:
+                    pages_of.setdefault(q.number, set()).add(i)
+        twice = sorted(n for n, where in pages_of.items() if len(where) > 1)
+        if twice:
+            missing.append(f"Câu {', '.join(map(str, twice))} có ở hai chỗ trong file đề nên máy chỉ giữ một lần; "
+                           "cô xem lại và thêm phần còn thiếu.")
     groups = assemble.custom_groups(reads) if custom else assemble.groups(reads)
     numbers = sorted(q.number for g in groups for q in g.questions)
     stats.answers, answer_flags = merge_answers(stats.key, stats.marks, numbers)

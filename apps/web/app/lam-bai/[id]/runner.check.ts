@@ -42,6 +42,13 @@ const marked = [
 assert.equal(sectionAt(marked, 4999), null);
 assert.equal(sectionAt(marked, 5000), marked[0]);
 assert.equal(sectionAt(marked, 60_000), marked[1]);
+// A group copied in from another Test carries its own file: the exam's audio never jumps to it.
+const copied = {
+  ...section(3, 3),
+  audio_url: 'https://example.com/test6.mp3',
+  audio_start_ms: 7000,
+};
+assert.equal(sectionAt([...marked, copied], 60_000), marked[1]);
 
 // Saved work
 const memory = new Map<string, string>();

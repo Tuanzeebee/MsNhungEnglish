@@ -129,3 +129,10 @@ def test_read_questions_custom_prompt():
     custom, toeic = (parts[0]["text"] for _, parts in client.seen)
     assert custom.startswith("This is one page of an English test or exercise. Return every question")
     assert "TOEIC" not in custom and "TOEIC" in toeic
+
+
+def test_read_questions_custom_keeps_numbers_over_200():
+    reply = {"questions": [{"number": 250, "prompt": "x", "unclear": False, "options": []}], "blocks": []}
+    (q,), _ = reader.read_questions(b"jpg", page=0, size=(100, 100), client=Fake(reply), source="custom")
+    assert q.number == 250
+    assert reader.read_questions(b"jpg", page=0, size=(100, 100), client=Fake(reply))[0] == []

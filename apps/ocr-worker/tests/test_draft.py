@@ -106,13 +106,16 @@ def test_custom_draft_minutes_follow_the_count():
     draft, _ = build(own(range(1, 31)), {}, half="custom")
     assert draft["exam"]["minutes"] == 30
     draft, _ = build(own(range(1, 401)), {}, half="custom")
-    assert draft["exam"]["minutes"] == 300
+    assert draft["exam"]["minutes"] == 200  # questions past 200 are left out (and flagged)
 
 
 def test_custom_draft_over_200_questions():
     _, flags = build(own([1, 2, 201]), {1: "A", 2: "A", 201: "A"}, half="custom")
     over = [f for f in flags if f["message"] == "Đề quá 200 câu, cô tách thành hai đề."]
     assert len(over) == 1 and over[0]["path"] == ""
+    # the server takes numbers 1-200 only: the rest is left out, and 3-200 are not "missing"
+    assert [x["number"] for s in _["exam"]["sections"] for x in s["questions"]] == [1, 2]
+    assert [f["message"] for f in flags] == ["Đề quá 200 câu, cô tách thành hai đề."]
 
 
 def test_custom_draft_has_no_toeic_flags():

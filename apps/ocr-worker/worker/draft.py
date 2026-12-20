@@ -1,5 +1,7 @@
 """Builds the exam draft ({exam, sources, pages}) and its review flags from assembled groups. Pure."""
 
+from dataclasses import replace
+
 LETTERS = "ABCD"
 HALVES = {"listening": (1, 100, 45), "reading": (101, 200, 75), None: (1, 200, 120)}  # first, last question, minutes
 
@@ -16,7 +18,11 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
     exam (no parts, numbered from 1, titled after the upload)."""
     flags, sources, sections = [], [], []
     custom = half == "custom"
-    if custom:
+    over = False
+    if custom:  # the server takes numbers 1-200 only: what lies past them is left out, and the teacher told
+        over = any(q.number > 200 for g in groups for q in g.questions)
+        groups = [replace(g, questions=[q for q in g.questions if q.number <= 200]) for g in groups]
+        groups = [g for g in groups if g.questions]
         n = max((q.number for g in groups for q in g.questions), default=0)
         first_question, last_question, minutes = 1, n, min(300, max(10, sum(len(g.questions) for g in groups)))
     else:
@@ -77,7 +83,7 @@ def build_draft(test_no, book_title, groups, answers, transcripts, audio_url, mi
     for n in range(first_question, last_question + 1):
         if n not in where:
             flag("", "missing_question", f"Không tách được câu {n}.")
-    if custom and last_question > 200:
+    if over:
         flag("", "missing_question", "Đề quá 200 câu, cô tách thành hai đề.")
     for message in missing:
         flag("", "missing_file", message)

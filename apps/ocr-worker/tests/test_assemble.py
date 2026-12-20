@@ -142,3 +142,8 @@ def test_custom_groups_single_question_passage_stays_alone():
 def test_custom_groups_keeps_the_read_with_options():
     groups = assemble.custom_groups([page("a", [pq(1, "heading", options=())]), page("b", [pq(1, "real")])])
     assert [q.prompt for g in groups for q in g.questions] == ["real"]
+
+
+def test_transcripts_skip_groups_without_part():
+    gs = assemble.custom_groups([PageRead("p", 0, [pq(1)], [])])
+    assert assemble.transcripts([(1, 1, "A: Hi.")], gs) == {}

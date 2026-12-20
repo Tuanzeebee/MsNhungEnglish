@@ -262,3 +262,17 @@ def test_run_custom_still_says_the_key_is_missing():
     files = [doc("de.png", 3, [page(0, "questions", 3)])]
     _, flags, _, _ = run(files, Fake({"questions": all_questions([1])}), half="custom")
     assert [f["message"] for f in flags if f["kind"] == "missing_file"] == ["Không tìm thấy bảng đáp án của Test 3."]
+
+
+def test_run_custom_reads_a_transcript_page_without_failing():
+    files = [doc("de.png", 3, [page(0, "questions", 3)]), doc("script.png", 3, [page(0, "transcript", 3)])]
+    client = Fake({"questions": all_questions([1]), "transcript": {"segments": [{"first": 1, "last": 1, "text": "A: Hi."}], "marked": []}})
+    draft, _, _, _ = run(files, client, half="custom")
+    assert sorted(client.kinds) == ["questions", "transcript"] and len(draft["exam"]["sections"]) == 1
+
+
+def test_run_custom_flags_a_number_printed_twice():
+    files = [doc("bai 1.png", 3, [page(0, "questions", 3)]), doc("bai 2.png", 3, [page(0, "questions", 3)])]
+    _, flags, _, _ = run(files, Fake({"questions": all_questions([1, 2])}), half="custom")
+    messages = [f["message"] for f in flags]
+    assert "Câu 1, 2 có ở hai chỗ trong file đề nên máy chỉ giữ một lần; cô xem lại và thêm phần còn thiếu." in messages
