@@ -92,3 +92,119 @@ func TestVocabDecks(t *testing.T) {
 	}
 	teacher.json("POST", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"words": sampleWords(1)}, 404, nil)
 }
+
+// createDeck makes a teacher word bank of n words and returns its id.
+func createDeck(t *testing.T, teacher *client, n int) int64 {
+	t.Helper()
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	teacher.json("POST", "/v1/manage/vocab-sets", map[string]any{"title": "[Dữ liệu mẫu] Kho thử", "words": sampleWords(n)}, 201, &created)
+	return created.ID
+}
+
+type classSummary struct {
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	VocabSetID    int64  `json:"vocab_set_id"`
+	VocabSetTitle string `json:"vocab_set_title"`
+	BatchSize     int    `json:"batch_size"`
+	Progress      int    `json:"progress"`
+	WordCount     int    `json:"word_count"`
+	MemberCount   int    `json:"member_count"`
+}
+
+type classDetail struct {
+	classSummary
+	Members []struct {
+		ID    int64  `json:"id"`
+		Name  string `json:"name"`
+		Email string `json:"email"`
+	} `json:"members"`
+	Sessions []struct {
+		ID   int64  `json:"id"`
+		From int    `json:"from"`
+		To   int    `json:"to"`
+		Kind string `json:"kind"`
+	} `json:"sessions"`
+}
+
+// createClass makes a class on a fresh word bank of n words.
+func createClass(t *testing.T, teacher *client, n int) classSummary {
+	t.Helper()
+	var c classSummary
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "[Dữ liệu mẫu] T2-T4-T6 18h", "vocab_set_id": createDeck(t, teacher, n)}, 201, &c)
+	return c
+}
+
+func userID(t *testing.T, c *client) int64 {
+	t.Helper()
+	var me struct {
+		ID int64 `json:"id"`
+	}
+	c.json("GET", "/v1/me", nil, 200, &me)
+	return me.ID
+}
+
+func TestClasses(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	student := registerStudent(t, srv.URL, "lop-a@example.com", "Học sinh A")
+	sid, tid := userID(t, student), userID(t, teacher)
+
+	c := createClass(t, teacher, 45)
+	if c.BatchSize != 20 || c.Progress != 0 || c.WordCount != 45 || c.MemberCount != 0 || c.VocabSetTitle != "[Dữ liệu mẫu] Kho thử" {
+		t.Fatalf("created class = %+v", c)
+	}
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": " ", "vocab_set_id": c.VocabSetID}, 422, nil)
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "Lớp", "vocab_set_id": c.VocabSetID, "batch_size": 201}, 422, nil)
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "Lớp", "vocab_set_id": 999999}, 422, nil)
+
+	member := fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, sid)
+	teacher.json("PUT", member, nil, 204, nil)
+	teacher.json("PUT", member, nil, 204, nil)
+	var d classDetail
+	teacher.json("GET", fmt.Sprintf("/v1/manage/classes/%d", c.ID), nil, 200, &d)
+	if d.MemberCount != 1 || len(d.Members) != 1 || d.Members[0].Email != "lop-a@example.com" {
+		t.Fatalf("after adding twice: %+v", d)
+	}
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, tid), nil, 422, nil)
+
+	var hits []struct {
+		Email string `json:"email"`
+	}
+	teacher.json("GET", "/v1/manage/students?q=LOP-A", nil, 200, &hits)
+	if len(hits) != 1 || hits[0].Email != "lop-a@example.com" {
+		t.Fatalf("student search = %+v", hits)
+	}
+	teacher.json("GET", "/v1/manage/students?q=teacher", nil, 200, &hits)
+	if len(hits) != 0 {
+		t.Fatalf("teacher found by student search: %+v", hits)
+	}
+
+	path := fmt.Sprintf("/v1/manage/classes/%d", c.ID)
+	update := map[string]any{"name": "Lớp mới", "vocab_set_id": c.VocabSetID, "batch_size": 25, "progress": 46}
+	teacher.json("PUT", path, update, 422, nil)
+	update["progress"] = 30
+	var updated classSummary
+	teacher.json("PUT", path, update, 200, &updated)
+	if updated.Name != "Lớp mới" || updated.BatchSize != 25 || updated.Progress != 30 {
+		t.Fatalf("updated = %+v", updated)
+	}
+	update["vocab_set_id"] = createDeck(t, teacher, 10) // shorter than the progress
+	teacher.json("PUT", path, update, 422, nil)
+
+	teacher.json("DELETE", fmt.Sprintf("/v1/manage/vocab-sets/%d", c.VocabSetID), nil, 409, nil)
+	if status, _ := student.do("GET", "/v1/manage/classes", nil); status != 403 {
+		t.Fatalf("student listing classes: status %d, want 403", status)
+	}
+
+	teacher.json("DELETE", member, nil, 204, nil)
+	var list []classSummary
+	teacher.json("GET", "/v1/manage/classes", nil, 200, &list)
+	if len(list) != 1 || list[0].MemberCount != 0 {
+		t.Fatalf("class list = %+v", list)
+	}
+	teacher.json("DELETE", path, nil, 204, nil)
+	teacher.json("GET", path, nil, 404, nil)
+}

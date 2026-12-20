@@ -1,0 +1,161 @@
+package class
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"msnhung/api/internal/store"
+	"msnhung/api/internal/user"
+)
+
+type Service struct {
+	pool *pgxpool.Pool
+	q    *store.Queries
+}
+
+func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }
+
+func (s *Service) List(ctx context.Context) ([]Class, error) {
+	rows, err := s.q.ListClasses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Class, len(rows))
+	for i, r := range rows {
+		out[i] = fromRow(store.GetClassRow(r))
+	}
+	return out, nil
+}
+
+func (s *Service) get(ctx context.Context, q *store.Queries, id int64) (Class, error) {
+	r, err := q.GetClass(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Class{}, ErrNotFound
+	}
+	if err != nil {
+		return Class{}, err
+	}
+	return fromRow(r), nil
+}
+
+// deckWords is the word count of a word bank, or ErrNoDeck.
+func deckWords(ctx context.Context, q *store.Queries, setID int64) (int, error) {
+	n, err := q.DeckWordCount(ctx, setID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNoDeck
+	}
+	return int(n), err
+}
+
+func (s *Service) Create(ctx context.Context, in Input) (Class, error) {
+	if _, err := deckWords(ctx, s.q, in.VocabSetID); err != nil {
+		return Class{}, err
+	}
+	if in.BatchSize == 0 {
+		in.BatchSize = defaultBatch
+	}
+	id, err := s.q.CreateClass(ctx, store.CreateClassParams{Name: in.Name, VocabSetID: in.VocabSetID, BatchSize: int32(in.BatchSize)})
+	if err != nil {
+		return Class{}, err
+	}
+	return s.get(ctx, s.q, id)
+}
+
+func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
+	c, err := s.get(ctx, s.q, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	members, err := s.q.ListClassMembers(ctx, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	sessions, err := s.q.ListClassSessions(ctx, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	d := Detail{Class: c, Members: make([]Member, len(members)), Sessions: make([]Session, len(sessions))}
+	for i, m := range members {
+		d.Members[i] = Member{ID: m.ID, Name: m.Name, Email: m.Email}
+	}
+	for i, x := range sessions {
+		d.Sessions[i] = Session{ID: x.ID, From: int(x.FromPos), To: int(x.ToPos), Kind: x.Kind, EndedAt: x.EndedAt}
+	}
+	return d, nil
+}
+
+// Update replaces a class's settings; the progress must stay within its (possibly new) word bank.
+func (s *Service) Update(ctx context.Context, id int64, in Update) (Class, error) {
+	var out Class
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if _, err := q.LockClass(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		n, err := deckWords(ctx, q, in.VocabSetID)
+		if err != nil {
+			return err
+		}
+		if in.Progress < 0 || in.Progress > n {
+			return ErrProgressRange
+		}
+		if err := q.UpdateClass(ctx, store.UpdateClassParams{
+			ID: id, Name: in.Name, VocabSetID: in.VocabSetID, BatchSize: int32(in.BatchSize), Progress: int32(in.Progress),
+		}); err != nil {
+			return err
+		}
+		out, err = s.get(ctx, q, id)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	n, err := s.q.DeleteClass(ctx, id)
+	if err == nil && n == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// AddMember puts a student in a class; adding twice is a no-op.
+func (s *Service) AddMember(ctx context.Context, classID, userID int64) error {
+	if _, err := s.get(ctx, s.q, classID); err != nil {
+		return err
+	}
+	u, err := s.q.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && u.Role != user.RoleStudent) {
+		return ErrNotStudent
+	}
+	if err != nil {
+		return err
+	}
+	return s.q.AddClassMember(ctx, store.AddClassMemberParams{ClassID: classID, UserID: userID})
+}
+
+func (s *Service) RemoveMember(ctx context.Context, classID, userID int64) error {
+	return s.q.RemoveClassMember(ctx, store.RemoveClassMemberParams{ClassID: classID, UserID: userID})
+}
+
+// SearchStudents finds up to 20 students whose name or email contains q (the newest sign-ups when q is empty).
+func (s *Service) SearchStudents(ctx context.Context, q string) ([]Member, error) {
+	pattern := ""
+	if q = strings.TrimSpace(q); q != "" {
+		pattern = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
+	}
+	rows, err := s.q.SearchStudents(ctx, pattern)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Member, len(rows))
+	for i, r := range rows {
+		out[i] = Member{ID: r.ID, Name: r.Name, Email: r.Email}
+	}
+	return out, nil
+}

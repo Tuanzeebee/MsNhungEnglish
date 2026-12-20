@@ -1,0 +1,71 @@
+// Package class owns classes: their students, their word bank and the progress of the in-class vocabulary checks.
+package class
+
+import (
+	"errors"
+	"time"
+
+	"msnhung/api/internal/store"
+)
+
+const defaultBatch = 20
+
+var (
+	ErrNotFound      = errors.New("class not found")
+	ErrNotStudent    = errors.New("only student accounts can join a class")
+	ErrNoDeck        = errors.New("word bank not found")
+	ErrProgressRange = errors.New("progress outside the word bank")
+)
+
+// Class is one class as the teacher lists it.
+type Class struct {
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	VocabSetID    int64  `json:"vocab_set_id"`
+	VocabSetTitle string `json:"vocab_set_title"`
+	BatchSize     int    `json:"batch_size"`
+	Progress      int    `json:"progress"` // position of the last word checked in class
+	WordCount     int    `json:"word_count"`
+	MemberCount   int    `json:"member_count"`
+}
+
+type Member struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// Session is one ended in-class check: words From..To, "normal" (moves the progress) or "makeup" (does not).
+type Session struct {
+	ID      int64     `json:"id"`
+	From    int       `json:"from"`
+	To      int       `json:"to"`
+	Kind    string    `json:"kind"`
+	EndedAt time.Time `json:"ended_at"`
+}
+
+type Detail struct {
+	Class
+	Members  []Member  `json:"members"`
+	Sessions []Session `json:"sessions"`
+}
+
+type Input struct {
+	Name       string `json:"name"`
+	VocabSetID int64  `json:"vocab_set_id"`
+	BatchSize  int    `json:"batch_size"` // 0 = 20
+}
+
+type Update struct {
+	Name       string `json:"name"`
+	VocabSetID int64  `json:"vocab_set_id"`
+	BatchSize  int    `json:"batch_size"`
+	Progress   int    `json:"progress"`
+}
+
+func fromRow(r store.GetClassRow) Class {
+	return Class{
+		ID: r.ID, Name: r.Name, VocabSetID: r.VocabSetID, VocabSetTitle: r.VocabSetTitle, BatchSize: int(r.BatchSize),
+		Progress: int(r.Progress), WordCount: int(r.WordCount), MemberCount: int(r.MemberCount),
+	}
+}

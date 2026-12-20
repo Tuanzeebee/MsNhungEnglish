@@ -752,6 +752,130 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/manage/students:
+    get:
+      tags: [classes]
+      operationId: searchStudents
+      summary: Tìm học sinh theo tên hoặc email (tối đa 20; không có q = 20 người đăng ký mới nhất)
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassMember' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/manage/classes:
+    get:
+      tags: [classes]
+      operationId: listClasses
+      summary: Danh sách lớp
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [classes]
+      operationId: createClass
+      summary: Tạo lớp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/classes/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [classes]
+      operationId: getClass
+      summary: Lớp, học sinh trong lớp và 30 buổi kiểm tra gần nhất
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [classes]
+      operationId: updateClass
+      summary: Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ)
+      description: Mốc phải nằm trong khoảng 0 đến số từ của kho.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [classes]
+      operationId: deleteClass
+      summary: Xoá lớp
+      responses:
+        '204': { description: 'Đã xoá' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/manage/classes/{id}/members/{uid}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+      - { name: uid, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [classes]
+      operationId: addClassMember
+      summary: Thêm học sinh vào lớp (thêm lại không sao)
+      responses:
+        '204': { description: 'Đã thêm' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [classes]
+      operationId: removeClassMember
+      summary: Bỏ học sinh khỏi lớp
+      responses:
+        '204': { description: 'Đã bỏ' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1395,6 +1519,69 @@ components:
       properties:
         row: { type: integer }
         message: { type: string }
+    ClassSummary:
+      type: object
+      required:
+        [id, name, vocab_set_id, vocab_set_title, batch_size, progress, word_count, member_count]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        vocab_set_id: { type: integer, format: int64 }
+        vocab_set_title: { type: string }
+        batch_size: { type: integer, description: 'Số từ mặc định mỗi buổi kiểm tra' }
+        progress: { type: integer, description: 'Lớp đã kiểm tới từ số mấy (0 = chưa kiểm)' }
+        word_count: { type: integer }
+        member_count: { type: integer }
+    ClassMember:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string }
+    ClassSession:
+      type: object
+      required: [id, from, to, kind, ended_at]
+      properties:
+        id: { type: integer, format: int64 }
+        from: { type: integer }
+        to: { type: integer }
+        kind:
+          {
+            type: string,
+            enum: [normal, makeup],
+            description: 'normal = buổi thường (đẩy mốc), makeup = học bù',
+          }
+        ended_at: { type: string, format: date-time }
+    ClassDetail:
+      allOf:
+        - { $ref: '#/components/schemas/ClassSummary' }
+        - type: object
+          required: [members, sessions]
+          properties:
+            members:
+              type: array
+              items: { $ref: '#/components/schemas/ClassMember' }
+            sessions:
+              type: array
+              items: { $ref: '#/components/schemas/ClassSession' }
+    ClassInput:
+      type: object
+      required: [name, vocab_set_id]
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 100 }
+        vocab_set_id: { type: integer, format: int64 }
+        batch_size: { type: integer, minimum: 0, maximum: 200, description: '0 hoặc bỏ trống = 20' }
+    ClassUpdate:
+      type: object
+      required: [name, vocab_set_id, batch_size, progress]
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 100 }
+        vocab_set_id: { type: integer, format: int64 }
+        batch_size: { type: integer, minimum: 1, maximum: 200 }
+        progress: { type: integer, minimum: 0 }
     KnownWords:
       type: object
       required: [word_ids]

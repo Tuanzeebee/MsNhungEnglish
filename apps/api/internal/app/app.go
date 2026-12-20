@@ -20,6 +20,7 @@ import (
 	"msnhung/api/db"
 	"msnhung/api/internal/attempt"
 	"msnhung/api/internal/auth"
+	"msnhung/api/internal/class"
 	"msnhung/api/internal/config"
 	"msnhung/api/internal/exam"
 	"msnhung/api/internal/httpx"
@@ -41,6 +42,7 @@ type App struct {
 	Exams    *exam.Service
 	Attempts *attempt.Service
 	Vocab    *vocab.Service
+	Classes  *class.Service
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *App {
@@ -56,6 +58,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *App {
 		Exams:    exams,
 		Attempts: attempt.NewService(pool, exams),
 		Vocab:    vocab.NewService(pool),
+		Classes:  class.NewService(pool),
 	}
 }
 
@@ -70,6 +73,7 @@ func (a *App) Router() (http.Handler, error) {
 	examH := exam.NewHandler(a.Exams)
 	attemptH := attempt.NewHandler(a.Attempts)
 	importH := importer.NewHandler(importer.NewService(a.Pool, a.Exams, uploads, a.Config.AIEnabled), a.Exams)
+	classH := class.NewHandler(a.Classes)
 	leadH := lead.NewHandler(store.New(a.Pool), a.Config.SMTP)
 	staff := auth.Require(user.RoleTeacher, user.RoleAdmin)
 	signedIn := auth.Require()
@@ -129,6 +133,15 @@ func (a *App) Router() (http.Handler, error) {
 			r.Post("/manage/vocab-sets/parse", a.Vocab.Parse)
 			r.Post("/manage/vocab-sets/{id}/words", a.Vocab.AppendWordsHandler)
 			r.Delete("/manage/vocab-sets/{id}", a.Vocab.DeleteDeckHandler)
+
+			r.Get("/manage/students", classH.SearchStudents)
+			r.Get("/manage/classes", classH.List)
+			r.Post("/manage/classes", classH.Create)
+			r.Get("/manage/classes/{id}", classH.Get)
+			r.Put("/manage/classes/{id}", classH.Update)
+			r.Delete("/manage/classes/{id}", classH.Delete)
+			r.Put("/manage/classes/{id}/members/{uid}", classH.AddMember)
+			r.Delete("/manage/classes/{id}/members/{uid}", classH.RemoveMember)
 
 			r.Get("/imports", importH.List)
 			r.Post("/imports", importH.Create)
