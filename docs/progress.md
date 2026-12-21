@@ -153,6 +153,20 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
     Task 1 (đọc bảng), 2, 5, 7, 8, 11 là API, kiểm bằng test Go; Task 4 là script PDF, chạy thật bằng khóa AI (59 trang).
 
+  - Lỗi nhỏ từ review cũng đã sửa. Chạy thật ở 390 và 1440px (ảnh `minor-*`):
+    - khách chưa đăng nhập mở link lớp thì được mời đăng nhập rồi quay lại đúng lớp;
+    - giáo viên không thấy form xin học ghép / chuyển lớp;
+    - ô "Số từ" xoá trống được, gõ 5 thì ra 5 thẻ;
+    - mất mạng khi tải lớp thì báo lỗi, không quay mãi;
+    - tab "Đã xử lý" lọc ngay trên server.
+
+    Chỉ kiểm bằng test Go:
+    - bảng dùng dấu `;`, hoặc có dòng trống ở đầu;
+    - dán 5000 dòng (~2 MB);
+    - bấm lại "Kết thúc buổi" trong 30 giây thì không ghi trùng lịch sử;
+    - `kind` sai có lời báo riêng;
+    - ngày học ghép quá 1 năm bị từ chối, học ghép đã qua ngày chỉ còn từ chối được.
+
   - **Chỉ kiểm bằng test** (chưa bấm tay): bấm "Kết thúc buổi" hai lần không nhảy hai đoạn (`TestClassSessions`); đổi kho
     ngắn hơn mốc → 422 (`TestClasses`); học sinh bị bỏ khỏi lớp → 404 (`TestClassAccess`; trang "Không tìm thấy lớp" thì đã
     chạy thật với tài khoản ngoài lớp); kho 1195 từ, đoạn cuối 1181–1195 (`ranges.check.ts`, `deck.check.ts`; trình duyệt

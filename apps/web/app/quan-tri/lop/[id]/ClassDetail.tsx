@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { field, primary } from '../ClassList';
@@ -24,7 +24,11 @@ export function ClassDetail({ id }: { id: number }) {
     () =>
       browserApi
         .GET('/v1/manage/classes/{id}', { params: { path: { id } } })
-        .then(({ data }) => setCls(data ?? null)),
+        .then(({ data }) => setCls(data ?? null))
+        .catch(() => {
+          setError('Không tải được dữ liệu lớp, vui lòng tải lại trang.');
+          setCls((c) => (c === undefined ? null : c));
+        }),
     [id],
   );
   useEffect(() => {
@@ -40,7 +44,7 @@ export function ClassDetail({ id }: { id: number }) {
   if (cls === null)
     return (
       <main className="mx-auto max-w-site px-4 py-8">
-        <p className="font-bold text-brand-ink">Không tìm thấy lớp.</p>
+        <p className="font-bold text-brand-ink">{error || 'Không tìm thấy lớp.'}</p>
         <Link href="/quan-tri/lop" className="mt-4 inline-block font-bold text-brand">
           ← Danh sách lớp
         </Link>
@@ -170,12 +174,15 @@ function Members({
 }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Member[]>([]);
+  const latest = useRef(0); // a slow answer for an older query must not replace a newer one
 
   useEffect(() => {
     const t = setTimeout(() => {
+      const n = ++latest.current;
       browserApi
         .GET('/v1/manage/students', { params: { query: { q } } })
-        .then(({ data }) => setHits(data ?? []));
+        .then(({ data }) => n === latest.current && setHits(data ?? []))
+        .catch(() => {});
     }, 300);
     return () => clearTimeout(t);
   }, [q]);

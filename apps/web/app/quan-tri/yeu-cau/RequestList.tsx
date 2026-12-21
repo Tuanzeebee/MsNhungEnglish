@@ -22,11 +22,11 @@ export function RequestList() {
     const n = ++latest.current;
     return browserApi
       .GET('/v1/manage/class-requests', {
-        params: { query: tab === 'pending' ? { status: 'pending' } : {} },
+        params: { query: { status: tab === 'pending' ? 'pending' : 'decided' } },
       })
       .then(({ data }) => {
         if (n !== latest.current) return;
-        setRequests((data ?? []).filter((r) => (tab === 'pending') === (r.status === 'pending')));
+        setRequests(data ?? []);
       })
       .catch(
         () => n === latest.current && setError('Không tải được yêu cầu, vui lòng tải lại trang.'),

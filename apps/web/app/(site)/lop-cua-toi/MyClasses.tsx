@@ -10,8 +10,13 @@ type ClassSummary = Schemas['ClassSummary'];
 /** The signed-in student's classes, each a card that opens its flashcards. */
 export function MyClasses() {
   const [classes, setClasses] = useState<ClassSummary[] | null | undefined>(undefined);
+  const [student, setStudent] = useState(false); // only students may ask to visit or move (the API refuses staff)
 
   useEffect(() => {
+    browserApi
+      .GET('/v1/me')
+      .then(({ data }) => setStudent(data?.role === 'student'))
+      .catch(() => {});
     browserApi
       .GET('/v1/me/classes')
       .then(({ data, response }) => setClasses(response.status === 401 ? null : (data ?? [])))
@@ -41,7 +46,7 @@ export function MyClasses() {
       ) : (
         <ClassCards classes={classes} />
       )}
-      <ClassRequests classes={classes} />
+      {student && <ClassRequests classes={classes} />}
     </>
   );
 }

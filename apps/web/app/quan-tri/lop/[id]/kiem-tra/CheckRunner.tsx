@@ -16,10 +16,15 @@ const btn =
 export function CheckRunner({ id }: { id: number }) {
   const params = useSearchParams();
   const [cls, setCls] = useState<View | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     browserApi
       .GET('/v1/classes/{id}', { params: { path: { id } } })
-      .then(({ data }) => setCls(data ?? null));
+      .then(({ data }) => setCls(data ?? null))
+      .catch(() => {
+        setFailed(true);
+        setCls(null);
+      });
   }, [id]);
 
   if (cls === undefined)
@@ -32,7 +37,11 @@ export function CheckRunner({ id }: { id: number }) {
     return (
       <main className="mx-auto max-w-site px-4 py-8">
         <p className="font-bold text-brand-ink">
-          {cls ? 'Đoạn từ không nằm trong kho từ của lớp.' : 'Không tìm thấy lớp.'}
+          {cls
+            ? 'Đoạn từ không nằm trong kho từ của lớp.'
+            : failed
+              ? 'Không tải được dữ liệu lớp, vui lòng tải lại trang.'
+              : 'Không tìm thấy lớp.'}
         </p>
         <Link href={`/quan-tri/lop/${id}`} className="mt-4 inline-block font-bold text-brand">
           ← Về trang lớp
@@ -60,6 +69,8 @@ function Runner({
   const [flipped, setFlipped] = useState(false);
   const [viFirst, setViFirst] = useState(false);
   const [sending, setSending] = useState(false);
+  // The "Số từ" box as typed, so clearing it to type a new number does not snap to 1.
+  const [count, setCount] = useState(String(initialTo - from + 1));
   const [error, setError] = useState('');
   const box = useRef<HTMLDivElement>(null);
 
@@ -124,11 +135,14 @@ function Runner({
                 type="number"
                 min={1}
                 max={total - from + 1}
-                value={deck.to - deck.from + 1}
+                value={count}
                 onChange={(e) => {
-                  const n = Math.max(1, Number(e.target.value) || 1);
-                  setDeck((d) => ({ ...d, to: Math.min(from + n - 1, total), step: 0 }));
+                  setCount(e.target.value);
+                  const n = Math.floor(Number(e.target.value));
+                  if (n >= 1)
+                    setDeck((d) => ({ ...d, to: Math.min(from + n - 1, total), step: 0 }));
                 }}
+                onBlur={() => setCount(String(deck.to - deck.from + 1))}
                 className="h-10 w-20 rounded-md border border-gray-300 px-2 bg-white"
               />
             </label>
@@ -152,7 +166,6 @@ function Runner({
           setStarted(true);
         }}
         className="mt-6 flex-1 min-h-[320px] rounded-3xl bg-white shadow-sm px-6 py-10 flex flex-col items-center justify-center text-center"
-        aria-label="Lật thẻ"
       >
         <span className="text-[40px] md:text-[64px] font-extrabold leading-tight text-brand-ink break-words max-w-full">
           {front}

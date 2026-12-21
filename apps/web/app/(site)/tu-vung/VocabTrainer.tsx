@@ -24,9 +24,12 @@ const shuffle = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
 function useKnownWords() {
   const [known, setKnown] = useState<Set<number>>(new Set());
   const [signedIn, setSignedIn] = useState(false);
+  // Marking waits for the saved list: a mark made before it arrives would be overwritten (or go to the wrong store).
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     browserApi.GET('/v1/me/known-words').then(({ data }) => {
+      setLoaded(true);
       if (data) {
         setSignedIn(true);
         setKnown(new Set(data.word_ids));
@@ -40,6 +43,7 @@ function useKnownWords() {
 
   const toggle = useCallback(
     (id: number, on: boolean) => {
+      if (!loaded) return;
       setKnown((prev) => {
         const next = new Set(prev);
         if (on) next.add(id);
@@ -50,10 +54,10 @@ function useKnownWords() {
         return next;
       });
     },
-    [signedIn],
+    [signedIn, loaded],
   );
 
-  return { known, toggle };
+  return { known, toggle, loaded };
 }
 
 export function VocabTrainer({ sets }: { sets: VocabSet[] }) {

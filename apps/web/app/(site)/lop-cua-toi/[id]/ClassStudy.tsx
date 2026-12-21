@@ -17,15 +17,31 @@ export function ClassStudy({ id }: { id: number }) {
   const pathname = usePathname();
   const chosen = useSearchParams().get('doan');
   const [cls, setCls] = useState<View | null | undefined>(undefined);
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     browserApi
       .GET('/v1/classes/{id}', { params: { path: { id } } })
-      .then(({ data }) => setCls(data ?? null))
+      .then(({ data, response }) => {
+        setSignedOut(response.status === 401);
+        setCls(data ?? null);
+      })
       .catch(() => setCls(null));
   }, [id]);
 
   if (cls === undefined) return <div className="h-[420px] rounded-lg bg-gray-50 animate-pulse" />;
+  if (signedOut)
+    return (
+      <div className="mx-auto max-w-[520px] rounded-2xl bg-brand-soft p-10 text-center">
+        <p className="font-bold text-brand-ink">Đăng nhập để xem lớp của bạn.</p>
+        <Link
+          href={`/dang-nhap?next=${encodeURIComponent(pathname)}`}
+          className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+        >
+          Đăng nhập
+        </Link>
+      </div>
+    );
   if (cls === null)
     return (
       <div className="mx-auto max-w-[520px] rounded-2xl bg-brand-soft p-10 text-center">
