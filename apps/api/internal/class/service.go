@@ -201,7 +201,7 @@ func (s *Service) EndSession(ctx context.Context, classID, userID int64, in Sess
 	return out, err
 }
 
-// Mine lists the classes a student belongs to, plus a class they were approved to visit on day today.
+// Mine lists the classes a student belongs to, plus a class they were approved to visit on day today (Visit).
 func (s *Service) Mine(ctx context.Context, userID int64, today time.Time) ([]Class, error) {
 	rows, err := s.q.ListMyClasses(ctx, store.ListMyClassesParams{UserID: userID, Today: today})
 	if err != nil {
@@ -209,7 +209,11 @@ func (s *Service) Mine(ctx context.Context, userID int64, today time.Time) ([]Cl
 	}
 	out := make([]Class, len(rows))
 	for i, r := range rows {
-		out[i] = fromRow(store.GetClassRow(r))
+		out[i] = fromRow(store.GetClassRow{
+			ID: r.ID, Name: r.Name, VocabSetID: r.VocabSetID, VocabSetTitle: r.VocabSetTitle, BatchSize: r.BatchSize,
+			Progress: r.Progress, WordCount: r.WordCount, MemberCount: r.MemberCount,
+		})
+		out[i].Visit = r.Visit
 	}
 	return out, nil
 }

@@ -118,6 +118,7 @@ type classSummary struct {
 	Progress      int    `json:"progress"`
 	WordCount     int    `json:"word_count"`
 	MemberCount   int    `json:"member_count"`
+	Visit         bool   `json:"visit"`
 }
 
 type classDetail struct {
@@ -365,6 +366,11 @@ func TestClassRequests(t *testing.T) {
 	student.json("GET", "/v1/me/classes", nil, 200, &mine)
 	if len(mine) != 2 {
 		t.Fatalf("classes on the visit day = %+v, want the own class and the visited one", mine)
+	}
+	for _, c := range mine {
+		if c.Visit != (c.ID == to.ID) {
+			t.Fatalf("class %d visit = %v, want true only for the visited class", c.ID, c.Visit)
+		}
 	}
 	student.json("GET", fmt.Sprintf("/v1/classes/%d", to.ID), nil, 200, nil)
 	if _, err := a.Classes.View(context.Background(), to.ID, principal.Principal{UserID: sid, Role: "student"}, class.Today().AddDate(0, 0, 1)); !errors.Is(err, class.ErrNotFound) {

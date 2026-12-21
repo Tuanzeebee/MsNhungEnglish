@@ -1707,7 +1707,17 @@ components:
     ClassSummary:
       type: object
       required:
-        [id, name, vocab_set_id, vocab_set_title, batch_size, progress, word_count, member_count]
+        [
+          id,
+          name,
+          vocab_set_id,
+          vocab_set_title,
+          batch_size,
+          progress,
+          word_count,
+          member_count,
+          visit,
+        ]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -1717,6 +1727,9 @@ components:
         progress: { type: integer, description: 'Lớp đã kiểm tới từ số mấy (0 = chưa kiểm)' }
         word_count: { type: integer }
         member_count: { type: integer }
+        visit:
+          type: boolean
+          description: 'Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh'
     ClassMember:
       type: object
       required: [id, name, email]

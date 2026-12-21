@@ -1216,6 +1216,8 @@ export interface components {
             progress: number;
             word_count: number;
             member_count: number;
+            /** @description Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh */
+            visit: boolean;
         };
         ClassMember: {
             /** Format: int64 */

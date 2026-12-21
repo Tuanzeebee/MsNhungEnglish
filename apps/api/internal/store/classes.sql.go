@@ -466,7 +466,8 @@ func (q *Queries) ListClasses(ctx context.Context) ([]ListClassesRow, error) {
 const listMyClasses = `-- name: ListMyClasses :many
 SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
        (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
-       (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count
+       (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count,
+       NOT EXISTS (SELECT 1 FROM class_members m3 WHERE m3.class_id = c.id AND m3.user_id = $1) AS visit
 FROM classes c
 JOIN vocab_sets s ON s.id = c.vocab_set_id
 WHERE c.id IN (SELECT m.class_id FROM class_members m WHERE m.user_id = $1
@@ -490,6 +491,7 @@ type ListMyClassesRow struct {
 	Progress      int32
 	WordCount     int32
 	MemberCount   int32
+	Visit         bool
 }
 
 func (q *Queries) ListMyClasses(ctx context.Context, arg ListMyClassesParams) ([]ListMyClassesRow, error) {
@@ -510,6 +512,7 @@ func (q *Queries) ListMyClasses(ctx context.Context, arg ListMyClassesParams) ([
 			&i.Progress,
 			&i.WordCount,
 			&i.MemberCount,
+			&i.Visit,
 		); err != nil {
 			return nil, err
 		}

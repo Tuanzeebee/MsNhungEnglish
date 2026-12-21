@@ -65,7 +65,8 @@ UPDATE classes SET progress = GREATEST(progress, sqlc.arg(to_pos)::int) WHERE id
 -- name: ListMyClasses :many
 SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
        (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
-       (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count
+       (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count,
+       NOT EXISTS (SELECT 1 FROM class_members m3 WHERE m3.class_id = c.id AND m3.user_id = @user_id) AS visit
 FROM classes c
 JOIN vocab_sets s ON s.id = c.vocab_set_id
 WHERE c.id IN (SELECT m.class_id FROM class_members m WHERE m.user_id = @user_id

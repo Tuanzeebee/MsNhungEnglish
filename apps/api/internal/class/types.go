@@ -29,6 +29,7 @@ type Class struct {
 	Progress      int    `json:"progress"` // position of the last word checked in class
 	WordCount     int    `json:"word_count"`
 	MemberCount   int    `json:"member_count"`
+	Visit         bool   `json:"visit"` // only in a student's list: a class they visit today, not their own
 }
 
 type Member struct {
