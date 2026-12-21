@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { browserApi, type User } from '@/lib/api';
+import { REQUESTS_CHANGED } from './yeu-cau/RequestList';
 
 // Add a line here when a new admin section gets its page.
 // exact: only that path (plus `prefixes`), else every path under href.
@@ -21,6 +22,7 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefi
     { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
     { href: '/quan-tri/tu-vung', label: 'Kho từ vựng', icon: 'cards' },
     { href: '/quan-tri/lop', label: 'Lớp học', icon: 'cap' },
+    { href: '/quan-tri/yeu-cau', label: 'Yêu cầu của học sinh', icon: 'send' },
   ];
 
 /** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */
@@ -42,6 +44,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   const staff = me && me.role !== 'student';
+
+  // Pending class requests, shown next to their menu entry; refreshed on navigation and after a decision.
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (!staff) return;
+    const load = () =>
+      browserApi
+        .GET('/v1/manage/class-requests', { params: { query: { status: 'pending' } } })
+        .then(({ data }) => setPending(data?.length ?? 0))
+        .catch(() => {});
+    load();
+    window.addEventListener(REQUESTS_CHANGED, load);
+    return () => window.removeEventListener(REQUESTS_CHANGED, load);
+  }, [staff, pathname]);
 
   const sidebar = (
     <nav aria-label="Quản trị" className="flex h-full flex-col bg-brand-ink text-white">
@@ -66,6 +82,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
               >
                 <Icon name={n.icon} className="w-5 h-5" />
                 {n.label}
+                {n.href === '/quan-tri/yeu-cau' && pending > 0 && (
+                  <span
+                    className="ml-auto rounded-full bg-brand-accent px-2 text-[12px] text-white"
+                    aria-label={`${pending} yêu cầu đang chờ`}
+                  >
+                    {pending}
+                  </span>
+                )}
               </Link>
             </li>
           );

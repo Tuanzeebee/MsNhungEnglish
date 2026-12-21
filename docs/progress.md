@@ -111,11 +111,13 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
 ## Từ vựng theo lớp (spec: docs/superpowers/specs/2026-12-20-class-vocab-design.md)
 
-- [ ] L1 — Kho từ: migration, dán bảng/CSV để nhập, kho lớp không hiện ở /tu-vung, script chuyển `từ vựng.pdf` (chờ đồng ý chi phí AI)
+- [x] L1 — Kho từ: migration, dán bảng/CSV để nhập, kho lớp không hiện ở /tu-vung, script chuyển `từ vựng.pdf`
   - Xong và đã chạy thật (Chrome qua Playwright, 390 và 1440px, tài khoản `[Dữ liệu mẫu] Cô thử`): dán bảng có dòng lỗi → xem trước báo
     "Dòng 4: Thiếu nghĩa", phải tick "Bỏ qua các dòng lỗi" mới lưu được; kho mới không có trong `/v1/vocab-sets` công khai
   - Script `scripts/vocab_pdf.py`: chạy thử 2 trang (3–4) bằng khóa thật: 2 lượt gọi, ~0,0033 USD, 17 từ đúng dấu và phiên âm.
-    Còn chờ đồng ý chạy 59 trang (4–62)
+    Chạy đủ 59 trang (4–62, đã đồng ý): 59 lượt gọi, 290 221 token vào / 78 551 token ra, ~0,15 USD, ra đủ 1200/1200 từ,
+    STT liền từ 1 đến 1200. Cần cô xem lại: từ số 361 "huge" có nghĩa nằm ở cột "Họ của từ" (PDF bày như vậy); cột ví dụ chỉ
+    có tới từ số 660. File CSV không commit, cô dán vào trang "Kho từ vựng" để nhập
 - [x] L2 — Lớp và học sinh trong lớp. Đã chạy thật (390 và 1440px): tạo lớp `[Dữ liệu mẫu] T2-T4-T6 18h`, tìm
       `hs-thu` thấy đúng 1 học sinh, thêm / bỏ / thêm lại; sửa mốc vượt kho từ thì báo "Mốc phải nằm trong kho từ của lớp."
 - [x] L3 — Màn hình kiểm tra trên lớp: mốc tiến độ, học bù, sửa mốc. Đã chạy thật (kho 45 từ, 390 và 1440px):
@@ -126,7 +128,12 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
       "Lớp đã học tới từ 20 / 45"; mở lớp thì đoạn 21–40 "Sắp kiểm tra" được chọn sẵn, 20 thẻ bắt đầu từ word21; đoạn cuối
       41–45 có 5 từ; "Xem hết" 45 từ; tài khoản ngoài lớp mở link lớp thấy "Không tìm thấy lớp", chưa đăng nhập thì được mời
       đăng nhập; `/tu-vung` vẫn như cũ, không có kho của lớp. Console trình duyệt không có lỗi
-- [ ] L5 — Xin học ghép 1 buổi / chuyển lớp, cô duyệt
+- [x] L5 — Xin học ghép 1 buổi / chuyển lớp, cô duyệt. Đã chạy thật (390 và 1440px, học sinh mẫu mới
+      `[Dữ liệu mẫu] Học sinh ghép lớp …` được thêm vào lớp 45 từ): xin học ghép hôm nay → "Đang chờ", menu quản trị hiện số
+      yêu cầu chờ; cô trả lời "Ok em…" và Duyệt → yêu cầu sang tab "Đã xử lý"; học sinh thấy lớp kia gắn "Học ghép hôm nay",
+      thấy lời cô và mở được lớp; xin chuyển hẳn → cô duyệt ở 390px → học sinh chỉ còn lớp mới. `TestClassRequests` kiểm
+      thêm: ngày hôm qua / thiếu ngày → 422, gửi trùng → 409, giáo viên gửi → 403, sang ngày mai thì lớp học ghép trả 404,
+      duyệt lại yêu cầu đã xử lý → 409, học sinh gọi route quản trị → 403
 
 ## Backlog — rà lại và làm sau
 

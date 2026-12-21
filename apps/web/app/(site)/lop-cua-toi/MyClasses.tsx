@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { browserApi, type Schemas } from '@/lib/api';
+import { ClassRequests } from './ClassRequests';
 
 type ClassSummary = Schemas['ClassSummary'];
 
@@ -30,13 +31,22 @@ export function MyClasses() {
         </Link>
       </div>
     );
-  if (classes.length === 0)
-    return (
-      <p className="text-center text-body">
-        Cô chưa thêm bạn vào lớp nào. Khi cô thêm, lớp sẽ hiện ở đây.
-      </p>
-    );
 
+  return (
+    <>
+      {classes.length === 0 ? (
+        <p className="text-center text-body">
+          Cô chưa thêm bạn vào lớp nào. Khi cô thêm, lớp sẽ hiện ở đây.
+        </p>
+      ) : (
+        <ClassCards classes={classes} />
+      )}
+      <ClassRequests classes={classes} />
+    </>
+  );
+}
+
+function ClassCards({ classes }: { classes: ClassSummary[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {classes.map((c) => (
@@ -46,6 +56,11 @@ export function MyClasses() {
           className="block rounded-2xl border-2 border-gray-100 bg-white p-5 hover:border-brand"
         >
           <b className="text-[18px] text-brand-ink">{c.name}</b>
+          {c.visit && (
+            <span className="ml-2 inline-block whitespace-nowrap align-middle rounded-full bg-tint-cream px-2 py-0.5 text-[12px] font-bold text-brand-ink">
+              Học ghép hôm nay
+            </span>
+          )}
           <div className="mt-4 h-2 rounded-full bg-brand-sky overflow-hidden">
             <div
               className="h-full bg-brand rounded-full"
