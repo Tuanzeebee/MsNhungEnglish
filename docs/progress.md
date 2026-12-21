@@ -135,6 +135,24 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
       thêm: ngày hôm qua / thiếu ngày → 422, gửi trùng → 409, giáo viên gửi → 403, sang ngày mai thì lớp học ghép trả 404,
       duyệt lại yêu cầu đã xử lý → 409, học sinh gọi route quản trị → 403
 
+- Kiểm chứng (21/12/2026, nhánh `feat/class-vocab`):
+  - **Chạy thật** trên Chrome (Playwright, 390 và 1440px, dev stack Docker): toàn bộ L1–L5 như ghi ở trên; sau review chạy
+    thêm: form "Sửa lớp" để mở trong lúc kiểm tra rồi bấm Lưu vẫn giữ mốc 20 (trước khi sửa bị về 0); Back sau "Kết thúc
+    buổi" không mở lại buổi đã xong; mốc 35 (lệch lưới 20) thì trang học sinh có thẻ đoạn "36–45 · Sắp kiểm tra" chọn sẵn.
+    Script chuyển PDF chạy thật bằng khóa AI (59 trang).
+  - **Chỉ kiểm bằng test** (chưa bấm tay): bấm "Kết thúc buổi" hai lần không nhảy hai đoạn (`TestClassSessions`); đổi kho
+    ngắn hơn mốc → 422 (`TestClasses`); học sinh bị bỏ khỏi lớp → 404 (`TestClassAccess`; trang "Không tìm thấy lớp" thì đã
+    chạy thật với tài khoản ngoài lớp); kho 1195 từ, đoạn cuối 1181–1195 (`ranges.check.ts`, `deck.check.ts`; trình duyệt
+    mới chạy với kho 45 từ); lớp học ghép sang ngày hôm sau → 404 (`TestClassRequests` truyền ngày mai); các kiểu bảng dán
+    (ô nhiều dòng, BOM, ô bắt đầu bằng dấu ngoặc kép, `TestParseTable`).
+  - **Chưa kiểm** (chỉ đọc code): hai giáo viên cùng duyệt một yêu cầu (khoá `FOR UPDATE`), hai lần gửi yêu cầu cùng lúc
+    (unique index); dán đủ 1200 từ của file CSV qua giao diện (cô sẽ dán).
+  - Integration test chạy thật trên Postgres (`TEST_DATABASE_URL`, không bị bỏ qua): `TestVocabDecks`, `TestClasses`,
+    `TestClassSessions`, `TestClassAccess`, `TestClassRequests`.
+  - Dữ liệu mẫu để lại trong DB dev (đều gắn `[Dữ liệu mẫu]`): cô `co-thu@example.com`, học sinh `hs-thu@example.com`,
+    các học sinh `ghep-lop-…` / `ngoai-lop-…@example.com`, kho "Kho thử", "Kho 45 từ", các lớp "T2-T4-T6 18h", "Lớp kiểm
+    tra 45 từ", "Lớp thử màn kiểm tra …", cùng lịch sử buổi và yêu cầu do các lần chạy thử tạo ra
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")
