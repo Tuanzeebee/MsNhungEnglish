@@ -71,6 +71,7 @@ export function ClassDetail({ id }: { id: number }) {
       {error && <p className="mt-3 text-[14px] font-bold text-red-600">{error}</p>}
       {editing && (
         <ClassEdit
+          key={cls.id}
           cls={cls}
           onDone={() => {
             setEditing(false);
@@ -91,7 +92,6 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
   const [name, setName] = useState(cls.name);
   const [deckId, setDeckId] = useState(cls.vocab_set_id);
   const [batch, setBatch] = useState(cls.batch_size);
-  const [progress, setProgress] = useState(cls.progress);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -101,14 +101,15 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
   async function save() {
     const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
       params: { path: { id: cls.id } },
-      body: { name, vocab_set_id: deckId, batch_size: batch, progress },
+      // The mark is the class's current one (a check may have moved it while this form was open); "Sửa mốc" edits it.
+      body: { name, vocab_set_id: deckId, batch_size: batch, progress: cls.progress },
     });
     if (error) return setError(errorText(error));
     onDone();
   }
 
   return (
-    <section className="mt-4 bg-white rounded-2xl p-5 md:p-6 grid gap-4 md:grid-cols-4 md:items-end">
+    <section className="mt-4 bg-white rounded-2xl p-5 md:p-6 grid gap-4 md:grid-cols-3 md:items-end">
       <label className="text-[14px] font-bold text-brand-ink">
         Tên lớp
         <input
@@ -145,17 +146,7 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
           className={`${field} mt-1 w-full font-normal`}
         />
       </label>
-      <label className="text-[14px] font-bold text-brand-ink">
-        Mốc: đã học tới từ số
-        <input
-          type="number"
-          min={0}
-          value={progress}
-          onChange={(e) => setProgress(Number(e.target.value))}
-          className={`${field} mt-1 w-full font-normal`}
-        />
-      </label>
-      <div className="md:col-span-4 flex gap-2">
+      <div className="md:col-span-3 flex gap-2">
         <button onClick={save} disabled={!name.trim()} className={primary}>
           Lưu
         </button>
@@ -163,7 +154,7 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
           Huỷ
         </button>
       </div>
-      {error && <p className="md:col-span-4 text-[14px] font-bold text-red-600">{error}</p>}
+      {error && <p className="md:col-span-3 text-[14px] font-bold text-red-600">{error}</p>}
     </section>
   );
 }

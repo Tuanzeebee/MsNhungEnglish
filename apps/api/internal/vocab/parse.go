@@ -29,7 +29,8 @@ func ParseTable(text string) ([]Word, []RowError) {
 	r := csv.NewReader(strings.NewReader(text))
 	r.LazyQuotes = true // a bare quote inside an example sentence is kept as is
 	r.FieldsPerRecord = -1
-	if strings.Contains(first, "\t") {
+	tabs := strings.Contains(first, "\t")
+	if tabs {
 		r.Comma = '\t'
 	}
 
@@ -54,6 +55,13 @@ func ParseTable(text string) ([]Word, []RowError) {
 			continue
 		}
 		if strings.TrimSpace(strings.Join(rec, "")) == "" {
+			continue
+		}
+		// A pasted cell that starts with a quote (Excel adds none unless the cell has a line break) makes the reader
+		// run on through the next rows; the tab inside the field gives it away.
+		if tabs && strings.ContainsRune(strings.Join(rec, ""), '\t') {
+			errs = append(errs, RowError{Row: row, Message: "Một ô bắt đầu bằng dấu ngoặc kép làm dính các dòng sau. " +
+				"Thêm một ký tự trước dấu ngoặc kép (ví dụ dấu cách) rồi dán lại."})
 			continue
 		}
 		if len(words) == MaxRows {

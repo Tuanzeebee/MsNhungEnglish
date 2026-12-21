@@ -78,6 +78,22 @@ func TestParseTable(t *testing.T) {
 			wantCount: MaxRows,
 		},
 		{
+			// Excel quotes a cell only when it has a line break; a cell that merely starts with a quote makes the reader
+			// run on through the next rows. That must be an error, never a silently merged word.
+			name: "cell starting with a quote swallows the next rows",
+			in:   "1\tgo\tđi\t\tv.\t/ɡəʊ/\t\"Go!\" he said.\n2\tcome\tđến\t\tv.\t/kʌm/\tCome here.\n",
+			wantErrs: []RowError{{Row: 1, Message: "Một ô bắt đầu bằng dấu ngoặc kép làm dính các dòng sau. " +
+				"Thêm một ký tự trước dấu ngoặc kép (ví dụ dấu cách) rồi dán lại."}},
+		},
+		{
+			name: "the fix the error suggests: a space before the quote",
+			in:   "1\tgo\tđi\t\tv.\t\t \"Go!\" he said.\n2\tcome\tđến\t\tv.\t\tCome here.",
+			wantWords: []Word{
+				{Word: "go", Meaning: "đi", PartOfSpeech: "v.", Example: "\"Go!\" he said."},
+				{Word: "come", Meaning: "đến", PartOfSpeech: "v.", Example: "Come here."},
+			},
+		},
+		{
 			name:      "stray quote inside a cell is kept",
 			in:        "1\tsay\tnói\t\tv.\t\tHe said \"hi\" to me.",
 			wantWords: []Word{{Word: "say", Meaning: "nói", PartOfSpeech: "v.", Example: "He said \"hi\" to me."}},

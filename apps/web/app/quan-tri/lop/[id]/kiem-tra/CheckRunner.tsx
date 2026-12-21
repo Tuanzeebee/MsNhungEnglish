@@ -96,7 +96,7 @@ function Runner({
       setSending(false);
       return setError(errorText(error));
     }
-    router.push(`/quan-tri/lop/${cls.id}`);
+    router.replace(`/quan-tri/lop/${cls.id}`); // Back must not land on the finished check
   }
 
   const pos = position(deck);

@@ -14,3 +14,9 @@ export function nextRange(progress: number, size: number, total: number): Range 
   if (progress >= total) return null;
   return { from: progress + 1, to: Math.min(progress + size, total) };
 }
+
+/** The chips a student picks from: the grid, plus the exact next stretch when it is off the grid (e.g. 36–55). */
+export function withNext(all: Range[], next: Range | null): Range[] {
+  if (!next || all.some((r) => r.from === next.from && r.to === next.to)) return all;
+  return [...all, next].sort((a, b) => a.from - b.from || a.to - b.to);
+}

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi, type Schemas, type VocabSet } from '@/lib/api';
-import { nextRange, ranges, type Range } from '@/lib/ranges';
+import { nextRange, ranges, withNext, type Range } from '@/lib/ranges';
 import { VocabTrainer } from '../../tu-vung/VocabTrainer';
 
 type View = Schemas['ClassView'];
@@ -37,14 +37,9 @@ export function ClassStudy({ id }: { id: number }) {
     );
 
   const total = cls.words.length;
-  const all = ranges(total, cls.batch_size);
   const next = nextRange(cls.progress, cls.batch_size, total);
-  const current =
-    chosen === 'all'
-      ? null
-      : (all.find((r) => key(r) === chosen) ??
-        (next ? all.find((r) => r.from === next.from) : null) ??
-        null);
+  const all = withNext(ranges(total, cls.batch_size), next);
+  const current = chosen === 'all' ? null : (all.find((r) => key(r) === chosen) ?? next);
   const range = current ?? { from: 1, to: total };
   const set: VocabSet = {
     id: cls.id,
@@ -73,11 +68,11 @@ export function ClassStudy({ id }: { id: number }) {
         aria-label="Chọn đoạn từ"
       >
         {all.map((r) => {
-          const upcoming = next?.from === r.from;
-          const active = current?.from === r.from;
+          const upcoming = !!next && key(next) === key(r);
+          const active = !!current && key(current) === key(r);
           return (
             <button
-              key={r.from}
+              key={key(r)}
               role="tab"
               aria-selected={active}
               onClick={() => pick(key(r))}
