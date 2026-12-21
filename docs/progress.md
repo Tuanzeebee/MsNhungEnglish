@@ -140,7 +140,19 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
     thêm: form "Sửa lớp" để mở trong lúc kiểm tra rồi bấm Lưu vẫn giữ mốc 20 (trước khi sửa bị về 0); Back sau "Kết thúc
     buổi" không mở lại buổi đã xong; mốc 35 (lệch lưới 20) thì trang học sinh có thẻ đoạn "36–45 · Sắp kiểm tra" chọn sẵn. Buổi
     thường bắt đầu vượt mốc (mốc 40, kiểm 43–45) bị từ chối với lời nhắn dùng "Sửa mốc" (cả 390 và 1440px).
-    Script chuyển PDF chạy thật bằng khóa AI (59 trang).
+  - Bước "Chạy thật" của plan ↔ ảnh chụp trong `screenshots/` (thư mục không commit), mỗi luồng có cả `-390` và `-1440`:
+
+    | Task | Luồng                                                               | Ảnh                                                                                                                                            |
+    | ---- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+    | 3    | Dán bảng, xem trước, lưu kho; `/tu-vung` không có kho lớp           | `quan-tri_tu-vung`, `quan-tri_tu-vung-import`, `tu-vung`                                                                                       |
+    | 6    | Tạo lớp, thêm / bỏ học sinh mẫu                                     | `quan-tri_lop`, `quan-tri_lop_id`                                                                                                              |
+    | 9    | Kiểm 1–20, kết thúc, trang lớp hiện "21 → 40"                       | `quan-tri_lop_kiem-tra`, `quan-tri_lop_id-sessions`, `review-i1-class`                                                                         |
+    | 10   | Học sinh thấy lớp, đoạn "Sắp kiểm tra", lật thẻ, đánh dấu đã thuộc  | `lop-cua-toi`, `lop-cua-toi_id`, `lop-cua-toi_id-known`, `review-i3-offgrid`                                                                   |
+    | 12   | Xin học ghép → cô duyệt → thấy lớp; xin chuyển → cô duyệt → đổi lớp | `l5-student-request`, `l5-teacher-pending`, `l5-teacher-done`, `l5-student-visit-approved`, `l5-student-transfer`, `l5-student-after-transfer` |
+    | Sửa  | Bỏ sót từ khi buổi thường vượt mốc (I-4)                            | `review-i4-skip`                                                                                                                               |
+
+    Task 1 (đọc bảng), 2, 5, 7, 8, 11 là API, kiểm bằng test Go; Task 4 là script PDF, chạy thật bằng khóa AI (59 trang).
+
   - **Chỉ kiểm bằng test** (chưa bấm tay): bấm "Kết thúc buổi" hai lần không nhảy hai đoạn (`TestClassSessions`); đổi kho
     ngắn hơn mốc → 422 (`TestClasses`); học sinh bị bỏ khỏi lớp → 404 (`TestClassAccess`; trang "Không tìm thấy lớp" thì đã
     chạy thật với tài khoản ngoài lớp); kho 1195 từ, đoạn cuối 1181–1195 (`ranges.check.ts`, `deck.check.ts`; trình duyệt
