@@ -185,6 +185,15 @@ func (s *Service) EndSession(ctx context.Context, classID, userID int64, in Sess
 		if in.From < 1 || in.From > in.To || in.To > int(n) {
 			return ErrBadRange
 		}
+		if in.Kind == "normal" {
+			c, err := s.get(ctx, q, classID)
+			if err != nil {
+				return err
+			}
+			if in.From > c.Progress+1 { // would leave words unchecked; moving the mark on purpose is "Sửa mốc"
+				return ErrSkipsWords
+			}
+		}
 		if err := q.AddClassSession(ctx, store.AddClassSessionParams{
 			ClassID: classID, FromPos: int32(in.From), ToPos: int32(in.To), Kind: in.Kind, CreatedBy: &userID,
 		}); err != nil {

@@ -17,6 +17,7 @@ var (
 	ErrNoDeck        = errors.New("word bank not found")
 	ErrProgressRange = errors.New("progress outside the word bank")
 	ErrBadRange      = errors.New("check range outside the word bank")
+	ErrSkipsWords    = errors.New("normal check starts past the class's progress")
 )
 
 // Class is one class as the teacher lists it.

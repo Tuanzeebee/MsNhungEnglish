@@ -25,6 +25,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.ValidationError(w, map[string]string{"vocab_set_id": "Không tìm thấy kho từ."})
 	case errors.Is(err, ErrBadRange):
 		httpx.ValidationError(w, map[string]string{"range": "Đoạn từ phải nằm trong kho từ của lớp (từ số nhỏ đến số lớn)."})
+	case errors.Is(err, ErrSkipsWords):
+		httpx.ValidationError(w, map[string]string{"range": "Buổi thường phải bắt đầu ngay sau mốc của lớp. Muốn bỏ qua một đoạn thì dùng \"Sửa mốc\"."})
 	case errors.Is(err, ErrProgressRange):
 		httpx.ValidationError(w, map[string]string{"progress": "Mốc phải nằm trong kho từ của lớp."})
 	default:

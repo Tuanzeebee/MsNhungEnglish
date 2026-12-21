@@ -138,7 +138,8 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - Kiểm chứng (21/12/2026, nhánh `feat/class-vocab`):
   - **Chạy thật** trên Chrome (Playwright, 390 và 1440px, dev stack Docker): toàn bộ L1–L5 như ghi ở trên; sau review chạy
     thêm: form "Sửa lớp" để mở trong lúc kiểm tra rồi bấm Lưu vẫn giữ mốc 20 (trước khi sửa bị về 0); Back sau "Kết thúc
-    buổi" không mở lại buổi đã xong; mốc 35 (lệch lưới 20) thì trang học sinh có thẻ đoạn "36–45 · Sắp kiểm tra" chọn sẵn.
+    buổi" không mở lại buổi đã xong; mốc 35 (lệch lưới 20) thì trang học sinh có thẻ đoạn "36–45 · Sắp kiểm tra" chọn sẵn. Buổi
+    thường bắt đầu vượt mốc (mốc 40, kiểm 43–45) bị từ chối với lời nhắn dùng "Sửa mốc" (cả 390 và 1440px).
     Script chuyển PDF chạy thật bằng khóa AI (59 trang).
   - **Chỉ kiểm bằng test** (chưa bấm tay): bấm "Kết thúc buổi" hai lần không nhảy hai đoạn (`TestClassSessions`); đổi kho
     ngắn hơn mốc → 422 (`TestClasses`); học sinh bị bỏ khỏi lớp → 404 (`TestClassAccess`; trang "Không tìm thấy lớp" thì đã

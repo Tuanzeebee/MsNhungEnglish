@@ -687,7 +687,7 @@ export interface paths {
         put?: never;
         /**
          * Kết thúc buổi kiểm tra từ vựng
-         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho.
+         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc).
          */
         post: operations["endClassSession"];
         delete?: never;

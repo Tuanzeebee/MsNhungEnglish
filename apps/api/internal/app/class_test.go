@@ -247,6 +247,7 @@ func TestClassSessions(t *testing.T) {
 	if fixed.Progress != 20 {
 		t.Fatalf("progress set by hand = %d, want 20", fixed.Progress)
 	}
+	end(22, 40, "normal", 422, 0) // a normal check may not skip words past the mark (word 21 here); "Sửa mốc" does that
 
 	var d classDetail
 	teacher.json("GET", fmt.Sprintf("/v1/manage/classes/%d", c.ID), nil, 200, &d)
