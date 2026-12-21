@@ -56,7 +56,12 @@ func Internal(w http.ResponseWriter, r *http.Request, err error) {
 
 // Decode reads a JSON body into dst. On failure it writes a 400 and returns false.
 func Decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	return DecodeLimit(w, r, dst, maxBodyBytes)
+}
+
+// DecodeLimit is Decode with its own size cap, for the few routes that take more than 1 MiB.
+func DecodeLimit(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBytes))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		msg := "Dữ liệu gửi lên không đúng định dạng JSON."

@@ -24,6 +24,8 @@ var (
 	ErrAlreadyMember    = errors.New("student is already in the target class")
 	ErrVisitDate        = errors.New("visit needs a valid date")
 	ErrPastVisit        = errors.New("visit date is in the past")
+	ErrVisitTooFar      = errors.New("visit date is more than a year ahead")
+	ErrVisitPassed      = errors.New("the visit day is over")
 )
 
 // vietnam is the center's time zone: "today" for visits is the Vietnamese calendar day.
@@ -123,6 +125,9 @@ func (s *Service) CreateRequest(ctx context.Context, userID int64, in RequestInp
 		if d.Before(today) {
 			return Request{}, ErrPastVisit
 		}
+		if d.After(today.AddDate(1, 0, 0)) {
+			return Request{}, ErrVisitTooFar
+		}
 		visitDay = &d
 	}
 	ok, err := s.q.ClassExists(ctx, in.ToClassID)
@@ -188,8 +193,9 @@ func (s *Service) listRequests(ctx context.Context, p store.ListClassRequestsPar
 	return out, nil
 }
 
-// Decide approves or rejects a pending request. Approving a transfer moves the student in the same transaction.
-func (s *Service) Decide(ctx context.Context, id int64, approve bool, reply string) (Request, error) {
+// Decide approves or rejects a pending request. Approving a transfer moves the student in the same transaction;
+// a visit whose day (before today) is over can only be rejected.
+func (s *Service) Decide(ctx context.Context, id int64, approve bool, reply string, today time.Time) (Request, error) {
 	var out Request
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -202,6 +208,9 @@ func (s *Service) Decide(ctx context.Context, id int64, approve bool, reply stri
 		}
 		if r.Status != "pending" {
 			return ErrAlreadyDecided
+		}
+		if approve && r.Kind == "visit" && r.VisitDate != nil && r.VisitDate.Before(today) {
+			return ErrVisitPassed
 		}
 		status := "rejected"
 		if approve {
@@ -241,6 +250,10 @@ func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.ValidationError(w, map[string]string{"visit_date": "Chọn ngày muốn học ghép."})
 	case errors.Is(err, ErrPastVisit):
 		httpx.ValidationError(w, map[string]string{"visit_date": "Ngày học ghép không được ở quá khứ."})
+	case errors.Is(err, ErrVisitTooFar):
+		httpx.ValidationError(w, map[string]string{"visit_date": "Chọn ngày trong vòng một năm tới."})
+	case errors.Is(err, ErrVisitPassed):
+		httpx.ValidationError(w, map[string]string{"visit_date": "Ngày học ghép đã qua, chỉ còn từ chối được."})
 	case errors.Is(err, ErrDuplicatePending):
 		httpx.Error(w, http.StatusConflict, "conflict", "Bạn đã gửi yêu cầu vào lớp này, cô chưa trả lời.")
 	case errors.Is(err, ErrAlreadyDecided):
@@ -321,7 +334,7 @@ func (h *Handler) CreateRequest(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ListRequests(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 	switch status {
-	case "", "pending", "approved", "rejected":
+	case "", "pending", "approved", "rejected", "decided": // decided = approved or rejected
 	default:
 		httpx.ValidationError(w, map[string]string{"status": "Trạng thái không hợp lệ."})
 		return
@@ -350,7 +363,7 @@ func (h *Handler) decide(w http.ResponseWriter, r *http.Request, approve bool) {
 		httpx.ValidationError(w, bad)
 		return
 	}
-	out, err := h.s.Decide(r.Context(), id, approve, reply)
+	out, err := h.s.Decide(r.Context(), id, approve, reply, Today())
 	if err != nil {
 		failRequest(w, r, err)
 		return

@@ -13,6 +13,8 @@ import (
 const (
 	MaxRows = 5000 // words in one paste or import
 	MaxCell = 500  // runes in one cell
+	// MaxImportBytes caps the body of the import routes: MaxRows realistic rows (~400 bytes each) need ~2 MB.
+	MaxImportBytes = 8 << 20
 )
 
 // RowError points at a row of the pasted table (1-based, header included) that did not become a word.
@@ -25,14 +27,11 @@ type RowError struct {
 // Meaning, Word family, Part of speech, IPA, Example. STT is ignored; missing trailing columns are empty.
 func ParseTable(text string) ([]Word, []RowError) {
 	text = strings.TrimPrefix(text, "\uFEFF")
-	first, _, _ := strings.Cut(text, "\n")
 	r := csv.NewReader(strings.NewReader(text))
 	r.LazyQuotes = true // a bare quote inside an example sentence is kept as is
 	r.FieldsPerRecord = -1
-	tabs := strings.Contains(first, "\t")
-	if tabs {
-		r.Comma = '\t'
-	}
+	r.Comma = separator(text)
+	tabs := r.Comma == '\t'
 
 	words, errs := []Word{}, []RowError{}
 	for row := 1; ; row++ {
@@ -76,6 +75,25 @@ func ParseTable(text string) ([]Word, []RowError) {
 		words = append(words, w)
 	}
 	return words, errs
+}
+
+// separator guesses the column separator from the first non-blank line: a tab (pasted from a spreadsheet), else
+// whichever of ';' (CSV from Excel set to Vietnamese) and ',' appears more often.
+func separator(text string) rune {
+	first := ""
+	for line := range strings.Lines(text) {
+		if strings.TrimSpace(line) != "" {
+			first = line
+			break
+		}
+	}
+	switch {
+	case strings.Contains(first, "\t"):
+		return '\t'
+	case strings.Count(first, ";") > strings.Count(first, ","):
+		return ';'
+	}
+	return ','
 }
 
 // isHeader: a first row whose STT is not a number and whose word column is titled "Word"/"Từ".

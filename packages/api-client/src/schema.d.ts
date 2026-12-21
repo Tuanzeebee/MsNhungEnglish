@@ -687,7 +687,7 @@ export interface paths {
         put?: never;
         /**
          * Kết thúc buổi kiểm tra từ vựng
-         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc).
+         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
          */
         post: operations["endClassSession"];
         delete?: never;
@@ -764,7 +764,7 @@ export interface paths {
         put?: never;
         /**
          * Xin học ghép 1 buổi hoặc chuyển hẳn sang lớp khác (chỉ học sinh)
-         * @description `visit` cần `visit_date` không ở quá khứ (giờ Việt Nam). `from_class_id`, nếu có, phải là lớp đang học và khác `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
+         * @description `visit` cần `visit_date` từ hôm nay (giờ Việt Nam) tới một năm sau. `from_class_id`, nếu có, phải là lớp đang học và khác `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
          */
         post: operations["createClassRequest"];
         delete?: never;
@@ -803,7 +803,7 @@ export interface paths {
         put?: never;
         /**
          * Duyệt yêu cầu
-         * @description Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học sinh thấy lớp đích đúng ngày `visit_date`. Yêu cầu đã xử lý nhận 409.
+         * @description Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học sinh thấy lớp đích đúng ngày `visit_date`; học ghép đã qua ngày thì chỉ từ chối được (422). Yêu cầu đã xử lý nhận 409.
          */
         post: operations["approveClassRequest"];
         delete?: never;
@@ -2958,7 +2958,8 @@ export interface operations {
     listClassRequests: {
         parameters: {
             query?: {
-                status?: "pending" | "approved" | "rejected";
+                /** @description `decided` = đã duyệt hoặc đã từ chối */
+                status?: "pending" | "approved" | "rejected" | "decided";
             };
             header?: never;
             path?: never;

@@ -94,6 +94,16 @@ func TestParseTable(t *testing.T) {
 			},
 		},
 		{
+			name:      "paste that starts with a blank line is still read as tabs",
+			in:        "\n1\tgo\tđi",
+			wantWords: []Word{{Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "CSV with semicolons (Excel on Vietnamese Windows)",
+			in:        "STT;Từ;Nghĩa;Họ của từ;Từ loại;Phiên âm;Ví dụ\n1;go;đi;;v.;/ɡəʊ/;Hello, world",
+			wantWords: []Word{{Word: "go", Meaning: "đi", PartOfSpeech: "v.", IPA: "/ɡəʊ/", Example: "Hello, world"}},
+		},
+		{
 			name:      "stray quote inside a cell is kept",
 			in:        "1\tsay\tnói\t\tv.\t\tHe said \"hi\" to me.",
 			wantWords: []Word{{Word: "say", Meaning: "nói", PartOfSpeech: "v.", Example: "He said \"hi\" to me."}},

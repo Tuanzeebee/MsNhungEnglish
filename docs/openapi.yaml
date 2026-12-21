@@ -885,7 +885,8 @@ paths:
       description: >-
         Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn;
         `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có
-        from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc).
+        from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây
+        (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
       requestBody:
         required: true
         content:
@@ -970,7 +971,7 @@ paths:
       operationId: createClassRequest
       summary: Xin học ghép 1 buổi hoặc chuyển hẳn sang lớp khác (chỉ học sinh)
       description: >-
-        `visit` cần `visit_date` không ở quá khứ (giờ Việt Nam). `from_class_id`, nếu có, phải là lớp đang học và khác
+        `visit` cần `visit_date` từ hôm nay (giờ Việt Nam) tới một năm sau. `from_class_id`, nếu có, phải là lớp đang học và khác
         `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
       requestBody:
         required: true
@@ -998,7 +999,8 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { type: string, enum: [pending, approved, rejected] }
+          description: '`decided` = đã duyệt hoặc đã từ chối'
+          schema: { type: string, enum: [pending, approved, rejected, decided] }
       responses:
         '200':
           description: OK
@@ -1019,7 +1021,8 @@ paths:
       summary: Duyệt yêu cầu
       description: >-
         Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học
-        sinh thấy lớp đích đúng ngày `visit_date`. Yêu cầu đã xử lý nhận 409.
+        sinh thấy lớp đích đúng ngày `visit_date`; học ghép đã qua ngày thì chỉ từ chối được (422). Yêu cầu đã xử lý
+        nhận 409.
       requestBody:
         required: true
         content:

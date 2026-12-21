@@ -311,7 +311,8 @@ JOIN classes tc ON tc.id = r.to_class_id
 LEFT JOIN classes fc ON fc.id = r.from_class_id
 WHERE ($1::bigint IS NULL OR r.id = $1)
   AND ($2::bigint IS NULL OR r.user_id = $2)
-  AND ($3::text IS NULL OR r.status = $3)
+  AND ($3::text IS NULL OR r.status = $3
+       OR ($3 = 'decided' AND r.status <> 'pending'))
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 200
 `
@@ -536,7 +537,7 @@ func (q *Queries) LockClass(ctx context.Context, id int64) (int64, error) {
 }
 
 const lockClassRequest = `-- name: LockClassRequest :one
-SELECT id, user_id, from_class_id, to_class_id, kind, status FROM class_requests WHERE id = $1 FOR UPDATE
+SELECT id, user_id, from_class_id, to_class_id, kind, visit_date, status FROM class_requests WHERE id = $1 FOR UPDATE
 `
 
 type LockClassRequestRow struct {
@@ -545,6 +546,7 @@ type LockClassRequestRow struct {
 	FromClassID *int64
 	ToClassID   int64
 	Kind        string
+	VisitDate   *time.Time
 	Status      string
 }
 
@@ -557,9 +559,36 @@ func (q *Queries) LockClassRequest(ctx context.Context, id int64) (LockClassRequ
 		&i.FromClassID,
 		&i.ToClassID,
 		&i.Kind,
+		&i.VisitDate,
 		&i.Status,
 	)
 	return i, err
+}
+
+const recentSameSession = `-- name: RecentSameSession :one
+SELECT EXISTS (SELECT 1 FROM class_sessions
+               WHERE class_id = $1 AND from_pos = $2 AND to_pos = $3 AND kind = $4
+                 AND ended_at > now() - interval '30 seconds')
+`
+
+type RecentSameSessionParams struct {
+	ClassID int64
+	FromPos int32
+	ToPos   int32
+	Kind    string
+}
+
+// The same check ended a moment ago: a retry after a lost response, not a new session.
+func (q *Queries) RecentSameSession(ctx context.Context, arg RecentSameSessionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, recentSameSession,
+		arg.ClassID,
+		arg.FromPos,
+		arg.ToPos,
+		arg.Kind,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const removeClassMember = `-- name: RemoveClassMember :exec

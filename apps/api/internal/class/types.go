@@ -18,6 +18,7 @@ var (
 	ErrProgressRange = errors.New("progress outside the word bank")
 	ErrBadRange      = errors.New("check range outside the word bank")
 	ErrSkipsWords    = errors.New("normal check starts past the class's progress")
+	ErrBadKind       = errors.New("session kind is neither normal nor makeup")
 )
 
 // Class is one class as the teacher lists it.

@@ -191,7 +191,7 @@ type parseResult struct {
 // Parse handles POST /v1/manage/vocab-sets/parse: reads a pasted table without saving it.
 func (s *Service) Parse(w http.ResponseWriter, r *http.Request) {
 	var req parseInput
-	if !httpx.Decode(w, r, &req) {
+	if !httpx.DecodeLimit(w, r, &req, MaxImportBytes) {
 		return
 	}
 	words, errs := ParseTable(req.Text)
@@ -210,7 +210,7 @@ type deckInput struct {
 // CreateDeckHandler handles POST /v1/manage/vocab-sets.
 func (s *Service) CreateDeckHandler(w http.ResponseWriter, r *http.Request) {
 	var req deckInput
-	if !httpx.Decode(w, r, &req) {
+	if !httpx.DecodeLimit(w, r, &req, MaxImportBytes) {
 		return
 	}
 	title := strings.TrimSpace(req.Title)
@@ -242,7 +242,7 @@ func (s *Service) AppendWordsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req wordsInput
-	if !httpx.Decode(w, r, &req) {
+	if !httpx.DecodeLimit(w, r, &req, MaxImportBytes) {
 		return
 	}
 	words, details := checkWords(req.Words)

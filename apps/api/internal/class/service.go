@@ -170,7 +170,7 @@ func (s *Service) SearchStudents(ctx context.Context, q string) ([]Member, error
 // "end" twice moves it once); a "makeup" check for absent students leaves it alone.
 func (s *Service) EndSession(ctx context.Context, classID, userID int64, in SessionInput) (Class, error) {
 	if in.Kind != "normal" && in.Kind != "makeup" {
-		return Class{}, ErrBadRange
+		return Class{}, ErrBadKind
 	}
 	var out Class
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -194,10 +194,19 @@ func (s *Service) EndSession(ctx context.Context, classID, userID int64, in Sess
 				return ErrSkipsWords
 			}
 		}
-		if err := q.AddClassSession(ctx, store.AddClassSessionParams{
-			ClassID: classID, FromPos: int32(in.From), ToPos: int32(in.To), Kind: in.Kind, CreatedBy: &userID,
-		}); err != nil {
+		// A retry after a lost response must not add a second history line (progress is safe either way).
+		again, err := q.RecentSameSession(ctx, store.RecentSameSessionParams{
+			ClassID: classID, FromPos: int32(in.From), ToPos: int32(in.To), Kind: in.Kind,
+		})
+		if err != nil {
 			return err
+		}
+		if !again {
+			if err := q.AddClassSession(ctx, store.AddClassSessionParams{
+				ClassID: classID, FromPos: int32(in.From), ToPos: int32(in.To), Kind: in.Kind, CreatedBy: &userID,
+			}); err != nil {
+				return err
+			}
 		}
 		if in.Kind == "normal" {
 			if err := q.AdvanceClassProgress(ctx, store.AdvanceClassProgressParams{ID: classID, ToPos: int32(in.To)}); err != nil {

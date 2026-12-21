@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"msnhung/api/internal/auth/principal"
 	"msnhung/api/internal/class"
+	"msnhung/api/internal/vocab"
 )
 
 type deckSummary struct {
@@ -52,6 +54,20 @@ func TestVocabDecks(t *testing.T) {
 	teacher.json("POST", "/v1/manage/vocab-sets/parse", map[string]string{"text": "STT\tTừ\tNghĩa\n1\tlocal\tđịa phương\n2\tcase\t"}, 200, &parsed)
 	if len(parsed.Words) != 1 || parsed.Words[0]["word"] != "local" || len(parsed.Errors) != 1 || parsed.Errors[0].Row != 3 {
 		t.Fatalf("parse = %+v", parsed)
+	}
+
+	// A paste of MaxRows long rows (~2 MB) must reach the parser, not stop at the request size cap.
+	var big strings.Builder
+	example := strings.Repeat("Một câu ví dụ khá dài. ", 12)
+	for i := 1; i <= vocab.MaxRows; i++ {
+		fmt.Fprintf(&big, "%d\tword%d\tnghĩa của từ số %d\t\tn.\t/wɜːd/\t%s\n", i, i, i, example)
+	}
+	var bigParsed struct {
+		Words []map[string]string `json:"words"`
+	}
+	teacher.json("POST", "/v1/manage/vocab-sets/parse", map[string]string{"text": big.String()}, 200, &bigParsed)
+	if len(bigParsed.Words) != vocab.MaxRows {
+		t.Fatalf("big paste parsed %d words, want %d", len(bigParsed.Words), vocab.MaxRows)
 	}
 
 	var created struct {
@@ -240,6 +256,9 @@ func TestClassSessions(t *testing.T) {
 	end(0, 5, "normal", 422, 0)
 	end(10, 5, "makeup", 422, 0)
 	end(1, 5, "x", 422, 0)
+	if _, body := teacher.do("POST", sessions, map[string]any{"from": 1, "to": 5, "kind": "x"}); !strings.Contains(string(body), `"kind"`) {
+		t.Fatalf("bad kind: %s, want a kind detail", body)
+	}
 
 	var fixed classSummary
 	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d", c.ID),
@@ -251,8 +270,11 @@ func TestClassSessions(t *testing.T) {
 
 	var d classDetail
 	teacher.json("GET", fmt.Sprintf("/v1/manage/classes/%d", c.ID), nil, 200, &d)
-	if len(d.Sessions) != 5 {
-		t.Fatalf("sessions = %+v, want 5", d.Sessions)
+	if len(d.Sessions) != 4 { // "end" pressed twice for 1–20 is recorded once
+		t.Fatalf("sessions = %+v, want 4", d.Sessions)
+	}
+	if s := d.Sessions[3]; s.From != 1 || s.To != 20 || s.Kind != "normal" {
+		t.Fatalf("oldest session = %+v", s)
 	}
 	if s := d.Sessions[0]; s.From != 41 || s.To != 45 || s.Kind != "normal" {
 		t.Fatalf("newest session = %+v", s)
@@ -340,6 +362,8 @@ func TestClassRequests(t *testing.T) {
 
 	visit["visit_date"] = day(today.AddDate(0, 0, -1))
 	student.json("POST", "/v1/me/class-requests", visit, 422, nil)
+	visit["visit_date"] = day(today.AddDate(1, 0, 1)) // more than a year ahead
+	student.json("POST", "/v1/me/class-requests", visit, 422, nil)
 	delete(visit, "visit_date")
 	student.json("POST", "/v1/me/class-requests", visit, 422, nil)
 	visit["visit_date"] = day(today)
@@ -359,6 +383,10 @@ func TestClassRequests(t *testing.T) {
 	teacher.json("GET", "/v1/manage/class-requests?status=pending", nil, 200, &pending)
 	if len(pending) != 1 || pending[0].UserName != "Học sinh ghép" || pending[0].ToClassName != to.Name {
 		t.Fatalf("pending = %+v", pending)
+	}
+	// Approved too late (the visit day is over): refused, the request stays pending.
+	if _, err := a.Classes.Decide(context.Background(), req.ID, true, "", class.Today().AddDate(0, 0, 1)); !errors.Is(err, class.ErrVisitPassed) {
+		t.Fatalf("approving a past visit: err %v, want ErrVisitPassed", err)
 	}
 	teacher.json("POST", fmt.Sprintf("/v1/manage/class-requests/%d/approve", req.ID), map[string]string{"reply": "Ok em"}, 200, nil)
 	teacher.json("POST", fmt.Sprintf("/v1/manage/class-requests/%d/reject", req.ID), map[string]string{"reply": ""}, 409, nil)
@@ -399,5 +427,18 @@ func TestClassRequests(t *testing.T) {
 	student.json("GET", "/v1/me/class-requests", nil, 200, &history)
 	if len(history) != 3 || history[0].Status != "rejected" {
 		t.Fatalf("my requests = %+v", history)
+	}
+
+	// "Đã xử lý" asks the server for decided requests only (not all, filtered under the 200-row limit).
+	student.json("POST", "/v1/me/class-requests", map[string]any{"to_class_id": from.ID, "kind": "transfer"}, 201, nil)
+	var decided []classRequest
+	teacher.json("GET", "/v1/manage/class-requests?status=decided", nil, 200, &decided)
+	if len(decided) != 3 {
+		t.Fatalf("decided = %+v, want the 3 decided requests", decided)
+	}
+	for _, r := range decided {
+		if r.Status == "pending" {
+			t.Fatalf("decided list has a pending request: %+v", r)
+		}
 	}
 }

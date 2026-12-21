@@ -56,6 +56,12 @@ LIMIT 30;
 SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int
 FROM classes c WHERE c.id = $1 FOR UPDATE;
 
+-- name: RecentSameSession :one
+-- The same check ended a moment ago: a retry after a lost response, not a new session.
+SELECT EXISTS (SELECT 1 FROM class_sessions
+               WHERE class_id = $1 AND from_pos = $2 AND to_pos = $3 AND kind = $4
+                 AND ended_at > now() - interval '30 seconds');
+
 -- name: AddClassSession :exec
 INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5);
 
@@ -105,12 +111,13 @@ JOIN classes tc ON tc.id = r.to_class_id
 LEFT JOIN classes fc ON fc.id = r.from_class_id
 WHERE (sqlc.narg('id')::bigint IS NULL OR r.id = sqlc.narg('id'))
   AND (sqlc.narg('user_id')::bigint IS NULL OR r.user_id = sqlc.narg('user_id'))
-  AND (sqlc.narg('status')::text IS NULL OR r.status = sqlc.narg('status'))
+  AND (sqlc.narg('status')::text IS NULL OR r.status = sqlc.narg('status')
+       OR (sqlc.narg('status') = 'decided' AND r.status <> 'pending'))
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 200;
 
 -- name: LockClassRequest :one
-SELECT id, user_id, from_class_id, to_class_id, kind, status FROM class_requests WHERE id = $1 FOR UPDATE;
+SELECT id, user_id, from_class_id, to_class_id, kind, visit_date, status FROM class_requests WHERE id = $1 FOR UPDATE;
 
 -- name: DecideClassRequest :exec
 UPDATE class_requests SET status = $2, reply = $3, decided_at = now() WHERE id = $1;
