@@ -6,8 +6,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -86,6 +88,29 @@ func (h *Handler) Put(ctx context.Context, key string, data []byte, contentType 
 		return "", err
 	}
 	return h.PublicURL(key), nil
+}
+
+// uploadedImage matches the keys Presign gives to pictures.
+var uploadedImage = regexp.MustCompile(`^uploads/\d{4}/\d{2}/[0-9a-f]{24}\.(jpg|png|webp)$`)
+
+func (h *Handler) imageKey(url string) (string, bool) {
+	key, ok := strings.CutPrefix(url, h.publicURL+"/")
+	return key, ok && uploadedImage.MatchString(key)
+}
+
+// IsUploadedImage reports whether url is a picture uploaded through Presign.
+func (h *Handler) IsUploadedImage(url string) bool {
+	_, ok := h.imageKey(url)
+	return ok
+}
+
+// RemoveUpload deletes an uploaded picture by its public URL.
+func (h *Handler) RemoveUpload(ctx context.Context, url string) error {
+	key, ok := h.imageKey(url)
+	if !ok {
+		return fmt.Errorf("not an uploaded picture: %s", url)
+	}
+	return h.internal.RemoveObject(ctx, h.bucket, key, minio.RemoveObjectOptions{})
 }
 
 type presignRequest struct {

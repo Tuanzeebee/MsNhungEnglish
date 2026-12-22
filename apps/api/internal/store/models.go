@@ -195,6 +195,23 @@ type RefreshToken struct {
 	CreatedAt time.Time
 }
 
+type ShowcaseItem struct {
+	ID          int64
+	Kind        string
+	Position    int32
+	Name        string
+	Subtitle    string
+	ImageUrl    string
+	Note        string
+	Achievement string
+	Certificate string
+	Education   string
+	Experience  string
+	Score       string
+	Exam        string
+	CreatedAt   time.Time
+}
+
 type User struct {
 	ID           int64
 	Email        string

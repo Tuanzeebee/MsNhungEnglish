@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="vi" className={`${nunito.variable} antialiased`}>
+    <html data-scroll-behavior="smooth" lang="vi" className={`${nunito.variable} antialiased`}>
       <body className="min-h-screen bg-white font-sans">{children}</body>
     </html>
   );

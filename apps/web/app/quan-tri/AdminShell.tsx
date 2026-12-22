@@ -24,6 +24,9 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefi
     { href: '/quan-tri/lop', label: 'Lớp học', icon: 'cap' },
     { href: '/quan-tri/hoc-sinh', label: 'Học sinh', icon: 'users' },
     { href: '/quan-tri/yeu-cau', label: 'Yêu cầu của học sinh', icon: 'send' },
+    { href: '/quan-tri/chuong-trinh', label: 'Chương trình học', icon: 'flag' },
+    { href: '/quan-tri/giao-vien', label: 'Đội ngũ giáo viên', icon: 'award' },
+    { href: '/quan-tri/thanh-tich', label: 'Thành tích học viên', icon: 'trophy' },
   ];
 
 /** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */

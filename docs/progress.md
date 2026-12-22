@@ -189,6 +189,14 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
   - Kiểm: `TestClassSlots`, `TestCheckSlots`, `schedule.check.ts`; chạy thật trên trình duyệt (tạo từ ô trống, sửa lịch, báo trùng giờ) ở 1440px, xem lịch và mở form ở 390px
   - Chưa làm: nghỉ lễ hoặc đổi giờ riêng một buổi
 
+## Mã lớp, danh sách học sinh, nội dung trang chủ (2026-12-22)
+
+- [x] Mã lớp: cô tạo / đổi / khoá mã ở trang lớp, gửi link hoặc cho quét mã QR (phóng to để chiếu, tải ảnh PNG); học sinh tự vào ở `/vao-lop/[code]` hoặc nhập mã ở `/lop-cua-toi` (migration 00016)
+- [x] `/quan-tri/hoc-sinh`: tìm, lọc "Chưa có lớp", thêm nhiều bạn vào lớp một lần (tích chọn hoặc dán email)
+- [x] `/quan-tri/chuong-trinh`, `/quan-tri/giao-vien`, `/quan-tri/thanh-tich`: thêm, sửa, xoá, đổi thứ tự, ảnh (bảng `showcase_items`, migration 00017). Ảnh được thu nhỏ trên máy cô và chỉ tải lên khi bấm Lưu; ảnh bị thay hoặc xoá thì xoá khỏi kho file
+- [x] Trang chủ: giáo viên và thành tích lướt ngang, tự chạy mỗi 10 giây; `/thanh-tich` hiện tất cả. Chưa có dữ liệu thật thì hiện thẻ mẫu `[...]`
+  - Kiểm: `TestJoinCode`, `TestBulkMembers`, `TestLoginLimitPerAccount`, `TestShowcase`; chạy thật trên trình duyệt ở 1440px và 390px
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

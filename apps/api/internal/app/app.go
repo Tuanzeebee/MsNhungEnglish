@@ -28,6 +28,7 @@ import (
 	"msnhung/api/internal/httpx"
 	"msnhung/api/internal/importer"
 	"msnhung/api/internal/lead"
+	"msnhung/api/internal/showcase"
 	"msnhung/api/internal/storage"
 	"msnhung/api/internal/store"
 	"msnhung/api/internal/user"
@@ -78,6 +79,7 @@ func (a *App) Router() (http.Handler, error) {
 	importH := importer.NewHandler(importer.NewService(a.Pool, a.Exams, uploads, a.Config.AIEnabled), a.Exams)
 	classH := class.NewHandler(a.Classes)
 	leadH := lead.NewHandler(store.New(a.Pool), a.Config.SMTP)
+	showcaseH := showcase.NewHandler(store.New(a.Pool), uploads)
 	staff := auth.Require(user.RoleTeacher, user.RoleAdmin)
 	signedIn := auth.Require()
 
@@ -117,6 +119,7 @@ func (a *App) Router() (http.Handler, error) {
 		r.Get("/exams", examH.List)
 		r.Get("/exams/{id}", examH.GetPublic)
 		r.Get("/vocab-sets", a.Vocab.ListSets)
+		r.Get("/showcase", showcaseH.List)
 		r.With(leadLimit).Post("/leads", leadH.Create)
 
 		r.Group(func(r chi.Router) {
@@ -146,6 +149,11 @@ func (a *App) Router() (http.Handler, error) {
 			r.Get("/manage/exams/{id}", examH.GetFull)
 			r.Get("/manage/exams/{id}/attempts", attemptH.ListForExam)
 			r.Post("/uploads/presign", uploads.Presign)
+
+			r.Post("/manage/showcase", showcaseH.Create)
+			r.Put("/manage/showcase/order", showcaseH.Order)
+			r.Put("/manage/showcase/{id}", showcaseH.Update)
+			r.Delete("/manage/showcase/{id}", showcaseH.Delete)
 
 			r.Get("/manage/vocab-sets", a.Vocab.ManageList)
 			r.Post("/manage/vocab-sets", a.Vocab.CreateDeckHandler)

@@ -24,6 +24,7 @@ export const NAV = [
   { label: 'Phòng thi thử', href: '/phong-thi' },
   { label: 'Học từ vựng', href: '/tu-vung' },
   { label: 'Giáo viên', href: '/#giao-vien' },
+  { label: 'Học viên', href: '/thanh-tich' },
   { label: 'Góc kiến thức', href: '#' },
 ] as const;
 

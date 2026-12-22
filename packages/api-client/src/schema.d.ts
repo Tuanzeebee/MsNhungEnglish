@@ -345,6 +345,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/showcase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chương trình học, giáo viên hoặc thành tích học viên, theo thứ tự hiển thị */
+        get: operations["listShowcase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/showcase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thêm một mục (thành tích mới lên đầu, loại khác xuống cuối) */
+        post: operations["createShowcaseItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/showcase/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sắp lại thứ tự hiển thị của một loại */
+        put: operations["orderShowcase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/showcase/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa một mục (ảnh cũ bị thay thì xoá khỏi kho file) */
+        put: operations["updateShowcaseItem"];
+        post?: never;
+        /** Xoá một mục cùng ảnh của nó */
+        delete: operations["deleteShowcaseItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/uploads/presign": {
         parameters: {
             query?: never;
@@ -1372,6 +1443,50 @@ export interface components {
             /** @description Email chưa có tài khoản học sinh */
             not_found: string[];
         };
+        /** @enum {string} */
+        ShowcaseKind: "program" | "teacher" | "student";
+        ShowcaseFields: {
+            name: string;
+            /** @description program: mô tả; teacher: vai trò; student: trường / nghề nghiệp */
+            subtitle?: string;
+            /** @description Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh */
+            image_url?: string;
+            /** @description program: điểm nổi bật */
+            note?: string;
+            achievement?: string;
+            certificate?: string;
+            education?: string;
+            experience?: string;
+            score?: string;
+            /** @description Kỳ thi của điểm số, ví dụ TOEIC */
+            exam?: string;
+        };
+        ShowcaseCreate: components["schemas"]["ShowcaseFields"] & {
+            kind: components["schemas"]["ShowcaseKind"];
+        };
+        ShowcaseItem: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["ShowcaseKind"];
+            name: string;
+            /** @description program: mô tả; teacher: vai trò; student: trường / nghề nghiệp */
+            subtitle: string;
+            /** @description Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh */
+            image_url: string;
+            /** @description program: điểm nổi bật */
+            note: string;
+            achievement: string;
+            certificate: string;
+            education: string;
+            experience: string;
+            score: string;
+            /** @description Kỳ thi của điểm số, ví dụ TOEIC */
+            exam: string;
+        };
+        ShowcaseOrder: {
+            kind: components["schemas"]["ShowcaseKind"];
+            ids: number[];
+        };
         ClassInput: {
             name: string;
             /** Format: int64 */
@@ -2267,6 +2382,138 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listShowcase: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["ShowcaseKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseItem"][];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createShowcaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    orderShowcase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseOrder"];
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    updateShowcaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteShowcaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     presignUpload: {

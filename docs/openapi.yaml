@@ -21,6 +21,8 @@ tags:
   - name: exams
   - name: attempts
   - name: vocab
+  - name: showcase
+    description: Nội dung giới thiệu ở trang chủ (chương trình học, giáo viên, thành tích học viên)
   - name: leads
   - name: uploads
   - name: imports
@@ -428,6 +430,98 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/showcase:
+    get:
+      tags: [showcase]
+      operationId: listShowcase
+      summary: Chương trình học, giáo viên hoặc thành tích học viên, theo thứ tự hiển thị
+      security: []
+      parameters:
+        - {
+            name: kind,
+            in: query,
+            required: true,
+            schema: { $ref: '#/components/schemas/ShowcaseKind' },
+          }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShowcaseItem' } }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/showcase:
+    post:
+      tags: [showcase]
+      operationId: createShowcaseItem
+      summary: Thêm một mục (thành tích mới lên đầu, loại khác xuống cuối)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowcaseCreate' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowcaseItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/showcase/order:
+    put:
+      tags: [showcase]
+      operationId: orderShowcase
+      summary: Sắp lại thứ tự hiển thị của một loại
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowcaseOrder' }
+      responses:
+        '204': { description: Đã lưu }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/showcase/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    put:
+      tags: [showcase]
+      operationId: updateShowcaseItem
+      summary: Sửa một mục (ảnh cũ bị thay thì xoá khỏi kho file)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowcaseFields' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowcaseItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [showcase]
+      operationId: deleteShowcaseItem
+      summary: Xoá một mục cùng ảnh của nó
+      responses:
+        '204': { description: Đã xoá }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/uploads/presign:
     post:
@@ -1950,6 +2044,78 @@ components:
           type: array
           description: Email chưa có tài khoản học sinh
           items: { type: string }
+    ShowcaseKind:
+      type: string
+      enum: [program, teacher, student]
+    ShowcaseFields:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        subtitle:
+          {
+            type: string,
+            description: 'program: mô tả; teacher: vai trò; student: trường / nghề nghiệp',
+          }
+        image_url:
+          { type: string, description: 'Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh' }
+        note: { type: string, description: 'program: điểm nổi bật' }
+        achievement: { type: string }
+        certificate: { type: string }
+        education: { type: string }
+        experience: { type: string }
+        score: { type: string }
+        exam: { type: string, description: 'Kỳ thi của điểm số, ví dụ TOEIC' }
+    ShowcaseCreate:
+      allOf:
+        - { $ref: '#/components/schemas/ShowcaseFields' }
+        - type: object
+          required: [kind]
+          properties:
+            kind: { $ref: '#/components/schemas/ShowcaseKind' }
+    ShowcaseItem:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          name,
+          subtitle,
+          image_url,
+          note,
+          achievement,
+          certificate,
+          education,
+          experience,
+          score,
+          exam,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { $ref: '#/components/schemas/ShowcaseKind' }
+        name: { type: string }
+        subtitle:
+          {
+            type: string,
+            description: 'program: mô tả; teacher: vai trò; student: trường / nghề nghiệp',
+          }
+        image_url:
+          { type: string, description: 'Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh' }
+        note: { type: string, description: 'program: điểm nổi bật' }
+        achievement: { type: string }
+        certificate: { type: string }
+        education: { type: string }
+        experience: { type: string }
+        score: { type: string }
+        exam: { type: string, description: 'Kỳ thi của điểm số, ví dụ TOEIC' }
+    ShowcaseOrder:
+      type: object
+      required: [kind, ids]
+      properties:
+        kind: { $ref: '#/components/schemas/ShowcaseKind' }
+        ids:
+          type: array
+          items: { type: integer, format: int64 }
     ClassInput:
       type: object
       required: [name, vocab_set_id]
