@@ -23,22 +23,15 @@ export const PERIODS = [
   { name: 'Chiều tối', until: '24:00', start: '18:00', end: '21:00' },
 ];
 
-/** The timetable by part of the day: a row for its standard hours and for any other hours in use, with the classes of
- *  each of the 7 days. */
+/** The timetable by part of the day: the lessons that start in it, for each of the 7 days, earliest first. */
 export function timetable<T extends { slots: Slot[] }>(classes: T[]) {
-  const empty = (start: string, end: string) => ({ start, end, days: DAYS.map((): T[] => []) });
-  const rows = new Map(PERIODS.map((p) => [`${p.start}-${p.end}`, empty(p.start, p.end)]));
-  for (const c of classes)
-    for (const s of c.slots) {
-      const key = `${s.start}-${s.end}`;
-      const row = rows.get(key) ?? empty(s.start, s.end);
-      row.days[s.weekday - 1].push(c);
-      rows.set(key, row);
-    }
-  const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, row]) => row);
+  const lessons = classes
+    .flatMap((item) => item.slots.map((slot) => ({ item, slot })))
+    .sort((a, b) => (a.slot.start < b.slot.start ? -1 : a.slot.start > b.slot.start ? 1 : 0));
   return PERIODS.map((p, i) => {
     const from = i ? PERIODS[i - 1].until : '00:00';
-    return { ...p, rows: sorted.filter((r) => r.start >= from && r.start < p.until) };
+    const inPeriod = lessons.filter(({ slot }) => slot.start >= from && slot.start < p.until);
+    return { ...p, days: DAYS.map((_, d) => inPeriod.filter((l) => l.slot.weekday === d + 1)) };
   });
 }
 
@@ -52,6 +45,16 @@ export function groupSlots(slots: Slot[]): SlotGroup[] {
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+/** The lines of the class form: always one per standard lesson (maybe without days), then the other hours. */
+export function formGroups(slots: Slot[]): SlotGroup[] {
+  const groups = groupSlots(slots);
+  const standard = PERIODS.map(
+    ({ start, end }) =>
+      groups.find((g) => g.start === start && g.end === end) ?? { days: [], start, end },
+  );
+  return [...standard, ...groups.filter((g) => !standard.includes(g))];
 }
 
 export const flattenGroups = (groups: SlotGroup[]): Slot[] =>

@@ -182,7 +182,7 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
 ## Thời khóa biểu lớp học (2026-12-22)
 
-- [x] `/quan-tri/lop` là bảng thứ Hai – Chủ nhật, có sẵn ba khung giờ 07:00–10:00, 13:00–16:00, 18:00–21:00 cho cả bảy ngày (lớp học giờ khác thì thêm hàng); điện thoại xem từng ngày. Bấm ô trống để tạo lớp với thứ và giờ điền sẵn; lớp chưa có lịch nằm ở mục "Lớp chưa xếp lịch"
+- [x] `/quan-tri/lop` là bảng thứ Hai – Chủ nhật, có sẵn ba khung giờ 07:00–10:00, 13:00–16:00, 18:00–21:00 cho cả bảy ngày (lớp học giờ khác nằm cùng buổi, giờ ghi trên thẻ). Đầu trang là lớp hôm nay kèm nút kiểm tra; tạo và sửa lớp trong hộp thoại; điện thoại xem từng ngày. Bấm ô trống để tạo lớp với thứ và giờ điền sẵn; lớp chưa có lịch nằm ở mục "Lớp chưa xếp lịch"
 - [x] `/lop-cua-toi`: học sinh xem lịch tuần của các lớp mình học (chỉ xem); lớp học ghép chỉ hiện ở ngày hôm nay
 - [x] Bảng `class_slots` (migration 00015), trường `slots` trong API lớp. Một lớp không được tự trùng giờ; hai lớp khác nhau thì được
   - Kiểm: `TestClassSlots`, `TestCheckSlots`, `schedule.check.ts`; chạy thật trên trình duyệt (tạo từ ô trống, sửa lịch, báo trùng giờ) ở 1440px, xem lịch và mở form ở 390px

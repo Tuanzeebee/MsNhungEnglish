@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText } from '@/lib/api';
 import { STATUS, kindText, type ClassRequest } from '@/lib/class-requests';
-import { primary } from '../lop/ClassList';
+import { primary } from '../lop/styles';
 
 /** Fired after a decision so AdminShell refreshes its pending count. */
 export const REQUESTS_CHANGED = 'class-requests-changed';

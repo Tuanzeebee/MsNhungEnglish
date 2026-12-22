@@ -5,13 +5,8 @@ import { DAYS, DAY_NAMES, PERIODS, type SlotGroup } from '@/lib/schedule';
 const time =
   'h-10 rounded-md border border-gray-300 px-2 text-[14px] bg-white focus:outline-none focus:border-brand';
 
-/** The error to show before saving, or ''. The server checks hours and overlaps. */
-export const slotGroupError = (groups: SlotGroup[]) =>
-  groups.some((g) => g.days.length === 0)
-    ? 'Chọn ít nhất một thứ cho mỗi khung giờ, hoặc xoá khung giờ đó.'
-    : '';
-
-/** "Lịch học" in the class forms: each line is a set of days that share the same hours. */
+/** "Lịch học" in the class form: tick days next to the standard hours; other hours get a line of their own.
+ *  `value` comes from formGroups: one line per PERIODS entry first, then the other hours. */
 export function SlotEditor({
   value,
   onChange,
@@ -24,76 +19,89 @@ export function SlotEditor({
 
   return (
     <fieldset>
-      <legend className="text-[14px] font-bold text-brand-ink">Lịch học hằng tuần</legend>
-      <div className="mt-2 grid gap-3">
-        {value.map((g, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex gap-1">
-              {DAYS.map((label, d) => {
-                const on = g.days.includes(d + 1);
-                return (
+      <legend className="text-[15px] font-bold text-brand-ink">Học vào thứ mấy, buổi nào?</legend>
+      <div className="mt-2 divide-y divide-brand-sky rounded-xl border border-brand-sky">
+        {value.map((g, i) => {
+          const period = PERIODS[i];
+          const label = period ? `${period.name} ${g.start}–${g.end}` : 'Giờ khác';
+          return (
+            <div
+              key={i}
+              role="group"
+              aria-label={label}
+              className="grid gap-2 p-3 sm:grid-cols-[1fr_auto] sm:items-center"
+            >
+              {period ? (
+                <p className="text-[15px] text-brand-ink">
+                  <b>{period.name}</b>{' '}
+                  <span className="whitespace-nowrap text-[14px] text-body sm:block">
+                    {g.start}–{g.end}
+                  </span>
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5 text-body">
+                  <input
+                    type="time"
+                    aria-label="Giờ bắt đầu"
+                    value={g.start}
+                    onChange={(e) => patch(i, { start: e.target.value })}
+                    className={time}
+                  />
+                  –
+                  <input
+                    type="time"
+                    aria-label="Giờ kết thúc"
+                    value={g.end}
+                    onChange={(e) => patch(i, { end: e.target.value })}
+                    className={time}
+                  />
                   <button
-                    key={label}
                     type="button"
-                    aria-pressed={on}
-                    aria-label={DAY_NAMES[d]}
-                    onClick={() =>
-                      patch(i, {
-                        days: on
-                          ? g.days.filter((x) => x !== d + 1)
-                          : [...g.days, d + 1].sort((a, b) => a - b),
-                      })
-                    }
-                    className={`h-10 w-10 rounded-md border text-[13px] font-bold ${
-                      on
-                        ? 'bg-brand border-brand text-white'
-                        : 'bg-white border-gray-300 text-body hover:border-brand'
-                    }`}
+                    onClick={() => onChange(value.filter((_, j) => j !== i))}
+                    className="h-10 px-1 text-[13px] font-bold text-danger"
                   >
-                    {label}
+                    Xoá
                   </button>
-                );
-              })}
+                </div>
+              )}
+              <div className="grid grid-cols-7 gap-1">
+                {DAYS.map((day, d) => {
+                  const on = g.days.includes(d + 1);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={DAY_NAMES[d]}
+                      onClick={() =>
+                        patch(i, {
+                          days: on
+                            ? g.days.filter((x) => x !== d + 1)
+                            : [...g.days, d + 1].sort((a, b) => a - b),
+                        })
+                      }
+                      className={`h-10 rounded-md border text-[14px] font-bold sm:w-10 ${
+                        on
+                          ? 'bg-brand border-brand text-white'
+                          : 'bg-white border-gray-300 text-body hover:border-brand'
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-[14px] text-body">
-              <input
-                type="time"
-                aria-label="Giờ bắt đầu"
-                value={g.start}
-                onChange={(e) => patch(i, { start: e.target.value })}
-                className={time}
-              />
-              –
-              <input
-                type="time"
-                aria-label="Giờ kết thúc"
-                value={g.end}
-                onChange={(e) => patch(i, { end: e.target.value })}
-                className={time}
-              />
-              <button
-                type="button"
-                onClick={() => onChange(value.filter((_, j) => j !== i))}
-                className="h-10 px-2 text-[13px] font-bold text-danger"
-              >
-                Xoá
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {PERIODS.map(({ name, start, end }) => (
-          <button
-            key={name}
-            type="button"
-            onClick={() => onChange([...value, { days: [], start, end }])}
-            className="h-10 rounded-md border border-dashed border-brand/40 px-3 text-[13px] font-bold text-brand hover:bg-brand-soft"
-          >
-            + {name} {start}–{end}
-          </button>
-        ))}
-      </div>
+      <button
+        type="button"
+        onClick={() => onChange([...value, { days: [], start: '17:30', end: '19:00' }])}
+        className="mt-1 h-10 text-[14px] font-bold text-brand"
+      >
+        + Lớp học giờ khác
+      </button>
     </fieldset>
   );
 }

@@ -4,16 +4,13 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
-import { field, primary } from '../ClassList';
-import { flattenGroups, groupSlots, slotText } from '@/lib/schedule';
-import { SlotEditor, slotGroupError } from '../SlotEditor';
+import { slotText } from '@/lib/schedule';
+import { ClassForm } from '../ClassForm';
+import { checkUrl, field, primary } from '../styles';
 
 type Detail = Schemas['ClassDetail'];
 type Member = Schemas['ClassMember'];
-type Deck = Schemas['DeckSummary'];
 
-const checkUrl = (id: number, from: number, to: number, kind: 'normal' | 'makeup') =>
-  `/quan-tri/lop/${id}/kiem-tra?from=${from}&to=${to}&kind=${kind}`;
 const when = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
 /** One class for the teacher: settings, students, and (see ClassSessions) the in-class checks. */
@@ -68,23 +65,20 @@ export function ClassDetail({ id }: { id: number }) {
             {slotText(cls.slots) || 'Chưa xếp lịch học'}
           </p>
         </div>
-        {!editing && (
-          <button
-            onClick={() => setEditing(true)}
-            className="h-10 px-4 rounded-md border border-brand text-brand text-[14px] font-bold hover:bg-brand-soft"
-          >
-            Sửa lớp
-          </button>
-        )}
+        <button
+          onClick={() => setEditing(true)}
+          className="h-10 px-4 rounded-md border border-brand text-brand text-[14px] font-bold hover:bg-brand-soft"
+        >
+          Sửa lớp, đổi lịch
+        </button>
       </div>
       {error && <p className="mt-3 text-[14px] font-bold text-red-600">{error}</p>}
       {editing && (
-        <ClassEdit
-          key={cls.id}
+        <ClassForm
           cls={cls}
-          onDone={() => {
+          onClose={(saved) => {
             setEditing(false);
-            load();
+            if (saved) load();
           }}
         />
       )}
@@ -94,89 +88,6 @@ export function ClassDetail({ id }: { id: number }) {
         <Members cls={cls} onChange={load} onError={setError} />
       </div>
     </main>
-  );
-}
-
-function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
-  const [name, setName] = useState(cls.name);
-  const [deckId, setDeckId] = useState(cls.vocab_set_id);
-  const [batch, setBatch] = useState(cls.batch_size);
-  const [groups, setGroups] = useState(() => groupSlots(cls.slots));
-  const [decks, setDecks] = useState<Deck[]>([]);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    browserApi.GET('/v1/manage/vocab-sets').then(({ data }) => setDecks(data ?? []));
-  }, []);
-
-  async function save() {
-    const problem = slotGroupError(groups);
-    if (problem) return setError(problem);
-    const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
-      params: { path: { id: cls.id } },
-      // The mark is the class's current one (a check may have moved it while this form was open); "Sửa mốc" edits it.
-      body: {
-        name,
-        vocab_set_id: deckId,
-        batch_size: batch,
-        progress: cls.progress,
-        slots: flattenGroups(groups),
-      },
-    });
-    if (error) return setError(errorText(error));
-    onDone();
-  }
-
-  return (
-    <section className="mt-4 bg-white rounded-2xl p-5 md:p-6 grid gap-4 md:grid-cols-3 md:items-end">
-      <label className="text-[14px] font-bold text-brand-ink">
-        Tên lớp
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={100}
-          className={`${field} mt-1 w-full font-normal`}
-        />
-      </label>
-      <label className="text-[14px] font-bold text-brand-ink">
-        Kho từ
-        <select
-          value={deckId}
-          onChange={(e) => setDeckId(Number(e.target.value))}
-          className={`${field} mt-1 w-full font-normal`}
-        >
-          {decks
-            .filter((d) => !d.public || d.id === cls.vocab_set_id)
-            .map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.title} ({d.word_count} từ)
-              </option>
-            ))}
-        </select>
-      </label>
-      <label className="text-[14px] font-bold text-brand-ink">
-        Số từ mỗi buổi
-        <input
-          type="number"
-          min={1}
-          max={200}
-          value={batch}
-          onChange={(e) => setBatch(Number(e.target.value))}
-          className={`${field} mt-1 w-full font-normal`}
-        />
-      </label>
-      <div className="md:col-span-3">
-        <SlotEditor value={groups} onChange={setGroups} />
-      </div>
-      <div className="md:col-span-3 flex gap-2">
-        <button onClick={save} disabled={!name.trim()} className={primary}>
-          Lưu
-        </button>
-        <button onClick={onDone} className="h-10 px-3 text-[14px] font-bold text-body">
-          Huỷ
-        </button>
-      </div>
-      {error && <p className="md:col-span-3 text-[14px] font-bold text-red-600">{error}</p>}
-    </section>
   );
 }
 
