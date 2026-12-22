@@ -35,6 +35,7 @@ type Class struct {
 	BatchSize  int32
 	Progress   int32
 	CreatedAt  time.Time
+	JoinCode   *string
 }
 
 type ClassMember struct {

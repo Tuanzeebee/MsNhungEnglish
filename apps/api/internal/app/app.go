@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"msnhung/api/db"
 	"msnhung/api/internal/attempt"
 	"msnhung/api/internal/auth"
+	"msnhung/api/internal/auth/principal"
 	"msnhung/api/internal/class"
 	"msnhung/api/internal/config"
 	"msnhung/api/internal/exam"
@@ -94,9 +96,18 @@ func (a *App) Router() (http.Handler, error) {
 	r.Get("/healthz", a.health)
 
 	r.Route("/v1", func(r chi.Router) {
-		// Per-client-IP limits against password guessing and form spam (each login/register costs an
-		// argon2id hash).
-		authLimit := httprate.LimitBy(10, time.Minute, clientIP, httprate.WithLimitHandler(tooMany))
+		// Per-client-IP limits against form spam (each login/register costs an argon2id hash). A whole class signs
+		// in from the center's one Wi-Fi address, so password guessing is limited per account below.
+		authLimit := httprate.LimitBy(100, time.Minute, clientIP, httprate.WithLimitHandler(tooMany))
+		perAccount := httprate.NewRateLimiter(10, time.Minute, httprate.WithLimitHandler(tooMany))
+		authH.LoginLimited = func(w http.ResponseWriter, r *http.Request, email string) bool {
+			ip, _ := clientIP(r) // part of the key, so a stranger elsewhere cannot lock an account's owner out
+			return perAccount.RespondOnLimit(w, r, ip+" "+email)
+		}
+		// Against guessing class codes.
+		codeLimit := httprate.LimitBy(30, time.Minute, func(r *http.Request) (string, error) {
+			return strconv.FormatInt(principal.From(r.Context()).UserID, 10), nil
+		}, httprate.WithLimitHandler(tooMany))
 		leadLimit := httprate.LimitBy(5, time.Minute, clientIP, httprate.WithLimitHandler(tooMany))
 		r.With(authLimit).Post("/auth/register", authH.Register)
 		r.With(authLimit).Post("/auth/login", authH.Login)
@@ -116,6 +127,8 @@ func (a *App) Router() (http.Handler, error) {
 			r.Put("/me/known-words", a.Vocab.PutKnown)
 			r.Get("/me/classes", classH.Mine)
 			r.Get("/classes/{id}", classH.View)
+			r.With(codeLimit).Get("/class-codes/{code}", classH.Invite)
+			r.With(codeLimit).Post("/class-codes/{code}/join", classH.Join)
 			r.Get("/class-directory", classH.Directory)
 			r.Get("/me/class-requests", classH.MyRequests)
 			r.Post("/me/class-requests", classH.CreateRequest)
@@ -140,12 +153,15 @@ func (a *App) Router() (http.Handler, error) {
 			r.Post("/manage/vocab-sets/{id}/words", a.Vocab.AppendWordsHandler)
 			r.Delete("/manage/vocab-sets/{id}", a.Vocab.DeleteDeckHandler)
 
-			r.Get("/manage/students", classH.SearchStudents)
+			r.Get("/manage/students", classH.Students)
 			r.Get("/manage/classes", classH.List)
 			r.Post("/manage/classes", classH.Create)
 			r.Get("/manage/classes/{id}", classH.Get)
 			r.Put("/manage/classes/{id}", classH.Update)
 			r.Delete("/manage/classes/{id}", classH.Delete)
+			r.Post("/manage/classes/{id}/join-code", classH.RenewCode)
+			r.Delete("/manage/classes/{id}/join-code", classH.CloseCode)
+			r.Post("/manage/classes/{id}/members", classH.AddMembers)
 			r.Put("/manage/classes/{id}/members/{uid}", classH.AddMember)
 			r.Delete("/manage/classes/{id}/members/{uid}", classH.RemoveMember)
 			r.Post("/manage/classes/{id}/sessions", classH.EndSession)

@@ -3,7 +3,6 @@ package class
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -95,7 +94,11 @@ func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
-	d := Detail{Class: c, Members: make([]Member, len(members)), Sessions: make([]Session, len(sessions))}
+	code, err := s.q.GetJoinCode(ctx, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	d := Detail{Class: c, JoinCode: code, Members: make([]Member, len(members)), Sessions: make([]Session, len(sessions))}
 	for i, m := range members {
 		d.Members[i] = Member{ID: m.ID, Name: m.Name, Email: m.Email}
 	}
@@ -163,23 +166,6 @@ func (s *Service) AddMember(ctx context.Context, classID, userID int64) error {
 
 func (s *Service) RemoveMember(ctx context.Context, classID, userID int64) error {
 	return s.q.RemoveClassMember(ctx, store.RemoveClassMemberParams{ClassID: classID, UserID: userID})
-}
-
-// SearchStudents finds up to 20 students whose name or email contains q (the newest sign-ups when q is empty).
-func (s *Service) SearchStudents(ctx context.Context, q string) ([]Member, error) {
-	pattern := ""
-	if q = strings.TrimSpace(q); q != "" {
-		pattern = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
-	}
-	rows, err := s.q.SearchStudents(ctx, pattern)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Member, len(rows))
-	for i, r := range rows {
-		out[i] = Member{ID: r.ID, Name: r.Name, Email: r.Email}
-	}
-	return out, nil
 }
 
 // EndSession records an ended check. A "normal" check moves the class's progress up to To (never down, so pressing

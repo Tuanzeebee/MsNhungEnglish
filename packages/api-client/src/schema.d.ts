@@ -601,8 +601,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tìm học sinh theo tên hoặc email (tối đa 20; không có q = 20 người đăng ký mới nhất) */
-        get: operations["searchStudents"];
+        /** Danh sách học sinh kèm lớp của từng bạn, mới đăng ký trước, 50 người mỗi trang */
+        get: operations["listStudents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -648,6 +648,48 @@ export interface paths {
         post?: never;
         /** Xoá lớp */
         delete: operations["deleteClass"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/join-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạo mã lớp mới (mã cũ hết dùng được) */
+        post: operations["renewJoinCode"];
+        /** Khoá mã lớp, không ai tự vào được nữa */
+        delete: operations["closeJoinCode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Thêm nhiều học sinh vào lớp một lần
+         * @description Tối đa 1000 người. Email chưa có tài khoản học sinh được trả về trong `not_found`.
+         */
+        post: operations["addClassMembers"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -729,6 +771,44 @@ export interface paths {
         get: operations["viewClass"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/class-codes/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        /** Lớp của một mã, để học sinh xem trước khi vào (không phân biệt hoa thường) */
+        get: operations["getInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/class-codes/{code}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Học sinh tự vào lớp bằng mã (vào lại không sao) */
+        post: operations["joinClass"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1249,8 +1329,48 @@ export interface components {
             ended_at: string;
         };
         ClassDetail: components["schemas"]["ClassSummary"] & {
+            /** @description Mã để học sinh tự vào lớp, null = đang khoá */
+            join_code: string | null;
             members: components["schemas"]["ClassMember"][];
             sessions: components["schemas"]["ClassSession"][];
+        };
+        ClassRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        Student: components["schemas"]["ClassMember"] & {
+            /** Format: date-time */
+            created_at: string;
+            classes: components["schemas"]["ClassRef"][];
+        };
+        StudentPage: {
+            items: components["schemas"]["Student"][];
+            /** @description Tổng số học sinh khớp bộ lọc */
+            total: number;
+            page_size: number;
+        };
+        JoinCode: {
+            join_code: string;
+        };
+        ClassInvite: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            slots: components["schemas"]["ClassSlot"][];
+            /** @description Đã ở trong lớp */
+            member: boolean;
+        };
+        BulkMembersInput: {
+            user_ids?: number[];
+            emails?: string[];
+        };
+        BulkMembersResult: {
+            added: number;
+            /** @description Đã ở trong lớp từ trước */
+            already: number;
+            /** @description Email chưa có tài khoản học sinh */
+            not_found: string[];
         };
         ClassInput: {
             name: string;
@@ -1545,7 +1665,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Quá nhiều yêu cầu từ một IP (`too_many_requests`) */
+        /** @description Quá nhiều yêu cầu từ một IP, hoặc quá nhiều lần thử một tài khoản / mã lớp (`too_many_requests`) */
         TooManyRequests: {
             headers: {
                 [name: string]: unknown;
@@ -2619,10 +2739,14 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    searchStudents: {
+    listStudents: {
         parameters: {
             query?: {
+                /** @description Tìm theo tên hoặc email */
                 q?: string;
+                /** @description Mã số lớp, hoặc `none` = chưa có lớp nào */
+                class?: string;
+                page?: number;
             };
             header?: never;
             path?: never;
@@ -2636,9 +2760,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClassMember"][];
+                    "application/json": components["schemas"]["StudentPage"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };
@@ -2772,6 +2897,87 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    renewJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCode"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    closeJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã khoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addClassMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkMembersInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkMembersResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     addClassMember: {
         parameters: {
             query?: never;
@@ -2896,6 +3102,57 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassInvite"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    joinClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassInvite"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     classDirectory: {

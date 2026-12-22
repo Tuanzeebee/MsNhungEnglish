@@ -52,6 +52,7 @@ type Session struct {
 
 type Detail struct {
 	Class
+	JoinCode *string   `json:"join_code"` // nil = joining by code is off
 	Members  []Member  `json:"members"`
 	Sessions []Session `json:"sessions"`
 }

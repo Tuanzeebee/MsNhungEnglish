@@ -24,6 +24,24 @@ func (q *Queries) AddClassMember(ctx context.Context, arg AddClassMemberParams) 
 	return err
 }
 
+const addClassMembers = `-- name: AddClassMembers :execrows
+INSERT INTO class_members (class_id, user_id)
+SELECT $1::bigint, unnest($2::bigint[]) ON CONFLICT DO NOTHING
+`
+
+type AddClassMembersParams struct {
+	ClassID int64
+	UserIds []int64
+}
+
+func (q *Queries) AddClassMembers(ctx context.Context, arg AddClassMembersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addClassMembers, arg.ClassID, arg.UserIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const addClassSession = `-- name: AddClassSession :exec
 INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5)
 `
@@ -141,6 +159,17 @@ func (q *Queries) ClassExists(ctx context.Context, id int64) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const classIDByJoinCode = `-- name: ClassIDByJoinCode :one
+SELECT id FROM classes WHERE join_code = $1::text
+`
+
+func (q *Queries) ClassIDByJoinCode(ctx context.Context, code string) (int64, error) {
+	row := q.db.QueryRow(ctx, classIDByJoinCode, code)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const classWordCount = `-- name: ClassWordCount :one
@@ -281,6 +310,17 @@ func (q *Queries) GetClass(ctx context.Context, id int64) (GetClassRow, error) {
 		&i.MemberCount,
 	)
 	return i, err
+}
+
+const getJoinCode = `-- name: GetJoinCode :one
+SELECT join_code FROM classes WHERE id = $1
+`
+
+func (q *Queries) GetJoinCode(ctx context.Context, id int64) (*string, error) {
+	row := q.db.QueryRow(ctx, getJoinCode, id)
+	var join_code *string
+	err := row.Scan(&join_code)
+	return join_code, err
 }
 
 const isClassMember = `-- name: IsClassMember :one
@@ -525,6 +565,38 @@ func (q *Queries) ListClasses(ctx context.Context) ([]ListClassesRow, error) {
 	return items, nil
 }
 
+const listClassesOfStudents = `-- name: ListClassesOfStudents :many
+SELECT m.user_id, c.id, c.name FROM class_members m JOIN classes c ON c.id = m.class_id
+WHERE m.user_id = ANY($1::bigint[])
+ORDER BY c.name, c.id
+`
+
+type ListClassesOfStudentsRow struct {
+	UserID int64
+	ID     int64
+	Name   string
+}
+
+func (q *Queries) ListClassesOfStudents(ctx context.Context, userIds []int64) ([]ListClassesOfStudentsRow, error) {
+	rows, err := q.db.Query(ctx, listClassesOfStudents, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClassesOfStudentsRow{}
+	for rows.Next() {
+		var i ListClassesOfStudentsRow
+		if err := rows.Scan(&i.UserID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMyClasses = `-- name: ListMyClasses :many
 SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
        (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
@@ -586,6 +658,65 @@ func (q *Queries) ListMyClasses(ctx context.Context, arg ListMyClassesParams) ([
 	return items, nil
 }
 
+const listStudents = `-- name: ListStudents :many
+SELECT id, name, email, created_at, (count(*) OVER ())::int AS total FROM users u
+WHERE role = 'student'
+  AND ($1::text = '' OR name ILIKE $1 OR email ILIKE $1)
+  AND ($2::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM class_members m WHERE m.user_id = u.id AND m.class_id = $2))
+  AND (NOT $3::bool OR NOT EXISTS (SELECT 1 FROM class_members m WHERE m.user_id = u.id))
+ORDER BY created_at DESC, id DESC
+LIMIT $5::int OFFSET $4::int
+`
+
+type ListStudentsParams struct {
+	Pattern    string
+	ClassID    *int64
+	Unassigned bool
+	Skip       int32
+	PageSize   int32
+}
+
+type ListStudentsRow struct {
+	ID        int64
+	Name      string
+	Email     string
+	CreatedAt time.Time
+	Total     int32
+}
+
+func (q *Queries) ListStudents(ctx context.Context, arg ListStudentsParams) ([]ListStudentsRow, error) {
+	rows, err := q.db.Query(ctx, listStudents,
+		arg.Pattern,
+		arg.ClassID,
+		arg.Unassigned,
+		arg.Skip,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStudentsRow{}
+	for rows.Next() {
+		var i ListStudentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.CreatedAt,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockClass = `-- name: LockClass :one
 SELECT id FROM classes WHERE id = $1 FOR UPDATE
 `
@@ -624,6 +755,41 @@ func (q *Queries) LockClassRequest(ctx context.Context, id int64) (LockClassRequ
 		&i.Status,
 	)
 	return i, err
+}
+
+const matchStudents = `-- name: MatchStudents :many
+SELECT id, email FROM users
+WHERE role = 'student' AND (id = ANY($1::bigint[]) OR email = ANY($2::text[]))
+`
+
+type MatchStudentsParams struct {
+	UserIds []int64
+	Emails  []string
+}
+
+type MatchStudentsRow struct {
+	ID    int64
+	Email string
+}
+
+func (q *Queries) MatchStudents(ctx context.Context, arg MatchStudentsParams) ([]MatchStudentsRow, error) {
+	rows, err := q.db.Query(ctx, matchStudents, arg.UserIds, arg.Emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MatchStudentsRow{}
+	for rows.Next() {
+		var i MatchStudentsRow
+		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recentSameSession = `-- name: RecentSameSession :one
@@ -666,38 +832,21 @@ func (q *Queries) RemoveClassMember(ctx context.Context, arg RemoveClassMemberPa
 	return err
 }
 
-const searchStudents = `-- name: SearchStudents :many
-SELECT id, name, email FROM users
-WHERE role = 'student'
-  AND ($1::text = '' OR name ILIKE $1 OR email ILIKE $1)
-ORDER BY created_at DESC, id DESC
-LIMIT 20
+const setJoinCode = `-- name: SetJoinCode :execrows
+UPDATE classes SET join_code = $2 WHERE id = $1
 `
 
-type SearchStudentsRow struct {
-	ID    int64
-	Name  string
-	Email string
+type SetJoinCodeParams struct {
+	ID       int64
+	JoinCode *string
 }
 
-func (q *Queries) SearchStudents(ctx context.Context, pattern string) ([]SearchStudentsRow, error) {
-	rows, err := q.db.Query(ctx, searchStudents, pattern)
+func (q *Queries) SetJoinCode(ctx context.Context, arg SetJoinCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setJoinCode, arg.ID, arg.JoinCode)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer rows.Close()
-	items := []SearchStudentsRow{}
-	for rows.Next() {
-		var i SearchStudentsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Email); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return result.RowsAffected(), nil
 }
 
 const updateClass = `-- name: UpdateClass :exec

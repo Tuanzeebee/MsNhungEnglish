@@ -19,8 +19,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy lớp.")
+	case errors.Is(err, ErrBadCode):
+		httpx.Error(w, http.StatusNotFound, "not_found", "Mã lớp không đúng hoặc đã khoá. Bạn hỏi lại cô nhé.")
 	case errors.Is(err, ErrNotStudent):
-		httpx.ValidationError(w, map[string]string{"user_id": "Chỉ thêm được tài khoản học sinh."})
+		httpx.ValidationError(w, map[string]string{"user_id": "Chỉ tài khoản học sinh mới vào lớp được."})
 	case errors.Is(err, ErrNoDeck):
 		httpx.ValidationError(w, map[string]string{"vocab_set_id": "Không tìm thấy kho từ."})
 	case errors.Is(err, ErrBadRange):
@@ -181,16 +183,6 @@ func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// SearchStudents handles GET /v1/manage/students?q=.
-func (h *Handler) SearchStudents(w http.ResponseWriter, r *http.Request) {
-	out, err := h.s.SearchStudents(r.Context(), r.URL.Query().Get("q"))
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	httpx.JSON(w, http.StatusOK, out)
 }
 
 // EndSession handles POST /v1/manage/classes/{id}/sessions.

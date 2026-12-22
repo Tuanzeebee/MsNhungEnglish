@@ -7,6 +7,7 @@ import { nextRange } from '@/lib/ranges';
 import { slotText } from '@/lib/schedule';
 import { ClassForm } from '../ClassForm';
 import { Review } from '../Review';
+import { JoinCode } from './JoinCode';
 import { checkUrl, field, primary } from '../styles';
 
 type Detail = Schemas['ClassDetail'];
@@ -84,6 +85,8 @@ export function ClassDetail({ id }: { id: number }) {
         />
       )}
 
+      <JoinCode classId={cls.id} code={cls.join_code} onChange={load} />
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Sessions cls={cls} onChange={load} onError={setError} />
         <Members cls={cls} onChange={load} onError={setError} />
@@ -110,7 +113,7 @@ function Members({
       const n = ++latest.current;
       browserApi
         .GET('/v1/manage/students', { params: { query: { q } } })
-        .then(({ data }) => n === latest.current && setHits(data ?? []))
+        .then(({ data }) => n === latest.current && setHits(data?.items ?? []))
         .catch(() => {});
     }, 300);
     return () => clearTimeout(t);

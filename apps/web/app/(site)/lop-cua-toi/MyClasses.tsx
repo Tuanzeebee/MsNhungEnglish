@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi, type Schemas } from '@/lib/api';
 import { slotText } from '@/lib/schedule';
@@ -41,9 +42,10 @@ export function MyClasses() {
 
   return (
     <>
+      {student && <CodeForm />}
       {classes.length === 0 ? (
         <p className="text-center text-body">
-          Cô chưa thêm bạn vào lớp nào. Khi cô thêm, lớp sẽ hiện ở đây.
+          Bạn chưa vào lớp nào. Nhập mã lớp cô gửi ở trên, hoặc chờ cô thêm bạn vào lớp.
         </p>
       ) : (
         <>
@@ -62,6 +64,39 @@ export function MyClasses() {
       )}
       {student && <ClassRequests classes={classes} />}
     </>
+  );
+}
+
+/** Type a class code by hand; the class link opens the same page. */
+function CodeForm() {
+  const router = useRouter();
+  const [code, setCode] = useState('');
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        router.push(`/vao-lop/${encodeURIComponent(code.trim().toUpperCase())}`);
+      }}
+      className="mb-10 mx-auto flex max-w-[520px] flex-wrap items-center justify-center gap-3 rounded-2xl bg-brand-soft p-4"
+    >
+      <label htmlFor="ma-lop" className="text-[14px] font-bold text-brand-ink">
+        Có mã lớp?
+      </label>
+      <input
+        id="ma-lop"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        required
+        pattern="\s*[A-Za-z0-9]{6}\s*"
+        title="Mã lớp gồm 6 chữ và số"
+        placeholder="Ví dụ K7M2QX"
+        autoComplete="off"
+        className="h-10 w-40 rounded-md border border-gray-300 bg-white px-3 text-[14px] uppercase placeholder:normal-case focus:outline-none focus:border-brand"
+      />
+      <button className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">
+        Vào lớp
+      </button>
+    </form>
   );
 }
 

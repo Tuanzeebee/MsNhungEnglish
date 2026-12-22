@@ -39,13 +39,6 @@ FROM class_members m JOIN users u ON u.id = m.user_id
 WHERE m.class_id = $1
 ORDER BY u.name, u.id;
 
--- name: SearchStudents :many
-SELECT id, name, email FROM users
-WHERE role = 'student'
-  AND (sqlc.arg(pattern)::text = '' OR name ILIKE sqlc.arg(pattern) OR email ILIKE sqlc.arg(pattern))
-ORDER BY created_at DESC, id DESC
-LIMIT 20;
-
 -- name: ListClassSessions :many
 SELECT id, from_pos, to_pos, kind, ended_at FROM class_sessions
 WHERE class_id = $1
@@ -132,3 +125,35 @@ DELETE FROM class_slots WHERE class_id = $1;
 
 -- name: AddClassSlot :exec
 INSERT INTO class_slots (class_id, weekday, start_time, end_time) VALUES ($1, $2, $3, $4);
+
+-- name: GetJoinCode :one
+SELECT join_code FROM classes WHERE id = $1;
+
+-- name: SetJoinCode :execrows
+UPDATE classes SET join_code = $2 WHERE id = $1;
+
+-- name: ClassIDByJoinCode :one
+SELECT id FROM classes WHERE join_code = @code::text;
+
+-- name: ListStudents :many
+SELECT id, name, email, created_at, (count(*) OVER ())::int AS total FROM users u
+WHERE role = 'student'
+  AND (sqlc.arg(pattern)::text = '' OR name ILIKE sqlc.arg(pattern) OR email ILIKE sqlc.arg(pattern))
+  AND (sqlc.narg('class_id')::bigint IS NULL
+       OR EXISTS (SELECT 1 FROM class_members m WHERE m.user_id = u.id AND m.class_id = sqlc.narg('class_id')))
+  AND (NOT sqlc.arg(unassigned)::bool OR NOT EXISTS (SELECT 1 FROM class_members m WHERE m.user_id = u.id))
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(skip)::int;
+
+-- name: ListClassesOfStudents :many
+SELECT m.user_id, c.id, c.name FROM class_members m JOIN classes c ON c.id = m.class_id
+WHERE m.user_id = ANY(@user_ids::bigint[])
+ORDER BY c.name, c.id;
+
+-- name: MatchStudents :many
+SELECT id, email FROM users
+WHERE role = 'student' AND (id = ANY(@user_ids::bigint[]) OR email = ANY(@emails::text[]));
+
+-- name: AddClassMembers :execrows
+INSERT INTO class_members (class_id, user_id)
+SELECT @class_id::bigint, unnest(@user_ids::bigint[]) ON CONFLICT DO NOTHING;

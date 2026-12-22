@@ -42,7 +42,7 @@ Every error body is `{"error":{"code":"<snake_case>","message":"<Vietnamese, use
 | 422 | `validation_failed` | semantic validation; `details` maps field → message |
 | 409 | `exam_changed` | submit references questions that no longer exist (exam edited mid-attempt) |
 | 422 | `time_expired` | submit after deadline + grace period |
-| 429 | `too_many_requests` | per-IP rate limit on login/register/leads (`clientIP` in `internal/app`) |
+| 429 | `too_many_requests` | per-IP rate limit on login/register/leads (`clientIP` in `internal/app`), per account on login, per user on class codes |
 | 500 | `internal` | anything else; the real error is only logged |
 Services return sentinel errors (`exam.ErrNotFound`, …); handlers map them to statuses. Never leak SQL errors to clients.
 

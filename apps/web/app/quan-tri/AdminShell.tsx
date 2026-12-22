@@ -22,6 +22,7 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefi
     { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
     { href: '/quan-tri/tu-vung', label: 'Kho từ vựng', icon: 'cards' },
     { href: '/quan-tri/lop', label: 'Lớp học', icon: 'cap' },
+    { href: '/quan-tri/hoc-sinh', label: 'Học sinh', icon: 'users' },
     { href: '/quan-tri/yeu-cau', label: 'Yêu cầu của học sinh', icon: 'send' },
   ];
 

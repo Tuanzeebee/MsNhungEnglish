@@ -194,15 +194,14 @@ func TestClasses(t *testing.T) {
 	}
 	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, tid), nil, 422, nil)
 
-	var hits []struct {
-		Email string `json:"email"`
-	}
+	var hits studentPage
 	teacher.json("GET", "/v1/manage/students?q=LOP-A", nil, 200, &hits)
-	if len(hits) != 1 || hits[0].Email != "lop-a@example.com" {
+	if len(hits.Items) != 1 || hits.Items[0].Email != "lop-a@example.com" || len(hits.Items[0].Classes) != 1 || hits.Items[0].Classes[0].ID != c.ID {
 		t.Fatalf("student search = %+v", hits)
 	}
+	hits = studentPage{}
 	teacher.json("GET", "/v1/manage/students?q=teacher", nil, 200, &hits)
-	if len(hits) != 0 {
+	if len(hits.Items) != 0 {
 		t.Fatalf("teacher found by student search: %+v", hits)
 	}
 
@@ -505,4 +504,139 @@ func TestClassSlots(t *testing.T) {
 		t.Fatalf("cleared slots = %#v, want []", got.Slots)
 	}
 	teacher.json("DELETE", path, nil, 204, nil)
+}
+
+type studentPage struct {
+	Items []struct {
+		ID      int64  `json:"id"`
+		Email   string `json:"email"`
+		Classes []struct {
+			ID int64 `json:"id"`
+		} `json:"classes"`
+	} `json:"items"`
+	Total int `json:"total"`
+}
+
+func TestBulkMembers(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	c := createClass(t, teacher, 5)
+	members := fmt.Sprintf("/v1/manage/classes/%d/members", c.ID)
+	// 120 students, straight into the table: signing them up would hash 120 passwords.
+	if _, err := a.Pool.Exec(context.Background(), `INSERT INTO users (email, name, password_hash)
+		SELECT 'hs' || n || '@example.com', 'Học sinh ' || n, 'x' FROM generate_series(1, 120) n`); err != nil {
+		t.Fatal(err)
+	}
+	list := func(query string) studentPage {
+		var p studentPage
+		// q=hs keeps the seeded sample students out of the counts.
+		teacher.json("GET", "/v1/manage/students"+query+"&q=hs", nil, 200, &p)
+		return p
+	}
+	p1, p3 := list("?class=none"), list("?class=none&page=3")
+	if p1.Total != 120 || len(p1.Items) != 50 || len(p3.Items) != 20 || p1.Items[0].Classes == nil {
+		t.Fatalf("pages: total %d, sizes %d and %d", p1.Total, len(p1.Items), len(p3.Items))
+	}
+
+	type result struct {
+		Added    int      `json:"added"`
+		Already  int      `json:"already"`
+		NotFound []string `json:"not_found"`
+	}
+	ids := []int64{}
+	for _, s := range p1.Items {
+		ids = append(ids, s.ID)
+	}
+	var r result
+	teacher.json("POST", members, map[string]any{"user_ids": append(ids, 999999, userID(t, teacher))}, 200, &r)
+	if r.Added != 50 || r.Already != 0 {
+		t.Fatalf("add ticked = %+v", r)
+	}
+	r = result{}
+	emails := []string{" " + strings.ToUpper(p1.Items[0].Email), p3.Items[0].Email, "la@example.com", "La@example.com", "teacher@example.com"}
+	teacher.json("POST", members, map[string]any{"emails": emails}, 200, &r)
+	if r.Added != 1 || r.Already != 1 || !slices.Equal(r.NotFound, []string{"la@example.com", "teacher@example.com"}) {
+		t.Fatalf("add pasted = %+v", r)
+	}
+	if in, out := list(fmt.Sprintf("?class=%d", c.ID)), list("?class=none"); in.Total != 51 || out.Total != 69 {
+		t.Fatalf("in class %d, without %d", in.Total, out.Total)
+	}
+
+	teacher.json("POST", members, map[string]any{}, 422, nil)
+	teacher.json("POST", members, map[string]any{"user_ids": make([]int64, 1001)}, 422, nil)
+	teacher.json("POST", "/v1/manage/classes/999999/members", map[string]any{"user_ids": ids}, 404, nil)
+	teacher.json("GET", "/v1/manage/students?class=x", nil, 400, nil)
+	teacher.json("GET", "/v1/manage/students?page=0", nil, 400, nil)
+	student := registerStudent(t, srv.URL, "tu-them@example.com", "Học sinh")
+	student.json("POST", members, map[string]any{"user_ids": []int64{userID(t, student)}}, 403, nil)
+	student.json("GET", "/v1/manage/students", nil, 403, nil)
+}
+
+func TestJoinCode(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	student := registerStudent(t, srv.URL, "vao-lop@example.com", "Học sinh")
+	c := createClass(t, teacher, 5)
+	path := fmt.Sprintf("/v1/manage/classes/%d", c.ID)
+	var d struct {
+		JoinCode *string `json:"join_code"`
+	}
+	teacher.json("GET", path, nil, 200, &d)
+	if d.JoinCode != nil {
+		t.Fatalf("a new class has code %q, want none", *d.JoinCode)
+	}
+	var first, second struct {
+		JoinCode string `json:"join_code"`
+	}
+	teacher.json("POST", path+"/join-code", nil, 200, &first)
+	student.json("POST", path+"/join-code", nil, 403, nil)
+
+	var inv struct {
+		ID     int64 `json:"id"`
+		Member bool  `json:"member"`
+	}
+	code := "/v1/class-codes/"
+	newClient(t, srv.URL, false).json("GET", code+first.JoinCode, nil, 401, nil)
+	student.json("GET", code+strings.ToLower(first.JoinCode), nil, 200, &inv)
+	if inv.ID != c.ID || inv.Member {
+		t.Fatalf("invite = %+v", inv)
+	}
+	teacher.json("POST", code+first.JoinCode+"/join", nil, 422, nil) // staff do not join
+	student.json("POST", code+first.JoinCode+"/join", nil, 200, nil)
+	student.json("POST", code+first.JoinCode+"/join", nil, 200, &inv) // twice is fine
+	var mine []classSummary
+	student.json("GET", "/v1/me/classes", nil, 200, &mine)
+	if !inv.Member || len(mine) != 1 || mine[0].ID != c.ID {
+		t.Fatalf("after joining: invite %+v, classes %+v", inv, mine)
+	}
+
+	teacher.json("POST", path+"/join-code", nil, 200, &second)
+	student.json("GET", code+first.JoinCode, nil, 404, nil)
+	student.json("GET", code+second.JoinCode, nil, 200, nil)
+	teacher.json("DELETE", path+"/join-code", nil, 204, nil)
+	student.json("POST", code+second.JoinCode+"/join", nil, 404, nil)
+	teacher.json("POST", "/v1/manage/classes/999999/join-code", nil, 404, nil)
+}
+
+// One Wi-Fi, many students: only repeated tries on the same account are stopped early.
+func TestLoginLimitPerAccount(t *testing.T) {
+	_, srv := setup(t)
+	c := newClient(t, srv.URL, false)
+	try := func(email string) int {
+		status, _ := c.do("POST", "/v1/auth/login", map[string]string{"email": email, "password": "sai-mat-khau"})
+		return status
+	}
+	for i := range 30 {
+		if got := try(fmt.Sprintf("ban%d@example.com", i)); got != 401 {
+			t.Fatalf("student %d: status %d, want 401", i, got)
+		}
+	}
+	for i := range 10 {
+		if got := try("mot@example.com"); got != 401 {
+			t.Fatalf("try %d: status %d, want 401", i, got)
+		}
+	}
+	if got := try(" MOT@example.com"); got != 429 {
+		t.Fatalf("11th try on one account: status %d, want 429", got)
+	}
 }
