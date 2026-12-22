@@ -44,6 +44,7 @@ Thumbs.db
 # Copyrighted source materials (exam books, vocab PDFs) — never commit
 /*ETS*/
 /*.pdf
+/*.csv
 
 # Python (apps/ocr-worker)
 __pycache__/
