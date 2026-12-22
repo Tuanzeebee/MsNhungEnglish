@@ -384,6 +384,27 @@ func TestRefreshRotation(t *testing.T) {
 	}
 }
 
+// Sample students can sign in after a dev seed, and are never created in production.
+func TestSeedStudents(t *testing.T) {
+	a, srv := setup(t)
+	login := map[string]string{"email": "sinhvien01@example.com", "password": "teacher-pass-123"}
+	prod := *a
+	prod.Config.Env = "production"
+	if _, err := prod.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	newClient(t, srv.URL, false).json("POST", "/v1/auth/login", login, 401, nil)
+
+	if _, err := a.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var res authResp
+	newClient(t, srv.URL, false).json("POST", "/v1/auth/login", login, 200, &res)
+	if res.User.Role != "student" {
+		t.Fatalf("role = %q, want student", res.User.Role)
+	}
+}
+
 func TestVocabAndLeads(t *testing.T) {
 	a, srv := setup(t)
 	if _, err := a.Seed(context.Background()); err != nil {

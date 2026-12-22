@@ -51,7 +51,7 @@ migrate-down: ## Roll back the latest migration
 migrate-status: ## Show migration status
 	$(API_EXEC) go run ./cmd/api migrate status
 
-seed: ## Load sample data + teacher account (needs SEED_TEACHER_PASSWORD in .env)
+seed: ## Load sample data + teacher and sample student accounts (needs SEED_TEACHER_PASSWORD in .env)
 	$(API_EXEC) go run ./cmd/api seed
 
 reset-db: ## DROP all data, re-migrate and re-seed (asks for confirmation)

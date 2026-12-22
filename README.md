@@ -21,11 +21,11 @@ Website + app cho trung tâm tiếng Anh Ms.Nhung English:
 pnpm install    # cài thư viện JS + cài git hook (lefthook)
 make dev        # tạo .env từ .env.example, bật toàn bộ dịch vụ, chạy migration
                 # → mở .env, đặt SEED_TEACHER_PASSWORD (tối thiểu 8 ký tự), rồi:
-make seed       # nạp dữ liệu MẪU + tài khoản giáo viên
+make seed       # nạp dữ liệu MẪU + tài khoản giáo viên + học viên mẫu
 make help       # xem tất cả lệnh
 ```
 
-Lần đầu `make dev` mất vài phút (tải image, cài thư viện trong container). Đăng nhập giáo viên bằng `SEED_TEACHER_EMAIL` / `SEED_TEACHER_PASSWORD` trong `.env`, vào **Quản trị** để tạo đề.
+Lần đầu `make dev` mất vài phút (tải image, cài thư viện trong container). Đăng nhập giáo viên bằng `SEED_TEACHER_EMAIL` / `SEED_TEACHER_PASSWORD` trong `.env`, vào **Quản trị** để tạo đề. Học viên mẫu (chỉ có ở môi trường dev): `hocsinh01`…`hocsinh05@example.com` và `sinhvien01`…`sinhvien05@example.com`, dùng chung mật khẩu `SEED_TEACHER_PASSWORD`.
 
 | Dịch vụ                    | Địa chỉ                                          |
 | -------------------------- | ------------------------------------------------ |
