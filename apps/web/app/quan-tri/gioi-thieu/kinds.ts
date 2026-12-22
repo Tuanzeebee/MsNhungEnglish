@@ -45,7 +45,7 @@ export const KINDS: Record<
   student: {
     title: 'Thành tích học viên',
     one: 'thành tích',
-    intro: 'Trang chủ tự lướt 12 thành tích đầu tiên, trang “Xem thêm” hiện tất cả.',
+    intro: 'Trang chủ hiện 9 thành tích đầu tiên, trang “Xem thêm” hiện tất cả.',
     warning:
       'Chỉ đăng kết quả thật, và khi học viên (hoặc phụ huynh) đã đồng ý cho dùng tên và ảnh.',
     empty:

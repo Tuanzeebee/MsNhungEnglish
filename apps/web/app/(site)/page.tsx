@@ -120,11 +120,12 @@ async function Teachers() {
 async function Students() {
   const real = await getShowcase('student');
   return (
-    <Carousel label="Thành tích học viên">
-      {(real.length ? real.slice(0, 12) : SAMPLE_STUDENTS).map((s, i) => (
+    // 3 × 3; a phone shows three, the rest is one tap away on /thanh-tich.
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8 max-sm:[&>:nth-child(n+4)]:hidden">
+      {(real.length ? real : SAMPLE_STUDENTS).slice(0, 9).map((s, i) => (
         <StudentCard key={s.id} item={s} index={i} />
       ))}
-    </Carousel>
+    </div>
   );
 }
 

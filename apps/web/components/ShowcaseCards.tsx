@@ -40,7 +40,7 @@ export const SAMPLE_TEACHERS: ShowcaseItem[] = [
   })),
 ].map((t, i) => ({ ...blank, ...t, id: -1 - i, kind: 'teacher' }));
 
-export const SAMPLE_STUDENTS: ShowcaseItem[] = Array.from({ length: 6 }, (_, i) => ({
+export const SAMPLE_STUDENTS: ShowcaseItem[] = Array.from({ length: 9 }, (_, i) => ({
   ...blank,
   id: -1 - i,
   kind: 'student',

@@ -194,7 +194,7 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] Mã lớp: cô tạo / đổi / khoá mã ở trang lớp, gửi link hoặc cho quét mã QR (phóng to để chiếu, tải ảnh PNG); học sinh tự vào ở `/vao-lop/[code]` hoặc nhập mã ở `/lop-cua-toi` (migration 00016)
 - [x] `/quan-tri/hoc-sinh`: tìm, lọc "Chưa có lớp", thêm nhiều bạn vào lớp một lần (tích chọn hoặc dán email)
 - [x] `/quan-tri/chuong-trinh`, `/quan-tri/giao-vien`, `/quan-tri/thanh-tich`: thêm, sửa, xoá, đổi thứ tự, ảnh (bảng `showcase_items`, migration 00017). Ảnh được thu nhỏ trên máy cô và chỉ tải lên khi bấm Lưu; ảnh bị thay hoặc xoá thì xoá khỏi kho file
-- [x] Trang chủ: giáo viên và thành tích lướt ngang, tự chạy mỗi 10 giây; `/thanh-tich` hiện tất cả. Chưa có dữ liệu thật thì hiện thẻ mẫu `[...]`
+- [x] Trang chủ: giáo viên lướt ngang, tự chạy vòng tròn mỗi 10 giây; thành tích hiện lưới 3 × 3 (điện thoại 3 thẻ); `/thanh-tich` hiện tất cả. Chưa có dữ liệu thật thì hiện thẻ mẫu `[...]`
   - Kiểm: `TestJoinCode`, `TestBulkMembers`, `TestLoginLimitPerAccount`, `TestShowcase`; chạy thật trên trình duyệt ở 1440px và 390px
 
 ## Backlog — rà lại và làm sau
