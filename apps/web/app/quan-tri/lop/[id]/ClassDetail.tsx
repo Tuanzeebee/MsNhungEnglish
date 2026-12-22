@@ -85,7 +85,7 @@ export function ClassDetail({ id }: { id: number }) {
         />
       )}
 
-      <JoinCode classId={cls.id} code={cls.join_code} onChange={load} />
+      <JoinCode classId={cls.id} className={cls.name} code={cls.join_code} onChange={load} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Sessions cls={cls} onChange={load} onError={setError} />
