@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
-import { flattenGroups, type SlotGroup } from './schedule';
+import { flattenGroups, type SlotGroup } from '@/lib/schedule';
 import { SlotEditor, slotGroupError } from './SlotEditor';
-import { Timetable } from './Timetable';
+import { Timetable } from '@/components/Timetable';
 
 type ClassSummary = Schemas['ClassSummary'];
 type Deck = Schemas['DeckSummary'];

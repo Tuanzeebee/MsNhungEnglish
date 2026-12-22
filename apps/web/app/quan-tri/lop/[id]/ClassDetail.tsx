@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { field, primary } from '../ClassList';
-import { flattenGroups, groupSlots, slotText } from '../schedule';
+import { flattenGroups, groupSlots, slotText } from '@/lib/schedule';
 import { SlotEditor, slotGroupError } from '../SlotEditor';
 
 type Detail = Schemas['ClassDetail'];

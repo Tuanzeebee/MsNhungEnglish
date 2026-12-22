@@ -1,4 +1,4 @@
-// Self-check for schedule.ts: node --no-warnings apps/web/app/quan-tri/lop/schedule.check.ts (run by make test-web).
+// Self-check for schedule.ts: node --no-warnings apps/web/lib/schedule.check.ts (run by make test-web).
 import assert from 'node:assert/strict';
 import { flattenGroups, groupSlots, slotText, timetable, todayIndex } from './schedule.ts';
 
@@ -11,16 +11,16 @@ const [morning, afternoon, evening] = timetable([a, b, c, { name: 'D', slots: []
 assert.deepEqual(
   [morning, afternoon, evening].map((p) => [p.name, p.rows.map((r) => r.start)]),
   [
-    ['Sáng', ['08:00']],
-    ['Chiều', ['12:00', '17:30']],
-    ['Tối', ['18:00']],
+    ['Sáng', ['07:00', '08:00']],
+    ['Chiều', ['12:00', '13:00', '17:30']],
+    ['Chiều tối', ['18:00', '18:00']],
   ],
 );
 assert.deepEqual(evening.rows[0].days, [[a, b], [], [a], [], [], [], []]);
 assert.deepEqual(afternoon.rows[0].days[6], [b]);
 assert.deepEqual(
-  timetable([]).map((p) => p.rows),
-  [[], [], []],
+  timetable([]).map((p) => p.rows.map((r) => `${r.start}-${r.end}`)),
+  [['07:00-10:00'], ['13:00-16:00'], ['18:00-21:00']],
 );
 
 assert.deepEqual(groupSlots(a.slots), [{ days: [1, 3], start: '18:00', end: '19:30' }]);

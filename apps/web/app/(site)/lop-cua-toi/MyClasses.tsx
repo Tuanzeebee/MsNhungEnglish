@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { browserApi, type Schemas } from '@/lib/api';
+import { slotText } from '@/lib/schedule';
+import { Timetable } from '@/components/Timetable';
 import { ClassRequests } from './ClassRequests';
 
 type ClassSummary = Schemas['ClassSummary'];
@@ -44,7 +46,19 @@ export function MyClasses() {
           Cô chưa thêm bạn vào lớp nào. Khi cô thêm, lớp sẽ hiện ở đây.
         </p>
       ) : (
-        <ClassCards classes={classes} />
+        <>
+          {classes.some((c) => c.slots.length > 0) && (
+            <section className="mb-10">
+              <h2 className="mb-4 text-[20px] font-extrabold text-brand-ink">
+                Lịch học trong tuần
+              </h2>
+              <div className="rounded-2xl border-2 border-gray-100">
+                <Timetable classes={classes} />
+              </div>
+            </section>
+          )}
+          <ClassCards classes={classes} />
+        </>
       )}
       {student && <ClassRequests classes={classes} />}
     </>
@@ -66,6 +80,7 @@ function ClassCards({ classes }: { classes: ClassSummary[] }) {
               Học ghép hôm nay
             </span>
           )}
+          <p className="mt-1 text-[14px] text-body">{slotText(c.slots) || 'Chưa có lịch học'}</p>
           <div className="mt-4 h-2 rounded-full bg-brand-sky overflow-hidden">
             <div
               className="h-full bg-brand rounded-full"

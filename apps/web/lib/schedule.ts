@@ -1,4 +1,4 @@
-import type { Schemas } from '@/lib/api';
+import type { Schemas } from './api';
 
 export type Slot = Schemas['ClassSlot'];
 /** One line of the timetable form: the same hours on several days. */
@@ -16,20 +16,22 @@ export const DAY_NAMES = [
   'Chủ nhật',
 ];
 
-// All three are always on the timetable; start/end fill the form when that part of the day has no class yet.
-const PERIODS = [
-  { name: 'Sáng', until: '12:00', start: '08:00', end: '09:30' },
-  { name: 'Chiều', until: '18:00', start: '14:00', end: '15:30' },
-  { name: 'Tối', until: '24:00', start: '18:00', end: '19:30' },
+/** The center's standard lessons, always on the teacher's timetable. A class may still use other hours. */
+export const PERIODS = [
+  { name: 'Sáng', until: '12:00', start: '07:00', end: '10:00' },
+  { name: 'Chiều', until: '18:00', start: '13:00', end: '16:00' },
+  { name: 'Chiều tối', until: '24:00', start: '18:00', end: '21:00' },
 ];
 
-/** The timetable: morning, afternoon, evening; a row per distinct start–end; the classes of each of the 7 days. */
+/** The timetable by part of the day: a row for its standard hours and for any other hours in use, with the classes of
+ *  each of the 7 days. */
 export function timetable<T extends { slots: Slot[] }>(classes: T[]) {
-  const rows = new Map<string, { start: string; end: string; days: T[][] }>();
+  const empty = (start: string, end: string) => ({ start, end, days: DAYS.map((): T[] => []) });
+  const rows = new Map(PERIODS.map((p) => [`${p.start}-${p.end}`, empty(p.start, p.end)]));
   for (const c of classes)
     for (const s of c.slots) {
       const key = `${s.start}-${s.end}`;
-      const row = rows.get(key) ?? { start: s.start, end: s.end, days: DAYS.map(() => []) };
+      const row = rows.get(key) ?? empty(s.start, s.end);
       row.days[s.weekday - 1].push(c);
       rows.set(key, row);
     }

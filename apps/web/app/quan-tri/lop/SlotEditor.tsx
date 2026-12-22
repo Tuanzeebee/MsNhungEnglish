@@ -1,6 +1,6 @@
 'use client';
 
-import { DAYS, DAY_NAMES, type SlotGroup } from './schedule';
+import { DAYS, DAY_NAMES, PERIODS, type SlotGroup } from '@/lib/schedule';
 
 const time =
   'h-10 rounded-md border border-gray-300 px-2 text-[14px] bg-white focus:outline-none focus:border-brand';
@@ -82,13 +82,18 @@ export function SlotEditor({
           </div>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => onChange([...value, { days: [], start: '18:00', end: '19:30' }])}
-        className="mt-2 h-10 text-[14px] font-bold text-brand"
-      >
-        + Thêm khung giờ
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {PERIODS.map(({ name, start, end }) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => onChange([...value, { days: [], start, end }])}
+            className="h-10 rounded-md border border-dashed border-brand/40 px-3 text-[13px] font-bold text-brand hover:bg-brand-soft"
+          >
+            + {name} {start}–{end}
+          </button>
+        ))}
+      </div>
     </fieldset>
   );
 }

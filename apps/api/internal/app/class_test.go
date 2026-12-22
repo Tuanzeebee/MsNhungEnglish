@@ -471,7 +471,16 @@ func TestClassSlots(t *testing.T) {
 	in["slots"] = []slot{{1, "18:00", "19:30"}, {1, "19:00", "20:00"}}
 	teacher.json("POST", "/v1/manage/classes", in, 422, nil)
 
+	// Its students see the timetable too.
 	path := fmt.Sprintf("/v1/manage/classes/%d", c.ID)
+	student := registerStudent(t, srv.URL, "lich@example.com", "Học sinh")
+	teacher.json("PUT", fmt.Sprintf("%s/members/%d", path, userID(t, student)), nil, 204, nil)
+	var mine []withSlots
+	student.json("GET", "/v1/me/classes", nil, 200, &mine)
+	if len(mine) != 1 || !slices.Equal(mine[0].Slots, want) {
+		t.Fatalf("student's classes = %+v", mine)
+	}
+
 	update := map[string]any{"name": "Lớp có lịch", "vocab_set_id": deck, "batch_size": 20, "progress": 5}
 	var got withSlots
 	teacher.json("PUT", path, update, 200, &got)
