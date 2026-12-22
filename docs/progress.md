@@ -180,6 +180,13 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
     các học sinh `ghep-lop-…` / `ngoai-lop-…@example.com`, kho "Kho thử", "Kho 45 từ", các lớp "T2-T4-T6 18h", "Lớp kiểm
     tra 45 từ", "Lớp thử màn kiểm tra …", cùng lịch sử buổi và yêu cầu do các lần chạy thử tạo ra
 
+## Thời khóa biểu lớp học (2026-12-22)
+
+- [x] `/quan-tri/lop` là bảng thứ Hai – Chủ nhật, chia Sáng / Chiều / Tối (luôn hiện đủ ba buổi); điện thoại xem từng ngày. Bấm ô trống để tạo lớp với thứ và giờ điền sẵn; lớp chưa có lịch nằm ở mục "Lớp chưa xếp lịch"
+- [x] Bảng `class_slots` (migration 00015), trường `slots` trong API lớp. Một lớp không được tự trùng giờ; hai lớp khác nhau thì được
+  - Kiểm: `TestClassSlots`, `TestCheckSlots`, `schedule.check.ts`; chạy thật trên trình duyệt (tạo từ ô trống, sửa lịch, báo trùng giờ) ở 1440px, xem lịch và mở form ở 390px
+  - Chưa làm: nghỉ lễ hoặc đổi giờ riêng một buổi; lịch cho học sinh xem
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

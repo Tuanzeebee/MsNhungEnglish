@@ -32,6 +32,7 @@ type Class struct {
 	WordCount     int    `json:"word_count"`
 	MemberCount   int    `json:"member_count"`
 	Visit         bool   `json:"visit"` // only in a student's list: a class they visit today, not their own
+	Slots         []Slot `json:"slots"` // the weekly timetable, by weekday then start time
 }
 
 type Member struct {
@@ -59,6 +60,7 @@ type Input struct {
 	Name       string `json:"name"`
 	VocabSetID int64  `json:"vocab_set_id"`
 	BatchSize  int    `json:"batch_size"` // 0 = 20
+	Slots      []Slot `json:"slots"`
 }
 
 type Update struct {
@@ -66,6 +68,7 @@ type Update struct {
 	VocabSetID int64  `json:"vocab_set_id"`
 	BatchSize  int    `json:"batch_size"`
 	Progress   int    `json:"progress"`
+	Slots      []Slot `json:"slots"` // nil (left out) keeps the timetable, [] clears it
 }
 
 // SessionInput ends a check of words From..To; Kind is "normal" or "makeup".
@@ -87,6 +90,6 @@ type View struct {
 func fromRow(r store.GetClassRow) Class {
 	return Class{
 		ID: r.ID, Name: r.Name, VocabSetID: r.VocabSetID, VocabSetTitle: r.VocabSetTitle, BatchSize: int(r.BatchSize),
-		Progress: int(r.Progress), WordCount: int(r.WordCount), MemberCount: int(r.MemberCount),
+		Progress: int(r.Progress), WordCount: int(r.WordCount), MemberCount: int(r.MemberCount), Slots: []Slot{},
 	}
 }

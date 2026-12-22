@@ -47,6 +47,27 @@ func (q *Queries) AddClassSession(ctx context.Context, arg AddClassSessionParams
 	return err
 }
 
+const addClassSlot = `-- name: AddClassSlot :exec
+INSERT INTO class_slots (class_id, weekday, start_time, end_time) VALUES ($1, $2, $3, $4)
+`
+
+type AddClassSlotParams struct {
+	ClassID   int64
+	Weekday   int32
+	StartTime string
+	EndTime   string
+}
+
+func (q *Queries) AddClassSlot(ctx context.Context, arg AddClassSlotParams) error {
+	_, err := q.db.Exec(ctx, addClassSlot,
+		arg.ClassID,
+		arg.Weekday,
+		arg.StartTime,
+		arg.EndTime,
+	)
+	return err
+}
+
 const advanceClassProgress = `-- name: AdvanceClassProgress :exec
 UPDATE classes SET progress = GREATEST(progress, $2::int) WHERE id = $1
 `
@@ -132,6 +153,15 @@ func (q *Queries) ClassWordCount(ctx context.Context, id int64) (int32, error) {
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const clearClassSlots = `-- name: ClearClassSlots :exec
+DELETE FROM class_slots WHERE class_id = $1
+`
+
+func (q *Queries) ClearClassSlots(ctx context.Context, classID int64) error {
+	_, err := q.db.Exec(ctx, clearClassSlots, classID)
+	return err
 }
 
 const createClass = `-- name: CreateClass :one
@@ -405,6 +435,37 @@ func (q *Queries) ListClassSessions(ctx context.Context, classID int64) ([]ListC
 			&i.ToPos,
 			&i.Kind,
 			&i.EndedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClassSlots = `-- name: ListClassSlots :many
+SELECT class_id, weekday, start_time, end_time FROM class_slots
+WHERE class_id = ANY($1::bigint[])
+ORDER BY class_id, weekday, start_time
+`
+
+func (q *Queries) ListClassSlots(ctx context.Context, classIds []int64) ([]ClassSlot, error) {
+	rows, err := q.db.Query(ctx, listClassSlots, classIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClassSlot{}
+	for rows.Next() {
+		var i ClassSlot
+		if err := rows.Scan(
+			&i.ClassID,
+			&i.Weekday,
+			&i.StartTime,
+			&i.EndTime,
 		); err != nil {
 			return nil, err
 		}

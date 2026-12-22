@@ -34,7 +34,7 @@ func (s *Service) List(ctx context.Context) ([]Class, error) {
 	for i, r := range rows {
 		out[i] = fromRow(store.GetClassRow(r))
 	}
-	return out, nil
+	return out, loadSlots(ctx, s.q, out)
 }
 
 func (s *Service) get(ctx context.Context, q *store.Queries, id int64) (Class, error) {
@@ -45,7 +45,9 @@ func (s *Service) get(ctx context.Context, q *store.Queries, id int64) (Class, e
 	if err != nil {
 		return Class{}, err
 	}
-	return fromRow(r), nil
+	out := []Class{fromRow(r)}
+	err = loadSlots(ctx, q, out)
+	return out[0], err
 }
 
 // deckWords is the word count of a word bank, or ErrNoDeck.
@@ -64,11 +66,20 @@ func (s *Service) Create(ctx context.Context, in Input) (Class, error) {
 	if in.BatchSize == 0 {
 		in.BatchSize = defaultBatch
 	}
-	id, err := s.q.CreateClass(ctx, store.CreateClassParams{Name: in.Name, VocabSetID: in.VocabSetID, BatchSize: int32(in.BatchSize)})
-	if err != nil {
-		return Class{}, err
-	}
-	return s.get(ctx, s.q, id)
+	var out Class
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		id, err := q.CreateClass(ctx, store.CreateClassParams{Name: in.Name, VocabSetID: in.VocabSetID, BatchSize: int32(in.BatchSize)})
+		if err != nil {
+			return err
+		}
+		if err := setSlots(ctx, q, id, in.Slots); err != nil {
+			return err
+		}
+		out, err = s.get(ctx, q, id)
+		return err
+	})
+	return out, err
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
@@ -115,6 +126,11 @@ func (s *Service) Update(ctx context.Context, id int64, in Update) (Class, error
 			ID: id, Name: in.Name, VocabSetID: in.VocabSetID, BatchSize: int32(in.BatchSize), Progress: int32(in.Progress),
 		}); err != nil {
 			return err
+		}
+		if in.Slots != nil {
+			if err := setSlots(ctx, q, id, in.Slots); err != nil {
+				return err
+			}
 		}
 		out, err = s.get(ctx, q, id)
 		return err
@@ -233,7 +249,7 @@ func (s *Service) Mine(ctx context.Context, userID int64, today time.Time) ([]Cl
 		})
 		out[i].Visit = r.Visit
 	}
-	return out, nil
+	return out, loadSlots(ctx, s.q, out)
 }
 
 // View is a class with its words, for its members, a student visiting it on day today, and the staff;

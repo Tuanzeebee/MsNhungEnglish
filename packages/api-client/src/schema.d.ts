@@ -641,7 +641,7 @@ export interface paths {
         /** Lớp, học sinh trong lớp và 30 buổi kiểm tra gần nhất */
         get: operations["getClass"];
         /**
-         * Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ)
+         * Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ, lịch học)
          * @description Mốc phải nằm trong khoảng 0 đến số từ của kho.
          */
         put: operations["updateClass"];
@@ -1218,6 +1218,16 @@ export interface components {
             member_count: number;
             /** @description Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh */
             visit: boolean;
+            /** @description Lịch học hằng tuần, xếp theo thứ rồi theo giờ bắt đầu */
+            slots: components["schemas"]["ClassSlot"][];
+        };
+        ClassSlot: {
+            /** @description 1 = thứ Hai … 7 = Chủ nhật */
+            weekday: number;
+            /** @description HH:MM, giờ Việt Nam */
+            start: string;
+            /** @description HH:MM, sau `start` */
+            end: string;
         };
         ClassMember: {
             /** Format: int64 */
@@ -1248,6 +1258,8 @@ export interface components {
             vocab_set_id: number;
             /** @description 0 hoặc bỏ trống = 20 */
             batch_size?: number;
+            /** @description Lịch học. Các khung giờ của cùng một lớp không được trùng nhau. */
+            slots?: components["schemas"]["ClassSlot"][];
         };
         ClassUpdate: {
             name: string;
@@ -1255,6 +1267,8 @@ export interface components {
             vocab_set_id: number;
             batch_size: number;
             progress: number;
+            /** @description Thay toàn bộ lịch học. Bỏ trường này thì giữ nguyên lịch, mảng rỗng thì xoá lịch. */
+            slots?: components["schemas"]["ClassSlot"][];
         };
         SessionInput: {
             from: number;

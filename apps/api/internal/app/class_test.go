@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -441,4 +442,58 @@ func TestClassRequests(t *testing.T) {
 			t.Fatalf("decided list has a pending request: %+v", r)
 		}
 	}
+}
+
+// The weekly timetable: saved with the class, kept when an update leaves it out, cleared by [].
+func TestClassSlots(t *testing.T) {
+	a, srv := setup(t)
+	teacher := teacherClient(t, a, srv.URL)
+	type slot struct {
+		Weekday int    `json:"weekday"`
+		Start   string `json:"start"`
+		End     string `json:"end"`
+	}
+	type withSlots struct {
+		ID    int64  `json:"id"`
+		Slots []slot `json:"slots"`
+	}
+	deck := createDeck(t, teacher, 10)
+	in := map[string]any{"name": "Lớp có lịch", "vocab_set_id": deck, "slots": []slot{{6, "14:00", "15:30"}, {1, "18:00", "19:30"}}}
+	want := []slot{{1, "18:00", "19:30"}, {6, "14:00", "15:30"}}
+
+	var c withSlots
+	teacher.json("POST", "/v1/manage/classes", in, 201, &c)
+	if !slices.Equal(c.Slots, want) {
+		t.Fatalf("created slots = %+v", c.Slots)
+	}
+	// Another class may use the same time.
+	teacher.json("POST", "/v1/manage/classes", in, 201, nil)
+	in["slots"] = []slot{{1, "18:00", "19:30"}, {1, "19:00", "20:00"}}
+	teacher.json("POST", "/v1/manage/classes", in, 422, nil)
+
+	path := fmt.Sprintf("/v1/manage/classes/%d", c.ID)
+	update := map[string]any{"name": "Lớp có lịch", "vocab_set_id": deck, "batch_size": 20, "progress": 5}
+	var got withSlots
+	teacher.json("PUT", path, update, 200, &got)
+	if !slices.Equal(got.Slots, want) {
+		t.Fatalf("an update without slots must keep them: %+v", got.Slots)
+	}
+	update["slots"] = []slot{{2, "18:00", "17:00"}}
+	teacher.json("PUT", path, update, 422, nil)
+	update["slots"] = []slot{{7, "08:00", "09:30"}}
+	teacher.json("PUT", path, update, 200, nil)
+	var list []withSlots
+	teacher.json("GET", "/v1/manage/classes", nil, 200, &list)
+	for _, x := range list {
+		if x.ID == c.ID && !slices.Equal(x.Slots, []slot{{7, "08:00", "09:30"}}) || x.ID != c.ID && !slices.Equal(x.Slots, want) {
+			t.Fatalf("listed class %d slots = %+v", x.ID, x.Slots)
+		}
+	}
+	update["slots"] = []slot{}
+	got = withSlots{}
+	teacher.json("PUT", path, update, 200, &got)
+	if got.Slots == nil || len(got.Slots) != 0 {
+		t.Fatalf("cleared slots = %#v, want []", got.Slots)
+	}
+	teacher.json("DELETE", path, nil, 204, nil)
 }

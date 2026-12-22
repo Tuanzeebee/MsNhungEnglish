@@ -121,3 +121,14 @@ SELECT id, user_id, from_class_id, to_class_id, kind, visit_date, status FROM cl
 
 -- name: DecideClassRequest :exec
 UPDATE class_requests SET status = $2, reply = $3, decided_at = now() WHERE id = $1;
+
+-- name: ListClassSlots :many
+SELECT class_id, weekday, start_time, end_time FROM class_slots
+WHERE class_id = ANY(@class_ids::bigint[])
+ORDER BY class_id, weekday, start_time;
+
+-- name: ClearClassSlots :exec
+DELETE FROM class_slots WHERE class_id = $1;
+
+-- name: AddClassSlot :exec
+INSERT INTO class_slots (class_id, weekday, start_time, end_time) VALUES ($1, $2, $3, $4);

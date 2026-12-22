@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { field, primary } from '../ClassList';
+import { flattenGroups, groupSlots, slotText } from '../schedule';
+import { SlotEditor, slotGroupError } from '../SlotEditor';
 
 type Detail = Schemas['ClassDetail'];
 type Member = Schemas['ClassMember'];
@@ -62,6 +64,9 @@ export function ClassDetail({ id }: { id: number }) {
           <p className="text-[14px] text-body">
             {cls.vocab_set_title} · {cls.batch_size} từ mỗi buổi
           </p>
+          <p className="text-[14px] font-bold text-brand-ink">
+            {slotText(cls.slots) || 'Chưa xếp lịch học'}
+          </p>
         </div>
         {!editing && (
           <button
@@ -96,6 +101,7 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
   const [name, setName] = useState(cls.name);
   const [deckId, setDeckId] = useState(cls.vocab_set_id);
   const [batch, setBatch] = useState(cls.batch_size);
+  const [groups, setGroups] = useState(() => groupSlots(cls.slots));
   const [decks, setDecks] = useState<Deck[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -103,10 +109,18 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
   }, []);
 
   async function save() {
+    const problem = slotGroupError(groups);
+    if (problem) return setError(problem);
     const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
       params: { path: { id: cls.id } },
       // The mark is the class's current one (a check may have moved it while this form was open); "Sửa mốc" edits it.
-      body: { name, vocab_set_id: deckId, batch_size: batch, progress: cls.progress },
+      body: {
+        name,
+        vocab_set_id: deckId,
+        batch_size: batch,
+        progress: cls.progress,
+        slots: flattenGroups(groups),
+      },
     });
     if (error) return setError(errorText(error));
     onDone();
@@ -150,6 +164,9 @@ function ClassEdit({ cls, onDone }: { cls: Detail; onDone: () => void }) {
           className={`${field} mt-1 w-full font-normal`}
         />
       </label>
+      <div className="md:col-span-3">
+        <SlotEditor value={groups} onChange={setGroups} />
+      </div>
       <div className="md:col-span-3 flex gap-2">
         <button onClick={save} disabled={!name.trim()} className={primary}>
           Lưu

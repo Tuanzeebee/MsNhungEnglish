@@ -67,6 +67,13 @@ type ClassSession struct {
 	CreatedBy *int64
 }
 
+type ClassSlot struct {
+	ClassID   int64
+	Weekday   int32
+	StartTime string
+	EndTime   string
+}
+
 type Course struct {
 	ID        int64
 	Slug      string

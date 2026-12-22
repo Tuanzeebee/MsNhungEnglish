@@ -71,6 +71,11 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if details == nil {
 		details = checkBatch(in.BatchSize, true)
 	}
+	if details == nil {
+		if msg := checkSlots(in.Slots); msg != "" {
+			details = map[string]string{"slots": msg}
+		}
+	}
 	if details != nil {
 		httpx.ValidationError(w, details)
 		return
@@ -111,6 +116,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	name, details := checkName(in.Name)
 	if details == nil {
 		details = checkBatch(in.BatchSize, false)
+	}
+	if details == nil {
+		if msg := checkSlots(in.Slots); msg != "" {
+			details = map[string]string{"slots": msg}
+		}
 	}
 	if details != nil {
 		httpx.ValidationError(w, details)
