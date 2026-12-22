@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 
@@ -58,6 +59,13 @@ export function Decks() {
       <p className="mt-2 text-[14px] text-body">
         Kho từ dùng cho lớp học. Học sinh chỉ thấy kho của lớp mình, kho không hiện ở trang Từ vựng
         công khai.
+      </p>
+      <p className="mt-3 rounded-lg bg-tint-cream px-4 py-3 text-[14px] text-brand-ink">
+        <b>Lưu ý:</b> kho đang có lớp dùng thì không xoá được. Muốn xoá, cô hoặc trợ giảng vào{' '}
+        <Link href="/quan-tri/lop" className="font-bold text-brand underline">
+          Lớp học
+        </Link>{' '}
+        đổi các lớp đó sang kho khác (hoặc xoá lớp) trước.
       </p>
       {error && <p className="mt-4 text-[14px] font-bold text-red-600">{error}</p>}
 
