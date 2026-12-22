@@ -20,3 +20,12 @@ export function withNext(all: Range[], next: Range | null): Range[] {
   if (!next || all.some((r) => r.from === next.from && r.to === next.to)) return all;
   return [...all, next].sort((a, b) => a.from - b.from || a.to - b.to);
 }
+
+/** One-tap reviews: the last normal check (`sessions` is newest first) and everything up to the mark. */
+export function reviewChoices(progress: number, sessions: (Range & { kind: string })[]) {
+  const s = sessions.find((x) => x.kind === 'normal');
+  const last = s ? { from: s.from, to: s.to } : null;
+  const all = progress > 0 ? { from: 1, to: progress } : null;
+  // After the first check the two are the same words: show one.
+  return { last, all: all && last?.from === 1 && last.to === all.to ? null : all };
+}

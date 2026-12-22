@@ -124,7 +124,7 @@ function Runner({
           </Link>
           <p className="mt-1 text-[15px] font-bold text-brand-ink" aria-live="polite">
             Thẻ {deck.step + 1}/{size(deck)} · từ số {pos} ·{' '}
-            {kind === 'makeup' ? 'Học bù' : 'Buổi thường'} · từ {deck.from} → {deck.to}
+            {kind === 'makeup' ? 'Ôn lại' : 'Buổi thường'} · từ {deck.from} → {deck.to}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

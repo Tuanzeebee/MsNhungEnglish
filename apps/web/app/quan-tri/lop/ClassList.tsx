@@ -7,6 +7,7 @@ import { browserApi, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { DAY_NAMES, timetable, todayIndex, type Slot } from '@/lib/schedule';
 import { ClassForm } from './ClassForm';
+import { ReviewDialog } from './Review';
 import { checkUrl, primary } from './styles';
 
 type ClassSummary = Schemas['ClassSummary'];
@@ -96,9 +97,10 @@ export function ClassList() {
   );
 }
 
-/** Today's lessons in order, each with the button that starts its vocabulary check. */
+/** Today's lessons in order, each with the buttons that start its vocabulary check or a review. */
 function Today({ classes }: { classes: ClassSummary[] }) {
   const [today] = useState(() => todayIndex());
+  const [review, setReview] = useState<ClassSummary | null>(null);
   const lessons = timetable(classes).flatMap((p) => p.days[today]);
   return (
     <section className="mt-6">
@@ -135,11 +137,19 @@ function Today({ classes }: { classes: ClassSummary[] }) {
                     Đã học hết kho từ
                   </p>
                 )}
+                <button
+                  onClick={() => setReview(c)}
+                  aria-label={`Ôn lại ${c.name}`}
+                  className="mt-2 h-11 rounded-xl border border-brand text-[15px] font-bold text-brand hover:bg-brand-soft"
+                >
+                  Ôn lại
+                </button>
               </li>
             );
           })}
         </ul>
       )}
+      {review && <ReviewDialog id={review.id} name={review.name} onClose={() => setReview(null)} />}
     </section>
   );
 }

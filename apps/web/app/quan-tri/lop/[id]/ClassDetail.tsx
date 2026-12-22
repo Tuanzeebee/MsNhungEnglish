@@ -6,6 +6,7 @@ import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { slotText } from '@/lib/schedule';
 import { ClassForm } from '../ClassForm';
+import { Review } from '../Review';
 import { checkUrl, field, primary } from '../styles';
 
 type Detail = Schemas['ClassDetail'];
@@ -183,7 +184,7 @@ function Members({
   );
 }
 
-/** Progress, the button that starts today's check, "Sửa mốc", and the history with its makeup buttons. */
+/** Progress, the button that starts today's check, "Sửa mốc", and the history with its reopen buttons. */
 function Sessions({
   cls,
   onChange,
@@ -196,7 +197,6 @@ function Sessions({
   const next = nextRange(cls.progress, cls.batch_size, cls.word_count);
   const [fixing, setFixing] = useState(false);
   const [mark, setMark] = useState(cls.progress);
-  const [makeup, setMakeup] = useState({ from: 1, to: Math.min(cls.batch_size, cls.word_count) });
 
   async function saveMark() {
     const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
@@ -265,32 +265,12 @@ function Sessions({
         </Link>
       ) : (
         <p className="mt-4 rounded-xl bg-tint-mint p-4 text-[15px] font-bold text-brand-ink">
-          Lớp đã học hết kho từ. Vẫn mở học bù được ở dưới.
+          Lớp đã học hết kho từ. Vẫn ôn lại được ở dưới.
         </p>
       )}
 
-      <h2 className="mt-6 text-[16px] font-extrabold text-brand-ink">Học bù cho bạn vắng</h2>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        {(['from', 'to'] as const).map((k) => (
-          <label key={k} className="text-[14px] font-bold text-brand-ink">
-            {k === 'from' ? 'Từ số' : 'Đến số'}
-            <input
-              type="number"
-              min={1}
-              max={cls.word_count}
-              value={makeup[k]}
-              onChange={(e) => setMakeup((m) => ({ ...m, [k]: Number(e.target.value) }))}
-              className={`${field} mt-1 block w-24 font-normal`}
-            />
-          </label>
-        ))}
-        <Link
-          href={checkUrl(cls.id, makeup.from, makeup.to, 'makeup')}
-          className="h-10 px-4 inline-flex items-center rounded-md border border-brand text-brand text-[14px] font-bold hover:bg-brand-soft"
-        >
-          Mở học bù
-        </Link>
-      </div>
+      <h2 className="mt-6 mb-1 text-[16px] font-extrabold text-brand-ink">Ôn lại / kiểm tra lại</h2>
+      <Review key={cls.progress} cls={cls} />
 
       <h2 className="mt-6 text-[16px] font-extrabold text-brand-ink">Các buổi đã kiểm</h2>
       {cls.sessions.length === 0 ? (
@@ -307,7 +287,7 @@ function Sessions({
                   Từ {s.from} → {s.to}
                 </b>{' '}
                 <span className="text-body">
-                  · {s.kind === 'makeup' ? 'Học bù' : 'Buổi thường'} ·{' '}
+                  · {s.kind === 'makeup' ? 'Ôn lại' : 'Buổi thường'} ·{' '}
                   {when.format(new Date(s.ended_at))}
                 </span>
               </span>
@@ -315,7 +295,7 @@ function Sessions({
                 href={checkUrl(cls.id, s.from, s.to, 'makeup')}
                 className="text-[13px] font-bold text-brand"
               >
-                Mở lại (học bù)
+                Mở lại
               </Link>
             </li>
           ))}

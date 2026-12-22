@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Modal } from '@/components/Modal';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { flattenGroups, formGroups, PERIODS, type Slot } from '@/lib/schedule';
 import { SlotEditor } from './SlotEditor';
@@ -19,7 +20,6 @@ export function ClassForm({
   slots?: Slot[];
   onClose: (saved: boolean) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(cls?.name ?? '');
   const [picked, setPicked] = useState(cls?.vocab_set_id ?? 0);
   const [batch, setBatch] = useState(cls?.batch_size ?? 20);
@@ -29,7 +29,6 @@ export function ClassForm({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
     browserApi
       .GET('/v1/manage/vocab-sets')
       .then(({ data }) => setDecks(data ?? []))
@@ -62,15 +61,7 @@ export function ClassForm({
   }
 
   return (
-    <dialog
-      ref={ref}
-      onClose={() => onClose(false)}
-      aria-labelledby="class-form-title"
-      className="m-auto w-[calc(100%-1.5rem)] max-w-[640px] rounded-2xl bg-white p-5 md:p-6 backdrop:bg-brand-ink/50"
-    >
-      <h2 id="class-form-title" className="text-[20px] font-extrabold text-brand-ink">
-        {cls ? 'Sửa lớp' : 'Tạo lớp mới'}
-      </h2>
+    <Modal title={cls ? 'Sửa lớp' : 'Tạo lớp mới'} onClose={() => onClose(false)}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -140,6 +131,6 @@ export function ClassForm({
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }
