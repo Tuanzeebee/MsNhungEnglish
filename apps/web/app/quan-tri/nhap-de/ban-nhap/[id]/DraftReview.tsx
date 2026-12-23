@@ -4,8 +4,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { Icon } from '@/components/Icon';
 import { browserApi } from '@/lib/api';
 import { LEVELS, SKILLS } from '../../../de/form';
+import { area as field, card, outline, primary, quiet, rowBtn, useConfirm } from '../../../ui';
 import { BUSY, DRAFT_STATUS } from '../../status';
 import { AudioMarkEditor } from './AudioMarkEditor';
 import { CropEditor } from './CropEditor';
@@ -27,9 +29,6 @@ import {
   type Section,
 } from './review';
 
-const btn = 'h-9 px-4 rounded-md text-[14px] font-bold disabled:opacity-50';
-const field = 'w-full rounded-md border border-gray-300 px-3 py-2 text-[14px] text-brand-ink';
-
 function blankQuestion(part: number | null | undefined): Question {
   const n = part === 2 ? 3 : 4;
   const letters = part === 1 || part === 2;
@@ -50,14 +49,11 @@ function FlagList({ flags, onDismiss }: { flags: Flag[]; onDismiss: (f: Flag) =>
       {flags.map((f, i) => (
         <li
           key={`${f.kind}-${i}`}
-          className="flex flex-wrap items-center gap-2 rounded-md bg-tint-cream px-3 py-1.5 text-[13px] text-brand-ink"
+          className="flex flex-wrap items-center gap-2 rounded-lg bg-tint-cream px-3 py-2 text-[13px] text-brand-ink"
         >
           <span className="flex-1 min-w-[200px]">{f.message}</span>
-          <button
-            type="button"
-            onClick={() => onDismiss(f)}
-            className="font-bold text-brand underline underline-offset-2"
-          >
+          <button type="button" onClick={() => onDismiss(f)} className={`${rowBtn} bg-white`}>
+            <Icon name="check" className="h-4 w-4" />
             Đã kiểm tra
           </button>
         </li>
@@ -76,6 +72,7 @@ export function DraftReview({ id }: { id: number }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: ReactNode } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { ask, dialog } = useConfirm();
   const [crop, setCrop] = useState<{ si: number; source: number | null } | null>(null);
 
   const apply = useCallback((d: Draft) => {
@@ -179,10 +176,18 @@ export function DraftReview({ id }: { id: number }) {
     setDirty(true);
   }
 
-  const publish = () =>
+  function publish() {
+    if (!flags.length) return void doPublish();
+    ask({
+      title: `Còn ${flags.length} chỗ chưa kiểm tra`,
+      body: 'Đề có thể còn câu sai hoặc thiếu đáp án. Cô vẫn muốn tạo đề luôn?',
+      action: 'Vẫn tạo đề',
+      tone: 'primary',
+      run: () => void doPublish(),
+    });
+  }
+  const doPublish = () =>
     run('publish', async () => {
-      if (flags.length && !window.confirm(`Còn ${flags.length} chỗ chưa kiểm tra. Vẫn tạo đề?`))
-        return;
       if (dirty && !(await save())) return;
       const { data: exam, error } = await browserApi.POST('/v1/import-drafts/{id}/publish', path);
       if (error) return fail(error);
@@ -201,13 +206,14 @@ export function DraftReview({ id }: { id: number }) {
     });
 
   const retry = () =>
+    ask({
+      title: 'Đọc lại đề từ đầu?',
+      body: 'Mọi chỉnh sửa của cô trên bản nháp này sẽ mất. Trang đã đọc không tốn thêm lượt AI.',
+      action: 'Đọc lại',
+      run: () => void doRetry(),
+    });
+  const doRetry = () =>
     run('retry', async () => {
-      if (
-        !window.confirm(
-          'Đọc lại sẽ bỏ mọi chỉnh sửa trên bản nháp này (trang đã đọc không tốn thêm lượt AI). Tiếp tục?',
-        )
-      )
-        return;
       const { data: d, error } = await browserApi.POST('/v1/import-drafts/{id}/retry', path);
       if (error) return fail(error);
       apply(d);
@@ -279,19 +285,27 @@ export function DraftReview({ id }: { id: number }) {
       <Link href={`/quan-tri/nhap-de/${data.book_id}`} className="text-[14px] text-brand font-bold">
         ← Sách đề
       </Link>
-      <div className="mt-3">
-        <h1 className="text-[24px] font-extrabold text-brand-ink">
-          {content && content.exam.skill !== 'TOEIC' ? 'Duyệt đề' : `Duyệt Test ${data.test_no}`}
-        </h1>
-        <p className="text-[14px] text-body">
-          {DRAFT_STATUS[data.status]} · còn{' '}
-          <strong className="text-brand-ink">{flags.length}</strong> chỗ cần xem
-          {dirty && ' · chưa lưu'}
-        </p>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-extrabold text-brand-ink">
+            {content && content.exam.skill !== 'TOEIC' ? 'Duyệt đề' : `Duyệt Test ${data.test_no}`}
+          </h1>
+          <p className="text-[14px] text-body">
+            {DRAFT_STATUS[data.status]} · còn{' '}
+            <strong className="text-brand-ink">{flags.length}</strong> chỗ cần xem
+            {dirty && ' · chưa lưu'}
+          </p>
+        </div>
+        {/* Up here, far from Lưu and Tạo đề: it throws the teacher's edits away. */}
+        {(data.status === 'ready' || data.status === 'failed') && (
+          <button type="button" disabled={busy !== null} onClick={retry} className={quiet}>
+            <Icon name="refresh" className="h-4 w-4" /> Đọc lại từ đầu
+          </button>
+        )}
       </div>
 
       {data.error && (
-        <p className="mt-4 text-[14px] text-red-600" role="alert">
+        <p className="mt-4 text-[14px] text-danger" role="alert">
           {data.error}
         </p>
       )}
@@ -316,7 +330,7 @@ export function DraftReview({ id }: { id: number }) {
 
       {editable && content && (
         <div className="mt-4 space-y-4">
-          <section className="bg-white rounded-2xl p-4 sm:p-6 space-y-3">
+          <section className={`${card} p-4 sm:p-6 space-y-3`}>
             <label className="block text-[13px] text-body">
               Tên đề
               <input
@@ -401,7 +415,7 @@ export function DraftReview({ id }: { id: number }) {
               <section
                 key={si}
                 id={anchor(sp)}
-                className="bg-white rounded-2xl p-4 sm:p-6 space-y-4 scroll-mt-32"
+                className={`${card} p-4 sm:p-6 space-y-4 scroll-mt-32`}
               >
                 <h2 className="text-[17px] font-extrabold text-brand-ink">
                   {partLabel(s.part, content.exam.skill, first)}
@@ -410,7 +424,7 @@ export function DraftReview({ id }: { id: number }) {
                 </h2>
                 <FlagList flags={own} onDismiss={dismiss} />
                 {errorsFor(sp).map((e) => (
-                  <p key={e} className="text-[13px] text-red-600" role="alert">
+                  <p key={e} className="text-[13px] text-danger" role="alert">
                     {e}
                   </p>
                 ))}
@@ -442,8 +456,9 @@ export function DraftReview({ id }: { id: number }) {
                             <button
                               type="button"
                               onClick={() => setCrop({ si, source: src.i })}
-                              className="text-[13px] font-bold text-brand"
+                              className={rowBtn}
                             >
+                              <Icon name="pencil" className="h-4 w-4" />
                               Cắt lại ảnh này
                             </button>
                           )}
@@ -454,9 +469,9 @@ export function DraftReview({ id }: { id: number }) {
                       <button
                         type="button"
                         onClick={() => setCrop({ si, source: null })}
-                        className="self-start h-9 px-3 rounded-md border border-dashed border-brand text-[13px] font-bold text-brand"
+                        className={`${outline} self-start`}
                       >
-                        + Thêm ảnh từ trang gốc
+                        <Icon name="plus" /> Thêm ảnh từ trang gốc
                       </button>
                     )}
                   </div>
@@ -530,7 +545,7 @@ export function DraftReview({ id }: { id: number }) {
                     >
                       <FlagList flags={flags.filter((f) => f.path === qp)} onDismiss={dismiss} />
                       {errorsFor(qp).map((e) => (
-                        <p key={e} className="text-[13px] text-red-600" role="alert">
+                        <p key={e} className="text-[13px] text-danger" role="alert">
                           {e}
                         </p>
                       ))}
@@ -569,9 +584,9 @@ export function DraftReview({ id }: { id: number }) {
                         questions: [...x.questions, blankQuestion(x.part)],
                       }))
                     }
-                    className="text-[13px] font-bold text-brand"
+                    className={outline}
                   >
-                    + Thêm câu vào nhóm này
+                    <Icon name="plus" /> Thêm câu vào nhóm này
                   </button>
                 )}
               </section>
@@ -588,7 +603,7 @@ export function DraftReview({ id }: { id: number }) {
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur">
         {msg && (
           <p
-            className={`mb-2 text-[14px] ${msg.ok ? 'text-green-700' : 'text-red-600'}`}
+            className={`mb-2 text-[14px] ${msg.ok ? 'text-green-700' : 'text-danger'}`}
             role={msg.ok ? 'status' : 'alert'}
           >
             {msg.text}
@@ -603,7 +618,7 @@ export function DraftReview({ id }: { id: number }) {
             type="button"
             aria-pressed={showAll}
             onClick={() => setShowAll((v) => !v)}
-            className={`${btn} border border-gray-300 bg-white text-brand-ink`}
+            className={quiet}
           >
             {showAll ? 'Chỉ câu bị đánh dấu' : 'Xem tất cả câu'}
           </button>
@@ -613,7 +628,7 @@ export function DraftReview({ id }: { id: number }) {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => askAi('fix')}
-                className={`${btn} bg-tint-blue text-brand`}
+                className={rowBtn}
               >
                 AI kiểm tra
               </button>
@@ -621,21 +636,11 @@ export function DraftReview({ id }: { id: number }) {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => askAi('translate')}
-                className={`${btn} bg-tint-blue text-brand`}
+                className={rowBtn}
               >
                 Dịch lời giải
               </button>
             </>
-          )}
-          {(data.status === 'ready' || data.status === 'failed') && (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={retry}
-              className={`${btn} border border-gray-300 bg-white text-brand-ink`}
-            >
-              Đọc lại từ đầu
-            </button>
           )}
           {editable && (
             <>
@@ -643,22 +648,25 @@ export function DraftReview({ id }: { id: number }) {
                 type="button"
                 disabled={busy !== null || !dirty}
                 onClick={() => run('save', () => save())}
-                className={`${btn} bg-brand-sky text-brand`}
+                className={outline}
               >
+                <Icon name="save" />
                 {busy === 'save' ? 'Đang lưu…' : 'Lưu'}
               </button>
               <button
                 type="button"
                 disabled={busy !== null || data.status !== 'ready'}
                 onClick={publish}
-                className={`${btn} bg-brand text-white`}
+                className={primary}
               >
+                <Icon name="check" />
                 {busy === 'publish' ? 'Đang tạo…' : 'Tạo đề'}
               </button>
             </>
           )}
         </div>
       </div>
+      {dialog}
     </main>
   );
 }

@@ -10,24 +10,45 @@ import { REQUESTS_CHANGED } from './yeu-cau/RequestList';
 
 // Add a line here when a new admin section gets its page.
 // exact: only that path (plus `prefixes`), else every path under href.
-const NAV: { href: string; label: string; icon: IconName; exact?: boolean; prefixes?: string[] }[] =
-  [
-    {
-      href: '/quan-tri',
-      label: 'Quản lý đề',
-      icon: 'list',
-      exact: true,
-      prefixes: ['/quan-tri/de/', '/quan-tri/ket-qua/'],
-    },
-    { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
-    { href: '/quan-tri/tu-vung', label: 'Kho từ vựng', icon: 'cards' },
-    { href: '/quan-tri/lop', label: 'Lớp học', icon: 'cap' },
-    { href: '/quan-tri/hoc-sinh', label: 'Học sinh', icon: 'users' },
-    { href: '/quan-tri/yeu-cau', label: 'Yêu cầu của học sinh', icon: 'send' },
-    { href: '/quan-tri/chuong-trinh', label: 'Chương trình học', icon: 'flag' },
-    { href: '/quan-tri/giao-vien', label: 'Đội ngũ giáo viên', icon: 'award' },
-    { href: '/quan-tri/thanh-tich', label: 'Thành tích học viên', icon: 'trophy' },
-  ];
+type NavItem = {
+  href: string;
+  label: string;
+  icon: IconName;
+  exact?: boolean;
+  prefixes?: string[];
+};
+const NAV: { group: string; items: NavItem[] }[] = [
+  {
+    group: 'ĐỀ THI',
+    items: [
+      {
+        href: '/quan-tri',
+        label: 'Quản lý đề',
+        icon: 'list',
+        exact: true,
+        prefixes: ['/quan-tri/de/', '/quan-tri/ket-qua/'],
+      },
+      { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
+    ],
+  },
+  {
+    group: 'LỚP HỌC',
+    items: [
+      { href: '/quan-tri/lop', label: 'Lớp học', icon: 'cap' },
+      { href: '/quan-tri/tu-vung', label: 'Kho từ vựng', icon: 'cards' },
+      { href: '/quan-tri/hoc-sinh', label: 'Học sinh', icon: 'users' },
+      { href: '/quan-tri/yeu-cau', label: 'Yêu cầu học sinh', icon: 'send' },
+    ],
+  },
+  {
+    group: 'NỘI DUNG TRANG WEB',
+    items: [
+      { href: '/quan-tri/chuong-trinh', label: 'Chương trình học', icon: 'flag' },
+      { href: '/quan-tri/giao-vien', label: 'Đội ngũ giáo viên', icon: 'award' },
+      { href: '/quan-tri/thanh-tich', label: 'Thành tích học viên', icon: 'trophy' },
+    ],
+  },
+];
 
 /** Admin frame: left sidebar (a drawer on phones) and a teacher-only gate for every admin page. */
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -68,37 +89,43 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <Link href="/" className="px-5 py-4" aria-label="Về trang chủ">
         <Logo light />
       </Link>
-      <p className="px-5 pt-2 pb-2 text-[11px] font-bold tracking-[0.2em] text-white/50">
-        QUẢN TRỊ
-      </p>
-      <ul className="flex-1 px-3 space-y-1">
-        {NAV.map((n) => {
-          const active = n.exact
-            ? pathname === n.href || !!n.prefixes?.some((p) => pathname.startsWith(p))
-            : pathname.startsWith(n.href);
-          return (
-            <li key={n.href}>
-              <Link
-                href={n.href}
-                onClick={() => setOpen(false)}
-                aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 h-11 text-[14px] font-bold ${active ? 'bg-brand text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
-              >
-                <Icon name={n.icon} className="w-5 h-5" />
-                {n.label}
-                {n.href === '/quan-tri/yeu-cau' && pending > 0 && (
-                  <span
-                    className="ml-auto rounded-full bg-brand-accent px-2 text-[12px] text-white"
-                    aria-label={`${pending} yêu cầu đang chờ`}
-                  >
-                    {pending}
-                  </span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="flex-1 overflow-y-auto px-3 pb-3">
+        {NAV.map((g) => (
+          <div key={g.group}>
+            <p className="px-3 pt-4 pb-1.5 text-[11px] font-bold tracking-[0.15em] text-white/60">
+              {g.group}
+            </p>
+            <ul className="space-y-1">
+              {g.items.map((n) => {
+                const active = n.exact
+                  ? pathname === n.href || !!n.prefixes?.some((p) => pathname.startsWith(p))
+                  : pathname.startsWith(n.href);
+                return (
+                  <li key={n.href}>
+                    <Link
+                      href={n.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex items-center gap-3 rounded-lg px-3 h-11 text-[14px] font-bold ${active ? 'bg-brand text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+                    >
+                      <Icon name={n.icon} className="w-5 h-5" />
+                      {n.label}
+                      {n.href === '/quan-tri/yeu-cau' && pending > 0 && (
+                        <span
+                          className="ml-auto rounded-full bg-brand-accent px-2 text-[12px] text-white"
+                          aria-label={`${pending} yêu cầu đang chờ`}
+                        >
+                          {pending}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
       <div className="border-t border-white/10 p-3 space-y-1">
         <Link
           href="/"

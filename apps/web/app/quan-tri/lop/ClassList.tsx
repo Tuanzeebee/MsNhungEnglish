@@ -8,7 +8,8 @@ import { nextRange } from '@/lib/ranges';
 import { DAY_NAMES, timetable, todayIndex, type Slot } from '@/lib/schedule';
 import { ClassForm } from './ClassForm';
 import { ReviewDialog } from './Review';
-import { checkUrl, primary } from './styles';
+import { checkUrl } from './styles';
+import { card, outline, primary } from '../ui';
 
 type ClassSummary = Schemas['ClassSummary'];
 
@@ -84,7 +85,7 @@ export function ClassList() {
                 <button
                   onClick={() => setForm({ cls: c })}
                   aria-label={`Xếp lịch cho ${c.name}`}
-                  className="h-10 shrink-0 rounded-md border border-brand px-4 text-[14px] font-bold text-brand hover:bg-brand-soft"
+                  className={`${outline} shrink-0`}
                 >
                   Xếp lịch
                 </button>
@@ -114,7 +115,7 @@ function Today({ classes }: { classes: ClassSummary[] }) {
           {lessons.map(({ item: c, slot }) => {
             const next = nextRange(c.progress, c.batch_size, c.word_count);
             return (
-              <li key={`${c.id}-${slot.start}`} className="flex flex-col rounded-2xl bg-white p-5">
+              <li key={`${c.id}-${slot.start}`} className={`${card} flex flex-col p-5`}>
                 <p className="text-[15px] font-extrabold text-brand">
                   {slot.start}–{slot.end}
                 </p>

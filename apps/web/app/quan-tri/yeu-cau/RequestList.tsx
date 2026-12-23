@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText } from '@/lib/api';
 import { STATUS, kindText, type ClassRequest } from '@/lib/class-requests';
-import { primary } from '../lop/styles';
+import { area, card, danger, primary, useConfirm } from '../ui';
 
 /** Fired after a decision so AdminShell refreshes its pending count. */
 export const REQUESTS_CHANGED = 'class-requests-changed';
@@ -62,7 +62,7 @@ export function RequestList() {
           </button>
         ))}
       </div>
-      {error && <p className="mt-4 text-[14px] font-bold text-red-600">{error}</p>}
+      {error && <p className="mt-4 text-[14px] font-bold text-danger">{error}</p>}
       {requests === null ? (
         <div className="mt-6 h-40 rounded-2xl bg-white/70 animate-pulse" />
       ) : requests.length === 0 ? (
@@ -81,6 +81,7 @@ export function RequestList() {
 }
 
 function RequestCard({ r, onDecided }: { r: ClassRequest; onDecided: () => void }) {
+  const { ask, dialog } = useConfirm();
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -98,8 +99,16 @@ function RequestCard({ r, onDecided }: { r: ClassRequest; onDecided: () => void 
     onDecided();
   }
 
+  const reject = () =>
+    ask({
+      title: `Từ chối yêu cầu của ${r.user_name}?`,
+      body: 'Học sinh sẽ thấy kết quả này kèm lời nhắn của cô (nếu có).',
+      action: 'Từ chối',
+      run: () => void decide('reject'),
+    });
+
   return (
-    <li className="rounded-2xl bg-white p-5">
+    <li className={`${card} p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <b className="text-[16px] text-brand-ink">{r.user_name}</b>
         <span className={`rounded-full px-3 py-1 text-[12px] font-bold ${STATUS[r.status].tone}`}>
@@ -118,23 +127,19 @@ function RequestCard({ r, onDecided }: { r: ClassRequest; onDecided: () => void 
         <div className="mt-4 space-y-3">
           <textarea
             aria-label={`Trả lời ${r.user_name}`}
-            className="w-full rounded-md border border-gray-300 p-3 text-[14px] bg-white focus:outline-none focus:border-brand"
+            className={area}
             rows={2}
             maxLength={1000}
             value={reply}
             onChange={(e) => setReply(e.target.value)}
             placeholder="Lời nhắn cho học sinh (không bắt buộc)"
           />
-          {error && <p className="text-[14px] font-bold text-red-600">{error}</p>}
+          {error && <p className="text-[14px] font-bold text-danger">{error}</p>}
           <div className="flex flex-wrap gap-3">
             <button disabled={busy} onClick={() => decide('approve')} className={primary}>
               Duyệt
             </button>
-            <button
-              disabled={busy}
-              onClick={() => decide('reject')}
-              className="h-10 px-5 rounded-md border border-gray-300 font-bold text-[14px] text-brand-ink disabled:opacity-50"
-            >
+            <button disabled={busy} onClick={reject} className={`${danger} ml-auto`}>
               Từ chối
             </button>
           </div>
@@ -146,6 +151,7 @@ function RequestCard({ r, onDecided }: { r: ClassRequest; onDecided: () => void 
           </p>
         )
       )}
+      {dialog}
     </li>
   );
 }

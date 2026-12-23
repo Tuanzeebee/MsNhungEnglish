@@ -61,7 +61,7 @@ export function AudioMarkEditor({
       )}
       {!audioUrl && <p className="text-[13px] text-body">Đề chưa có file audio.</p>}
       {error && (
-        <p className="w-full text-[13px] text-red-600" role="alert">
+        <p className="w-full text-[13px] text-danger" role="alert">
           {error}
         </p>
       )}

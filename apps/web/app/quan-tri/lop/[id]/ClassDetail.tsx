@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from '@/components/Icon';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { slotText } from '@/lib/schedule';
 import { ClassForm } from '../ClassForm';
 import { Review } from '../Review';
 import { JoinCode } from './JoinCode';
-import { checkUrl, field, primary } from '../styles';
+import { checkUrl } from '../styles';
+import { card, danger, field, outline, primary, quiet, rowBtn, useConfirm } from '../../ui';
 
 type Detail = Schemas['ClassDetail'];
 type Member = Schemas['ClassMember'];
@@ -67,14 +69,12 @@ export function ClassDetail({ id }: { id: number }) {
             {slotText(cls.slots) || 'Chưa xếp lịch học'}
           </p>
         </div>
-        <button
-          onClick={() => setEditing(true)}
-          className="h-10 px-4 rounded-md border border-brand text-brand text-[14px] font-bold hover:bg-brand-soft"
-        >
+        <button onClick={() => setEditing(true)} className={outline}>
+          <Icon name="pencil" className="h-4 w-4" />
           Sửa lớp, đổi lịch
         </button>
       </div>
-      {error && <p className="mt-3 text-[14px] font-bold text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-[14px] font-bold text-danger">{error}</p>}
       {editing && (
         <ClassForm
           cls={cls}
@@ -127,14 +127,29 @@ function Members({
     if (error) return onError(errorText(error));
     onChange();
   }
-  async function remove(uid: number) {
-    const { error } = await browserApi.DELETE('/v1/manage/classes/{id}/members/{uid}', path(uid));
-    if (error) return onError(errorText(error));
-    onChange();
-  }
+  const { ask, dialog } = useConfirm();
+  const remove = (m: Member) =>
+    ask({
+      title: 'Bỏ học sinh khỏi lớp?',
+      body: (
+        <>
+          <b className="text-brand-ink">{m.name}</b> ({m.email}) sẽ không còn xem được lớp này. Tài
+          khoản của bạn ấy vẫn còn, cô thêm lại lúc nào cũng được.
+        </>
+      ),
+      action: 'Bỏ khỏi lớp',
+      run: async () => {
+        const { error } = await browserApi.DELETE(
+          '/v1/manage/classes/{id}/members/{uid}',
+          path(m.id),
+        );
+        if (error) return errorText(error);
+        onChange();
+      },
+    });
 
   return (
-    <section className="bg-white rounded-2xl p-5 md:p-6">
+    <section className={`${card} p-5 md:p-6`}>
       <h2 className="text-[18px] font-extrabold text-brand-ink">Học sinh ({cls.members.length})</h2>
       <ul className="mt-3 divide-y divide-gray-100">
         {cls.members.map((m) => (
@@ -144,8 +159,9 @@ function Members({
               <span className="block truncate text-[12px] text-body">{m.email}</span>
             </span>
             <button
-              onClick={() => remove(m.id)}
-              className="shrink-0 text-[13px] font-bold text-red-600"
+              onClick={() => remove(m)}
+              aria-label={`Bỏ ${m.name} khỏi lớp`}
+              className={`${danger} shrink-0`}
             >
               Bỏ khỏi lớp
             </button>
@@ -176,13 +192,15 @@ function Members({
               </span>
               <button
                 onClick={() => add(h.id)}
-                className="shrink-0 text-[13px] font-bold text-brand"
+                aria-label={`Thêm ${h.name}`}
+                className={`${rowBtn} shrink-0`}
               >
-                Thêm
+                <Icon name="plus" className="h-4 w-4" /> Thêm
               </button>
             </li>
           ))}
       </ul>
+      {dialog}
     </section>
   );
 }
@@ -217,7 +235,7 @@ function Sessions({
   }
 
   return (
-    <section className="bg-white rounded-2xl p-5 md:p-6">
+    <section className={`${card} p-5 md:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[15px] font-bold text-brand-ink">
           Đã học tới từ {cls.progress} / {cls.word_count}
@@ -228,9 +246,9 @@ function Sessions({
               setMark(cls.progress);
               setFixing(true);
             }}
-            className="text-[13px] font-bold text-brand"
+            className={rowBtn}
           >
-            Sửa mốc
+            <Icon name="pencil" className="h-4 w-4" /> Sửa mốc
           </button>
         )}
       </div>
@@ -250,11 +268,8 @@ function Sessions({
           <button onClick={saveMark} className={primary}>
             Lưu mốc
           </button>
-          <button
-            onClick={() => setFixing(false)}
-            className="h-10 px-3 text-[14px] font-bold text-body"
-          >
-            Huỷ
+          <button onClick={() => setFixing(false)} className={quiet}>
+            Hủy
           </button>
         </div>
       )}
@@ -294,11 +309,8 @@ function Sessions({
                   {when.format(new Date(s.ended_at))}
                 </span>
               </span>
-              <Link
-                href={checkUrl(cls.id, s.from, s.to, 'makeup')}
-                className="text-[13px] font-bold text-brand"
-              >
-                Mở lại
+              <Link href={checkUrl(cls.id, s.from, s.to, 'makeup')} className={rowBtn}>
+                <Icon name="eye" className="h-4 w-4" /> Mở lại
               </Link>
             </li>
           ))}

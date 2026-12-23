@@ -5,7 +5,7 @@ import { Modal } from '@/components/Modal';
 import type { ShowcaseItem } from '@/components/ShowcaseCards';
 import { browserApi, errorText } from '@/lib/api';
 import { shrinkImage, uploadImage } from '@/lib/upload-image';
-import { field, primary } from '../lop/styles';
+import { danger, field, primary, quiet } from '../ui';
 import { KINDS, type Kind, type TextField } from './kinds';
 
 /** Add or edit one item. A chosen picture is only uploaded on save, so cancelling a wrong one leaves nothing behind. */
@@ -111,12 +111,12 @@ export function ShowcaseForm({
                 />
               </label>
               {picked ? (
-                <button type="button" onClick={() => setPicked(null)} className="text-red-600">
-                  {saved ? 'Huỷ, giữ ảnh cũ' : 'Huỷ ảnh này'}
+                <button type="button" onClick={() => setPicked(null)} className={danger}>
+                  {saved ? 'Hủy, giữ ảnh cũ' : 'Hủy ảnh này'}
                 </button>
               ) : (
                 saved && (
-                  <button type="button" onClick={() => setSaved('')} className="text-red-600">
+                  <button type="button" onClick={() => setSaved('')} className={danger}>
                     Bỏ ảnh
                   </button>
                 )
@@ -150,7 +150,7 @@ export function ShowcaseForm({
           );
         })}
         {error && (
-          <p role="alert" className="text-[14px] font-bold text-red-600">
+          <p role="alert" className="text-[14px] font-bold text-danger">
             {error}
           </p>
         )}
@@ -158,12 +158,8 @@ export function ShowcaseForm({
           <button disabled={busy || reading} className={primary}>
             {busy ? 'Đang lưu...' : 'Lưu'}
           </button>
-          <button
-            type="button"
-            onClick={() => onClose(false)}
-            className="h-10 px-4 text-[14px] font-bold text-body"
-          >
-            Huỷ
+          <button type="button" onClick={() => onClose(false)} className={quiet}>
+            Hủy
           </button>
         </div>
       </form>

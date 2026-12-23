@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
 import { browserApi, type ExamSummary, type FullExam } from '@/lib/api';
+import { primary, quiet, rowBtn } from '../ui';
 import { copySections, groupLabel, input, type SectionInput } from './form';
 
 /** Pick groups of questions from another exam and copy them into the one being edited. */
@@ -75,11 +76,7 @@ export function SourcePicker({
           <h2 id="source-title" className="text-[18px] font-extrabold text-brand-ink">
             Lấy câu từ đề có sẵn
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[14px] font-bold text-body hover:text-brand"
-          >
+          <button type="button" onClick={onClose} className={quiet}>
             Đóng
           </button>
         </div>
@@ -103,7 +100,7 @@ export function SourcePicker({
           </label>
           {loading && <p className="mt-4 text-[14px] text-body">Đang tải đề…</p>}
           {error && (
-            <p role="alert" className="mt-4 text-[14px] font-semibold text-red-600">
+            <p role="alert" className="mt-4 text-[14px] font-semibold text-danger">
               {error}
             </p>
           )}
@@ -112,12 +109,7 @@ export function SourcePicker({
               {parts.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {parts.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => pickPart(p)}
-                      className="h-8 px-3 rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
-                    >
+                    <button key={p} type="button" onClick={() => pickPart(p)} className={rowBtn}>
                       Chọn cả Part {p}
                     </button>
                   ))}
@@ -131,7 +123,7 @@ export function SourcePicker({
                         type="checkbox"
                         checked={picked.has(s.id)}
                         onChange={() => toggle(s.id)}
-                        className="mt-1 w-4 h-4 shrink-0 accent-brand"
+                        className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
                       />
                       <span className="min-w-0">
                         <span className="block text-[14px] font-bold text-brand-ink">
@@ -153,7 +145,7 @@ export function SourcePicker({
             type="button"
             disabled={!source || picked.size === 0}
             onClick={() => source && onAdd(copySections(source, [...picked]), source.title)}
-            className="w-full h-11 rounded-md bg-brand text-white font-extrabold hover:bg-brand-dark disabled:opacity-50"
+            className={`${primary} w-full`}
           >
             Thêm {picked.size} nhóm vào đề
           </button>

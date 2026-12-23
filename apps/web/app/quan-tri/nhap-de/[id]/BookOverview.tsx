@@ -4,17 +4,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { Icon } from '@/components/Icon';
 import { browserApi, type Schemas } from '@/lib/api';
-import { BOOK_STATUS, BUSY, DRAFT_STATUS } from '../status';
+import { card, danger, primary, quiet, rowBtn, useConfirm } from '../../ui';
+import { BOOK_STATUS, BUSY, DRAFT_STATUS, statusTone } from '../status';
 
 type Book = Schemas['ImportBook'];
 type DraftRow = Schemas['ImportDraftSummary'];
 
-const btn = 'h-8 px-3 rounded-md text-[13px] font-bold disabled:opacity-50';
-
 export function BookOverview({ id }: { id: number }) {
   const router = useRouter();
-  const [deleting, setDeleting] = useState(false); // asked once, waiting for the second click
+  const { ask, dialog } = useConfirm();
   const [book, setBook] = useState<Book | null | undefined>(undefined);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -81,6 +81,14 @@ export function BookOverview({ id }: { id: number }) {
     load();
   }
 
+  const retry = (d: DraftRow) =>
+    ask({
+      title: `Chạy lại ${nameOf(d)} từ đầu?`,
+      body: 'Mọi chỉnh sửa của cô trên bản nháp này sẽ mất.',
+      action: 'Chạy lại',
+      run: () => void act(d, 'retry'),
+    });
+
   async function publishClean() {
     setBusyId(-1);
     setMsg(null);
@@ -96,16 +104,22 @@ export function BookOverview({ id }: { id: number }) {
     load();
   }
 
-  async function remove() {
-    if (!deleting) return setDeleting(true); // first click asks, second click deletes
-    setDeleting(false);
-    setBusyId(-1);
-    setMsg(null);
-    const { error } = await browserApi.DELETE('/v1/imports/{id}', { params: { path: { id } } });
-    if (!error) return router.push('/quan-tri/nhap-de');
-    setBusyId(null);
-    setMsg({ ok: false, text: errorMessage(error) });
-  }
+  const remove = () =>
+    ask({
+      title: 'Xóa mục đã tải lên này?',
+      body: (
+        <>
+          <b className="text-brand-ink">“{book.title}”</b> và các bản nháp chưa đăng sẽ mất, không
+          lấy lại được. Đề đã đăng vẫn còn.
+        </>
+      ),
+      action: 'Xóa',
+      run: async () => {
+        const { error } = await browserApi.DELETE('/v1/imports/{id}', { params: { path: { id } } });
+        if (error) return errorMessage(error);
+        router.push('/quan-tri/nhap-de');
+      },
+    });
 
   const drafts = book.drafts ?? [];
   const clean = drafts.filter((d) => d.status === 'ready' && d.flag_count === 0).length;
@@ -118,52 +132,38 @@ export function BookOverview({ id }: { id: number }) {
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-extrabold text-brand-ink">{book.title}</h1>
-          <p className="text-[14px] text-body">
-            {BOOK_STATUS[book.status]}
+          <p className="mt-1 text-[14px] text-body">
+            <span className={`rounded-full px-2.5 py-0.5 font-bold ${statusTone(book.status)}`}>
+              {BOOK_STATUS[book.status]}
+            </span>
             {working && ' · tự cập nhật mỗi 3 giây'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={remove}
-            onBlur={() => setDeleting(false)}
-            disabled={busyId !== null}
-            className="h-10 px-5 rounded-md border border-red-600 bg-white text-red-600 font-bold text-[14px] disabled:opacity-50"
-          >
-            {deleting ? 'Bấm lần nữa để xóa' : 'Xóa sách này'}
-          </button>
-          <button
-            type="button"
-            onClick={publishClean}
-            disabled={busyId !== null || clean === 0}
-            className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] disabled:opacity-50"
-          >
-            Đăng tất cả đề đã sạch ({clean})
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={publishClean}
+          disabled={busyId !== null || clean === 0}
+          className={primary}
+        >
+          <Icon name="check" /> Đăng tất cả đề đã sạch ({clean})
+        </button>
       </div>
-      {deleting && (
-        <p className="mt-3 text-[14px] text-body" role="status">
-          Xóa là mất cả sách và các bản nháp chưa đăng, không lấy lại được. Đề đã đăng vẫn còn.
-        </p>
-      )}
 
       {book.error && (
-        <p className="mt-4 text-[14px] text-red-600" role="alert">
+        <p className="mt-4 text-[14px] text-danger" role="alert">
           {book.error}
         </p>
       )}
       {msg && (
         <p
-          className={`mt-4 text-[14px] ${msg.ok ? 'text-green-700' : 'text-red-600'}`}
+          className={`mt-4 text-[14px] ${msg.ok ? 'text-green-700' : 'text-danger'}`}
           role={msg.ok ? 'status' : 'alert'}
         >
           {msg.text}
         </p>
       )}
 
-      <section className="relative mt-6 bg-white rounded-2xl p-4 sm:p-6 overflow-x-auto">
+      <section className={`${card} mt-6 p-3 md:p-5`}>
         {drafts.length === 0 ? (
           <p className="text-[14px] text-body">
             {BUSY.has(book.status)
@@ -173,86 +173,83 @@ export function BookOverview({ id }: { id: number }) {
                 : 'Không tìm thấy thư mục “Test N” nào.'}
           </p>
         ) : (
-          <table className="w-full min-w-[640px] text-[14px]">
-            <thead>
-              <tr className="text-left text-body border-b border-gray-200">
-                <th className="py-2 pr-3 font-bold">{custom ? 'Đề' : 'Test'}</th>
-                <th className="py-2 pr-3 font-bold">Trạng thái</th>
-                <th className="py-2 pr-3 font-bold">Tiến độ</th>
-                <th className="py-2 pr-3 font-bold">Cần xem</th>
-                <th className="py-2 pr-3 font-bold">Lỗi</th>
-                <th className="py-2 font-bold sr-only">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {drafts.map((d) => (
-                <tr key={d.id} className="border-b border-gray-100 align-top">
-                  <td className="py-3 pr-3 font-bold text-brand-ink">{nameOf(d)}</td>
-                  <td className="py-3 pr-3">{DRAFT_STATUS[d.status]}</td>
-                  <td className="py-3 pr-3 w-[140px]">
-                    <div className="h-2 rounded-full bg-brand-sky overflow-hidden">
-                      <div className="h-full bg-brand" style={{ width: `${d.progress}%` }} />
-                    </div>
-                    <span className="text-[12px] text-body">{d.progress}%</span>
-                  </td>
-                  <td className="py-3 pr-3">
-                    {d.flag_count > 0 ? (
-                      <span className="font-bold text-amber-600">{d.flag_count} chỗ</span>
-                    ) : (
-                      '—'
+          <ul className="space-y-3">
+            {drafts.map((d) => (
+              <li
+                key={d.id}
+                className="flex flex-col gap-3 rounded-xl border border-gray-200 p-3 md:p-4 lg:flex-row lg:items-center"
+              >
+                <div className="min-w-0 flex-1 text-[14px]">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <b className="text-[16px] text-brand-ink">{nameOf(d)}</b>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${statusTone(d.status)}`}
+                    >
+                      {DRAFT_STATUS[d.status]}
+                    </span>
+                    {d.flag_count > 0 && (
+                      <span className="rounded-full bg-tint-peach px-2.5 py-0.5 text-[13px] font-bold text-brand-ink">
+                        {d.flag_count} chỗ cần xem
+                      </span>
                     )}
-                  </td>
-                  <td className="py-3 pr-3 text-red-600 max-w-[260px]">{d.error ?? ''}</td>
-                  <td className="py-3">
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {d.status === 'published' && d.exam_id != null && (
-                        <Link
-                          href={`/lam-bai/${d.exam_id}`}
-                          className={`${btn} inline-flex items-center bg-brand-soft text-brand`}
-                        >
-                          Xem đề
-                        </Link>
-                      )}
-                      {(d.status === 'ready' || d.status === 'failed') && (
-                        <Link
-                          href={`/quan-tri/nhap-de/ban-nhap/${d.id}`}
-                          className={`${btn} inline-flex items-center ${d.flag_count > 0 ? 'bg-brand text-white' : 'bg-brand-soft text-brand'}`}
-                        >
-                          Duyệt
-                        </Link>
-                      )}
-                      {d.status === 'ready' && (
-                        <button
-                          type="button"
-                          onClick={() => act(d, 'publish')}
-                          disabled={busyId !== null || d.flag_count > 0}
-                          title={d.flag_count > 0 ? 'Còn chỗ cần xem: bấm Duyệt trước' : undefined}
-                          className={`${btn} bg-brand text-white`}
-                        >
-                          Đăng
-                        </button>
-                      )}
-                      {(d.status === 'ready' || d.status === 'failed') && (
-                        <button
-                          type="button"
-                          onClick={() => act(d, 'retry')}
-                          disabled={busyId !== null}
-                          className={`${btn} border border-gray-300 text-brand-ink`}
-                        >
-                          Chạy lại
-                        </button>
-                      )}
+                  </p>
+                  {d.progress < 100 && (
+                    <div className="mt-2 flex max-w-[320px] items-center gap-2">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-brand-sky">
+                        <div className="h-full bg-brand" style={{ width: `${d.progress}%` }} />
+                      </div>
+                      <span className="text-[12px] text-body">{d.progress}%</span>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+                  {d.error && <p className="mt-1.5 text-danger wrap-anywhere">{d.error}</p>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {d.status === 'published' && d.exam_id != null && (
+                    <Link href={`/lam-bai/${d.exam_id}`} className={rowBtn}>
+                      <Icon name="eye" className="h-4 w-4" />
+                      Xem đề
+                    </Link>
+                  )}
+                  {(d.status === 'ready' || d.status === 'failed') && (
+                    <Link
+                      href={`/quan-tri/nhap-de/ban-nhap/${d.id}`}
+                      className={d.flag_count > 0 ? primary : rowBtn}
+                    >
+                      <Icon name="eye" className="h-4 w-4" />
+                      Duyệt
+                    </Link>
+                  )}
+                  {d.status === 'ready' && (
+                    <button
+                      type="button"
+                      onClick={() => act(d, 'publish')}
+                      disabled={busyId !== null || d.flag_count > 0}
+                      title={d.flag_count > 0 ? 'Còn chỗ cần xem: bấm Duyệt trước' : undefined}
+                      className={primary}
+                    >
+                      Đăng
+                    </button>
+                  )}
+                  {(d.status === 'ready' || d.status === 'failed') && (
+                    <button
+                      type="button"
+                      onClick={() => retry(d)}
+                      disabled={busyId !== null}
+                      className={`${quiet} ml-auto lg:ml-3`}
+                    >
+                      <Icon name="refresh" className="h-4 w-4" />
+                      Chạy lại
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
       {book.unrecognized.length > 0 && (
-        <section className="mt-6 bg-white rounded-2xl p-6">
+        <section className={`${card} mt-6 p-4 md:p-6`}>
           <h2 className="text-[16px] font-extrabold text-brand-ink">
             File chưa nhận ra ({book.unrecognized.length})
           </h2>
@@ -267,6 +264,17 @@ export function BookOverview({ id }: { id: number }) {
           </ul>
         </section>
       )}
+
+      {/* At the end of the page, far from "Đăng tất cả". */}
+      <section className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/20 bg-white p-4 md:p-6">
+        <p className="text-[14px] text-body">
+          Tải nhầm? Xóa cả mục này cùng các bản nháp chưa đăng. Đề đã đăng vẫn còn.
+        </p>
+        <button type="button" onClick={remove} disabled={busyId !== null} className={danger}>
+          <Icon name="trash" className="h-4 w-4" /> Xóa mục này
+        </button>
+      </section>
+      {dialog}
     </main>
   );
 }

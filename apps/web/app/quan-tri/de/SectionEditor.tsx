@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { Icon } from '@/components/Icon';
 import { browserApi, type Schemas } from '@/lib/api';
+import { area, card, danger, field, outline } from '../ui';
 import { BulkImport } from './BulkImport';
 import { blankQuestion, type ExamInput, type QuestionInput, type SectionInput } from './form';
 import { QuestionEditor } from './QuestionEditor';
@@ -44,9 +46,9 @@ export function SectionEditor({
   }
 
   return (
-    <div className="mt-6 rounded-xl border border-gray-200 p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[16px] font-extrabold text-brand-ink">
+    <section className={`${card} mt-5 p-4 md:p-6`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-[18px] font-extrabold text-brand-ink">
           {count > 1 ? `Phần ${index + 1}` : 'Nội dung đề'}
         </h2>
         {meta.skill === 'TOEIC' && (
@@ -55,7 +57,7 @@ export function SectionEditor({
             <select
               value={section.part ?? ''}
               onChange={(e) => onChange({ part: e.target.value ? Number(e.target.value) : null })}
-              className="ml-1 h-8 rounded-md border border-gray-300 px-2"
+              className="ml-1 h-10 rounded-lg border border-gray-300 bg-white px-2"
             >
               <option value="">–</option>
               {[1, 2, 3, 4, 5, 6, 7].map((p) => (
@@ -67,8 +69,8 @@ export function SectionEditor({
           </label>
         )}
         {count > 1 && (
-          <button onClick={onRemove} className="text-[12px] font-bold text-red-600">
-            Xóa phần này
+          <button type="button" onClick={onRemove} className={`${danger} ml-auto`}>
+            <Icon name="trash" className="h-4 w-4" /> Xóa phần này
           </button>
         )}
       </div>
@@ -80,7 +82,7 @@ export function SectionEditor({
           value={section.passage ?? ''}
           onChange={(e) => onChange({ passage: e.target.value })}
           rows={3}
-          className="mt-1 w-full rounded-md border border-gray-300 p-3 text-[14px]"
+          className={`${area} mt-1`}
           placeholder="Dán đoạn văn nếu là bài đọc hiểu..."
         />
       </label>
@@ -90,17 +92,18 @@ export function SectionEditor({
         </span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <input
+            aria-label="Link audio"
             value={section.audio_url ?? ''}
             onChange={(e) => onChange({ audio_url: e.target.value })}
-            className="flex-1 min-w-[200px] h-10 rounded-md border border-gray-300 px-3 text-[13px]"
+            className={`${field} flex-1 min-w-[200px]`}
             placeholder="https://... hoặc tải file lên"
           />
-          <label className="h-10 px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold cursor-pointer hover:bg-brand-soft">
-            Tải file
+          <label className={`${outline} cursor-pointer has-[:focus-visible]:outline-2`}>
+            <Icon name="upload" /> Tải file
             <input
               type="file"
               accept="audio/mpeg,audio/mp4,audio/wav"
-              className="hidden"
+              className="sr-only"
               onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
             />
           </label>
@@ -130,10 +133,10 @@ export function SectionEditor({
       <button
         type="button"
         onClick={() => onQuestion(section.questions.length, blankQuestion())}
-        className="mt-4 h-9 px-4 rounded-md border border-brand text-brand font-bold text-[13px] hover:bg-brand-soft"
+        className={`${outline} mt-4 w-full sm:w-auto`}
       >
-        + Thêm câu
+        <Icon name="plus" /> Thêm câu
       </button>
-    </div>
+    </section>
   );
 }

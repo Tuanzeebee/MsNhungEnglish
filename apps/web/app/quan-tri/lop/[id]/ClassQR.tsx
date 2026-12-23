@@ -3,7 +3,7 @@
 import { QRCodeCanvas } from 'qrcode.react';
 import { useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
-import { primary } from '../styles';
+import { primary } from '../../ui';
 
 /** The class link as a QR code: click to show it big on the projector, or save it as a picture to print or send. */
 export function ClassQR({

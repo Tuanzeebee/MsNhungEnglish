@@ -197,6 +197,14 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] Trang chủ: giáo viên lướt ngang, tự chạy vòng tròn mỗi 10 giây; thành tích hiện lưới 3 × 3 (điện thoại 3 thẻ); `/thanh-tich` hiện tất cả. Chưa có dữ liệu thật thì hiện thẻ mẫu `[...]`
   - Kiểm: `TestJoinCode`, `TestBulkMembers`, `TestLoginLimitPerAccount`, `TestShowcase`; chạy thật trên trình duyệt ở 1440px và 390px
 
+## Giao diện trang quản trị (2026-12-23)
+
+- [x] Một bộ nút chung (`apps/web/app/quan-tri/ui.tsx`), cao từ 40px, có biểu tượng: Sửa / Xem / Kết quả nằm cạnh nhau, nút Xóa viền đỏ đứng tách riêng
+- [x] Hộp thoại xác nhận (`useConfirm`) thay kiểu "bấm lần nữa": xóa đề, phần, câu, đáp án, sách tải lên, kho từ, thẻ trang chủ; bỏ học sinh khỏi lớp; đổi / khóa mã lớp; từ chối yêu cầu; đọc lại bản nháp. Nút Hủy được chọn sẵn, lỗi hiện ngay trong hộp thoại. Câu hoặc đáp án còn trống thì xóa luôn
+- [x] Soạn đề và duyệt đề: bấm vào chữ cái A B C D để chọn đáp án đúng; thanh Lưu luôn nằm cuối màn hình; danh sách sách tải lên có nút Xem và Xóa
+- [x] Menu chia ba nhóm: Đề thi, Lớp học, Nội dung trang web
+  - Kiểm: chạy trên Chrome ở 390px và 1440px với API giả lập (Docker tắt), chưa chạy với API thật
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

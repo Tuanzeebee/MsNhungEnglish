@@ -3,15 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
-import { field, primary } from '../lop/styles';
+import { area, card, field, outline, primary, quiet } from '../ui';
 
 type Page = Schemas['StudentPage'];
 type ClassSummary = Schemas['ClassSummary'];
 type Result = Schemas['BulkMembersResult'];
 
 const MAX = 1000; // the API's limit for one bulk add
-const outline =
-  'h-10 px-4 rounded-md border border-brand text-brand text-[14px] font-bold hover:bg-brand-soft disabled:opacity-40';
 
 /** Every student account, to find those without a class and put many in one at once. */
 export function StudentList() {
@@ -132,7 +130,7 @@ export function StudentList() {
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-4 text-[14px] font-bold text-red-600">
+        <p role="alert" className="mt-4 text-[14px] font-bold text-danger">
           {error}
         </p>
       )}
@@ -160,21 +158,18 @@ export function StudentList() {
           >
             Thêm vào lớp
           </button>
-          <button
-            onClick={() => setPicked(new Set())}
-            className="text-[14px] font-bold text-brand-ink"
-          >
+          <button onClick={() => setPicked(new Set())} className={quiet}>
             Bỏ chọn
           </button>
           {picked.size > MAX && (
-            <p className="w-full text-[13px] font-bold text-red-600">
+            <p className="w-full text-[13px] font-bold text-danger">
               Mỗi lần thêm tối đa {MAX} bạn.
             </p>
           )}
         </div>
       )}
 
-      <div className="mt-4 rounded-2xl bg-white">
+      <div className={`${card} mt-4`}>
         {data === null ? (
           <div className="h-64 animate-pulse" />
         ) : items.length === 0 ? (
@@ -303,10 +298,10 @@ function PasteEmails({
         rows={7}
         aria-label="Danh sách email"
         placeholder={'ban1@gmail.com\nban2@gmail.com'}
-        className="mt-3 w-full rounded-md border border-gray-300 p-3 text-[14px] focus:outline-none focus:border-brand"
+        className={`${area} mt-3`}
       />
       <p
-        className={`text-[13px] font-bold ${emails.length > MAX ? 'text-red-600' : 'text-brand-ink'}`}
+        className={`text-[13px] font-bold ${emails.length > MAX ? 'text-danger' : 'text-brand-ink'}`}
       >
         Tìm thấy {emails.length} email
         {emails.length > MAX && `, mỗi lần tối đa ${MAX}`}
@@ -328,7 +323,7 @@ function PasteEmails({
         ))}
       </select>
       {error && (
-        <p role="alert" className="mt-3 text-[14px] font-bold text-red-600">
+        <p role="alert" className="mt-3 text-[14px] font-bold text-danger">
           {error}
         </p>
       )}
@@ -356,7 +351,7 @@ function PasteEmails({
         >
           Thêm vào lớp
         </button>
-        <button onClick={onClose} className="h-10 px-4 text-[14px] font-bold text-body">
+        <button onClick={onClose} className={quiet}>
           Đóng
         </button>
       </div>

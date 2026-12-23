@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { Icon } from '@/components/Icon';
 import { browserApi, type Schemas } from '@/lib/api';
-import { BOOK_STATUS } from './status';
+import { card, danger, field, primary, rowBtn, useConfirm } from '../ui';
+import { BOOK_STATUS, statusTone } from './status';
 
 type ContentType = Schemas['PresignRequest']['content_type'];
 type Kind = Schemas['ImportKind'];
@@ -116,7 +118,8 @@ function Slot({
 }) {
   return (
     <div>
-      <label className="block rounded-xl border-2 border-dashed border-brand-sky p-5 text-center cursor-pointer hover:border-brand has-[:focus-visible]:border-brand has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
+      <label className="block rounded-xl border-2 border-dashed border-brand/30 bg-brand-soft/50 p-5 text-center cursor-pointer hover:border-brand has-[:focus-visible]:border-brand has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
+        <Icon name="upload" className="mx-auto mb-2 h-7 w-7 text-brand" />
         <span className="block font-bold text-brand-ink">{label}</span>
         <span className="block text-[13px] text-body mt-1">{hint}</span>
         {files.length > 0 && (
@@ -176,7 +179,7 @@ function PickedRow({
   onRemove: () => void;
 }) {
   return (
-    <li className="flex items-center gap-2 rounded-md bg-brand-soft pl-3 text-[13px] text-brand-ink">
+    <li className="flex items-center gap-2 rounded-lg bg-brand-soft py-1 pl-3 pr-1 text-[13px] text-brand-ink">
       <span className="min-w-0 flex-1 break-words">{name.normalize('NFC')}</span>
       <span className="shrink-0 text-body">{mb(bytes)}</span>
       <button
@@ -184,9 +187,9 @@ function PickedRow({
         disabled={disabled}
         onClick={onRemove}
         aria-label={`Bỏ ${name.normalize('NFC')}`}
-        className="shrink-0 h-9 px-3 font-bold text-red-600 hover:underline disabled:opacity-50"
+        className={danger}
       >
-        Bỏ
+        <Icon name="trash" className="h-4 w-4" /> Bỏ
       </button>
     </li>
   );
@@ -202,6 +205,7 @@ export function ImportUpload() {
   const [sent, setSent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const { ask, dialog } = useConfirm();
 
   useEffect(() => {
     browserApi.GET('/v1/imports').then(({ data }) => {
@@ -290,6 +294,25 @@ export function ImportUpload() {
     router.push(`/quan-tri/nhap-de/${data.id}`);
   }
 
+  const removeBook = (b: Schemas['ImportBook']) =>
+    ask({
+      title: 'Xóa mục đã tải lên này?',
+      body: (
+        <>
+          <b className="text-brand-ink">“{b.title}”</b> và các bản nháp chưa đăng sẽ mất, không lấy
+          lại được. Đề đã đăng vẫn còn.
+        </>
+      ),
+      action: 'Xóa',
+      run: async () => {
+        const { error } = await browserApi.DELETE('/v1/imports/{id}', {
+          params: { path: { id: b.id } },
+        });
+        if (error) return errorMessage(error);
+        setBooks((list) => list.filter((x) => x.id !== b.id));
+      },
+    });
+
   const pct = total ? Math.round((sent / total) * 100) : 0;
 
   return (
@@ -300,13 +323,13 @@ export function ImportUpload() {
         giải. Cô chỉ cần xem lại những chỗ được đánh dấu trước khi đăng.
       </p>
       {ai === false && (
-        <p className="mt-4 text-[14px] text-red-600 max-w-[720px]" role="alert">
+        <p className="mt-4 text-[14px] text-danger max-w-[720px]" role="alert">
           Chưa cấu hình AI (OPENAI_API_KEY) nên chưa nhập sách được. Nhờ kỹ thuật thêm khóa vào file
           .env của máy chủ rồi tải lại trang này.
         </p>
       )}
 
-      <section className="mt-6 bg-white rounded-2xl p-6">
+      <section className={`${card} mt-6 p-4 md:p-6`}>
         <fieldset disabled={busy}>
           <legend className="font-bold text-brand-ink">Cô muốn nhập gì?</legend>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -408,7 +431,7 @@ export function ImportUpload() {
             <label className="mt-4 block text-[14px] font-bold text-brand-ink">
               {kind === 'book' ? 'Tên sách' : 'Tên đề'}
               <input
-                className="mt-1 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px] font-normal bg-white focus:outline-none focus:border-brand"
+                className={`${field} mt-1 w-full font-normal`}
                 value={title}
                 maxLength={200}
                 disabled={busy}
@@ -436,36 +459,63 @@ export function ImportUpload() {
               type="button"
               onClick={start}
               disabled={busy || !title.trim() || !ai || !!lacking}
-              className="mt-5 h-11 px-6 rounded-md bg-brand text-white font-bold text-[15px] disabled:opacity-50"
+              className={`${primary} mt-5 w-full sm:w-auto`}
             >
+              <Icon name="upload" />
               {busy ? 'Đang tải lên…' : 'Tải lên'}
             </button>
           </div>
         )}
         {msg && (
-          <p className="mt-4 text-[14px] text-red-600" role="alert">
+          <p className="mt-4 text-[14px] text-danger" role="alert">
             {msg}
           </p>
         )}
       </section>
 
       {books.length > 0 && (
-        <section className="mt-6 bg-white rounded-2xl p-6">
-          <h2 className="text-[18px] font-extrabold text-brand-ink">Sách đã tải lên</h2>
-          <ul className="mt-3 divide-y divide-gray-100">
+        <section className={`${card} mt-6 p-4 md:p-6`}>
+          <h2 className="text-[18px] font-extrabold text-brand-ink">Sách và đề đã tải lên</h2>
+          <ul className="mt-3 space-y-3">
             {books.map((b) => (
-              <li key={b.id} className="py-3 flex items-center justify-between gap-4">
-                <Link href={`/quan-tri/nhap-de/${b.id}`} className="font-bold text-brand">
-                  {b.title}
-                </Link>
-                <span className="text-[13px] text-body shrink-0">
-                  {BOOK_STATUS[b.status]} · {new Date(b.created_at).toLocaleDateString('vi-VN')}
-                </span>
+              <li
+                key={b.id}
+                className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 hover:border-brand/40 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-brand-ink wrap-anywhere">{b.title}</p>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-body">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${statusTone(b.status)}`}
+                    >
+                      {BOOK_STATUS[b.status]}
+                    </span>
+                    {new Date(b.created_at).toLocaleDateString('vi-VN')}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Link
+                    href={`/quan-tri/nhap-de/${b.id}`}
+                    aria-label={`Xem ${b.title}`}
+                    className={rowBtn}
+                  >
+                    <Icon name="eye" className="h-4 w-4" /> Xem
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => removeBook(b)}
+                    aria-label={`Xóa ${b.title}`}
+                    className={`${danger} ml-auto sm:ml-6`}
+                  >
+                    <Icon name="trash" className="h-4 w-4" /> Xóa
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
+      {dialog}
     </main>
   );
 }

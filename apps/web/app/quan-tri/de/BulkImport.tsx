@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
 import { browserApi, type Schemas } from '@/lib/api';
+import { area, outline, primary } from '../ui';
 import type { ExamInput, QuestionInput } from './form';
 
 // Paste questions from Word. The server parses them (dry_run) so the rules match `make import-exam`.
@@ -53,18 +54,13 @@ export function BulkImport({
             setPreview(null);
           }}
           rows={9}
-          className="mt-2 w-full rounded-md border border-gray-300 p-3 text-[13px] font-mono bg-white"
+          className={`${area} mt-2 font-mono`}
           placeholder={
             '1. She ___ to school every day.\nA. go\n*B. goes\nC. going\nD. gone\nGiải thích: Chủ ngữ số ít → goes.\n\n2. I have lived here ___ 2019.\nA. for\n*B. since\nC. in\nD. from'
           }
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={check}
-            disabled={!text.trim()}
-            className="h-9 px-4 rounded-md border border-brand text-brand bg-white font-bold text-[13px] disabled:opacity-50"
-          >
+          <button type="button" onClick={check} disabled={!text.trim()} className={outline}>
             Kiểm tra
           </button>
           {preview && preview.questions.length > 0 && (
@@ -75,18 +71,18 @@ export function BulkImport({
                 setText('');
                 setPreview(null);
               }}
-              className="h-9 px-4 rounded-md bg-brand text-white font-bold text-[13px]"
+              className={primary}
             >
               Thêm {preview.questions.length} câu vào đề
             </button>
           )}
-          {error && <span className="text-[13px] font-semibold text-red-600">{error}</span>}
+          {error && <span className="text-[13px] font-semibold text-danger">{error}</span>}
         </div>
         {preview && (
           <div className="mt-3 text-[13px]">
             <p className="font-semibold text-green-700">Đọc được {preview.questions.length} câu.</p>
             {preview.errors.length > 0 && (
-              <ul className="mt-1 list-disc pl-5 text-red-600">
+              <ul className="mt-1 list-disc pl-5 text-danger">
                 {preview.errors.map((e) => (
                   <li key={e.block}>
                     Khối {e.block}: {e.message}

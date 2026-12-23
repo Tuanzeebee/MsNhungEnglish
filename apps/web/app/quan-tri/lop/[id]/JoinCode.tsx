@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { Icon } from '@/components/Icon';
 import { browserApi, errorText } from '@/lib/api';
-import { field, primary } from '../styles';
+import { card, danger, field, primary, quiet, useConfirm } from '../../ui';
 import { ClassQR } from './ClassQR';
 
 /** The class code and its link, for students to join by themselves. */
@@ -18,28 +19,45 @@ export function JoinCode({
   onChange: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [confirming, setConfirming] = useState<'renew' | 'close' | null>(null);
+  const { ask, dialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const path = { params: { path: { id: classId } } };
   // Rendered only after the class is fetched in the browser, so window is there.
   const link = code ? `${window.location.origin}/vao-lop/${code}` : '';
 
+  /** Returns an error to show, or nothing when done. */
   async function run(action: 'renew' | 'close') {
-    // Changing or closing a code breaks the link students already have: ask for a second press.
-    if (code && confirming !== action) return setConfirming(action);
-    setConfirming(null);
-    setBusy(true);
-    setError('');
     const { error: err } =
       action === 'renew'
         ? await browserApi.POST('/v1/manage/classes/{id}/join-code', path)
         : await browserApi.DELETE('/v1/manage/classes/{id}/join-code', path);
-    setBusy(false);
-    if (err) return setError(errorText(err));
+    if (err) return errorText(err);
     setCopied(false);
     onChange();
   }
+
+  async function create() {
+    setBusy(true);
+    setError((await run('renew')) ?? '');
+    setBusy(false);
+  }
+
+  // Changing or closing a code breaks the link students already have.
+  const renew = () =>
+    ask({
+      title: 'Đổi mã lớp?',
+      body: 'Link và mã QR cũ sẽ hết dùng được. Cô cần gửi lại link mới cho học sinh.',
+      action: 'Đổi mã',
+      run: () => run('renew'),
+    });
+  const close = () =>
+    ask({
+      title: 'Khóa mã lớp?',
+      body: 'Học sinh không tự vào lớp được nữa. Các bạn đã ở trong lớp vẫn giữ nguyên.',
+      action: 'Khóa mã',
+      run: () => run('close'),
+    });
 
   async function copy() {
     try {
@@ -51,7 +69,7 @@ export function JoinCode({
   }
 
   return (
-    <section className="mt-6 rounded-2xl bg-white p-5 md:p-6">
+    <section className={`${card} mt-6 p-5 md:p-6`}>
       <h2 className="text-[18px] font-extrabold text-brand-ink">Mã lớp</h2>
       {code ? (
         <div className="flex flex-wrap-reverse items-start gap-5 sm:flex-nowrap">
@@ -75,22 +93,12 @@ export function JoinCode({
                 {copied ? 'Đã copy' : 'Copy link'}
               </button>
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-bold">
-              <button
-                disabled={busy}
-                onClick={() => run('renew')}
-                onBlur={() => setConfirming(null)}
-                className="text-brand"
-              >
-                {confirming === 'renew' ? 'Bấm lần nữa: link cũ sẽ hết dùng được' : 'Đổi mã'}
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button onClick={renew} className={quiet}>
+                <Icon name="refresh" className="h-4 w-4" /> Đổi mã
               </button>
-              <button
-                disabled={busy}
-                onClick={() => run('close')}
-                onBlur={() => setConfirming(null)}
-                className="text-red-600"
-              >
-                {confirming === 'close' ? 'Bấm lần nữa để khoá' : 'Khoá, không cho tự vào'}
+              <button onClick={close} className={danger}>
+                <Icon name="xCircle" className="h-4 w-4" /> Khóa, không cho tự vào
               </button>
             </div>
           </div>
@@ -99,18 +107,19 @@ export function JoinCode({
       ) : (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <p className="text-[14px] text-body">
-            Đang khoá. Tạo mã để học sinh tự vào lớp, cô không cần thêm từng bạn.
+            Đang khóa. Tạo mã để học sinh tự vào lớp, cô không cần thêm từng bạn.
           </p>
-          <button disabled={busy} onClick={() => run('renew')} className={primary}>
+          <button disabled={busy} onClick={create} className={primary}>
             Tạo mã lớp
           </button>
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-[14px] font-bold text-red-600">
+        <p role="alert" className="mt-3 text-[14px] font-bold text-danger">
           {error}
         </p>
       )}
+      {dialog}
     </section>
   );
 }

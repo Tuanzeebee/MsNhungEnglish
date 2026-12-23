@@ -19,3 +19,11 @@ export const DRAFT_STATUS: Record<Schemas['ImportDraftStatus'], string> = {
 
 /** Statuses the worker is still working on: the overview keeps polling while any is present. */
 export const BUSY = new Set<string>(['queued', 'running', 'ai_queued', 'ai_running']);
+
+/** Pill colours of a book's or a draft's status. */
+export const statusTone = (status: string): string =>
+  status === 'failed'
+    ? 'bg-danger/10 text-danger'
+    : BUSY.has(status)
+      ? 'bg-tint-cream text-tint-cream-ink'
+      : 'bg-tint-mint text-green-800';

@@ -5,12 +5,10 @@ import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { browserApi, type Schemas } from '@/lib/api';
 import { reviewChoices } from '@/lib/ranges';
-import { checkUrl, field } from './styles';
+import { checkUrl } from './styles';
+import { field, outline, quiet } from '../ui';
 
 type Detail = Schemas['ClassDetail'];
-
-const outline =
-  'flex min-h-11 items-center justify-center rounded-md border border-brand px-4 py-2 text-center text-[14px] font-bold text-brand hover:bg-brand-soft';
 
 /** Check words again (absent students, a long review): one tap for the usual stretches, or any from–to.
  *  It runs as a "makeup" check, so the class's mark stays where it is. */
@@ -110,7 +108,7 @@ export function ReviewDialog({
         <div className="h-40 rounded-xl bg-brand-soft animate-pulse" />
       )}
       <div className="mt-4 text-right">
-        <button onClick={onClose} className="h-11 px-4 text-[15px] font-bold text-body">
+        <button onClick={onClose} className={quiet}>
           Đóng
         </button>
       </div>

@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Icon } from '@/components/Icon';
+import { card, rowBtn } from '../../ui';
 import { browserApi, type Schemas } from '@/lib/api';
 import { formatDuration, scoreColor } from '@/lib/format';
 
@@ -40,9 +42,9 @@ export function ExamResults({ id }: { id: number }) {
       <Link href="/quan-tri" className="text-[14px] text-brand font-bold">
         ← Quản lý đề
       </Link>
-      <h1 className="mt-3 text-[24px] font-extrabold text-brand-ink">Kết quả của học viên</h1>
+      <h1 className="mt-3 text-[26px] font-extrabold text-brand-ink">Kết quả của học viên</h1>
       {error && (
-        <p className="mt-4 text-[14px] text-red-600" role="alert">
+        <p className="mt-4 text-[14px] text-danger" role="alert">
           {error}
         </p>
       )}
@@ -57,11 +59,11 @@ export function ExamResults({ id }: { id: number }) {
               Chưa có học viên nào làm đề này.
             </p>
           ) : (
-            <div className="mt-6 overflow-x-auto rounded-2xl bg-white">
+            <div className={`${card} relative mt-6 overflow-x-auto`}>
               <table className="w-full min-w-[760px] text-[14px]">
                 <thead className="bg-gray-50 text-left text-brand-ink">
                   <tr>
-                    {['Học viên', 'Chế độ', 'Điểm', 'Thời gian làm', 'Ngày', 'Trạng thái'].map(
+                    {['Học viên', 'Chế độ', 'Điểm', 'Thời gian làm', 'Ngày', 'Trạng thái', ''].map(
                       (h) => (
                         <th key={h} className="p-3">
                           {h}
@@ -103,6 +105,17 @@ export function ExamResults({ id }: { id: number }) {
                         {new Date(a.submitted_at ?? a.started_at).toLocaleString('vi-VN')}
                       </td>
                       <td className="p-3 text-brand-ink">{STATUS[a.status]}</td>
+                      <td className="p-3 text-right">
+                        {a.status === 'submitted' && (
+                          <Link
+                            href={`/ket-qua/${a.id}`}
+                            aria-label={`Xem bài của ${a.student_name}`}
+                            className={`${rowBtn} whitespace-nowrap`}
+                          >
+                            <Icon name="eye" className="h-4 w-4" /> Xem bài
+                          </Link>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

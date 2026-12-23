@@ -5,7 +5,7 @@ import { Modal } from '@/components/Modal';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { flattenGroups, formGroups, PERIODS, type Slot } from '@/lib/schedule';
 import { SlotEditor } from './SlotEditor';
-import { field, primary } from './styles';
+import { field, primary, quiet } from '../ui';
 
 type ClassSummary = Schemas['ClassSummary'];
 type Deck = Schemas['DeckSummary'];
@@ -40,7 +40,7 @@ export function ClassForm({
 
   async function save() {
     if (groups.slice(PERIODS.length).some((g) => g.days.length === 0))
-      return setError('Chọn ít nhất một thứ cho mỗi giờ khác, hoặc xoá giờ đó.');
+      return setError('Chọn ít nhất một thứ cho mỗi giờ khác, hoặc xóa giờ đó.');
     setSaving(true);
     const body = { name, vocab_set_id: deckId, batch_size: batch, slots: flattenGroups(groups) };
     try {
@@ -119,12 +119,8 @@ export function ClassForm({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => onClose(false)}
-            className="h-11 px-4 text-[15px] font-bold text-body"
-          >
-            Huỷ
+          <button type="button" onClick={() => onClose(false)} className={quiet}>
+            Hủy
           </button>
           <button disabled={saving || !name.trim() || !deckId} className={primary}>
             {cls ? 'Lưu' : 'Tạo lớp'}

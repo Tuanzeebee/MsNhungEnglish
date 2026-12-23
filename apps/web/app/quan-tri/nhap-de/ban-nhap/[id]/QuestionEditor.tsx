@@ -1,9 +1,8 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
+import { AnswerRow, area as field, rowBtn } from '../../../ui';
 import type { Box, Question } from './review';
-
-const LETTERS = 'ABCD';
-const field = 'w-full rounded-md border border-gray-300 px-3 py-2 text-[14px] text-brand-ink';
 
 /** The question's area of the page scan, scaled to `width` (no natural size needed: CSS transform). */
 export function PageSnippet({ url, box, width = 360 }: { url: string; box: Box; width?: number }) {
@@ -45,7 +44,7 @@ export function QuestionEditor({
 
   return (
     <fieldset className="space-y-2 min-w-0 flex-1">
-      <legend className="text-[14px] font-extrabold text-brand-ink">{label}</legend>
+      <legend className="text-[16px] font-extrabold text-brand">{label}</legend>
       {numbered && (
         <label className="block text-[13px] text-body">
           Số câu{' '}
@@ -55,7 +54,7 @@ export function QuestionEditor({
             max={200}
             value={question.number ?? ''}
             onChange={(e) => set({ number: e.target.value ? Number(e.target.value) : null })}
-            className="ml-1 w-20 h-8 rounded-md border border-gray-300 px-2 text-brand-ink"
+            className="ml-1 w-20 h-10 rounded-lg border border-gray-300 px-2 text-brand-ink"
           />
         </label>
       )}
@@ -68,40 +67,29 @@ export function QuestionEditor({
           onChange={(e) => set({ prompt: e.target.value })}
         />
       )}
-      <div className="space-y-1">
+      <p className="text-[13px] text-body">
+        Bấm vào chữ cái để chọn <b className="text-green-700">đáp án đúng</b>.
+      </p>
+      <div className={lettersOnly ? 'flex flex-wrap gap-2' : 'space-y-2'}>
         {question.options.map((o, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <label className="flex items-center gap-1 text-[14px] font-bold text-brand-ink shrink-0">
-              <input
-                type="radio"
-                name={`${label}-correct`}
-                checked={o.is_correct}
-                onChange={() =>
-                  set({ options: question.options.map((x, k) => ({ ...x, is_correct: k === i })) })
-                }
-              />
-              {LETTERS[i] ?? i + 1}
-              <span className="sr-only">là đáp án đúng</span>
-            </label>
-            {!lettersOnly && (
-              <input
-                aria-label={`${label}: lựa chọn ${LETTERS[i] ?? i + 1}`}
-                className={field}
-                value={o.content}
-                onChange={(e) => setOption(i, { content: e.target.value })}
-              />
-            )}
-            {!lettersOnly && question.options.length > 2 && (
-              <button
-                type="button"
-                aria-label={`Xoá lựa chọn ${LETTERS[i] ?? i + 1}`}
-                onClick={() => set({ options: question.options.filter((_, k) => k !== i) })}
-                className="h-8 px-2 rounded-md text-[13px] text-body hover:text-red-600"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+          <AnswerRow
+            key={i}
+            index={i}
+            name={`${label}-correct`}
+            label={label}
+            content={o.content}
+            correct={o.is_correct}
+            lettersOnly={lettersOnly}
+            onCorrect={() =>
+              set({ options: question.options.map((x, k) => ({ ...x, is_correct: k === i })) })
+            }
+            onContent={(content) => setOption(i, { content })}
+            onRemove={
+              !lettersOnly && question.options.length > 2
+                ? () => set({ options: question.options.filter((_, k) => k !== i) })
+                : undefined
+            }
+          />
         ))}
         {!lettersOnly && question.options.length < 4 && (
           <button
@@ -109,9 +97,9 @@ export function QuestionEditor({
             onClick={() =>
               set({ options: [...question.options, { content: '', is_correct: false }] })
             }
-            className="text-[13px] font-bold text-brand"
+            className={rowBtn}
           >
-            + Thêm lựa chọn
+            <Icon name="plus" className="h-4 w-4" /> Thêm đáp án
           </button>
         )}
       </div>
@@ -119,7 +107,7 @@ export function QuestionEditor({
         aria-label={`${label}: lời giải`}
         placeholder="Lời giải (không bắt buộc)"
         className={field}
-        rows={1}
+        rows={2}
         value={question.explanation}
         onChange={(e) => set({ explanation: e.target.value })}
       />

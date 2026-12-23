@@ -8,7 +8,8 @@ import {
   type ShowcaseItem,
 } from '@/components/ShowcaseCards';
 import { browserApi, errorText } from '@/lib/api';
-import { primary } from '../lop/styles';
+import { Icon } from '@/components/Icon';
+import { card, danger, primary, rowBtn, useConfirm } from '../ui';
 import { KINDS, type Kind } from './kinds';
 import { ShowcaseForm } from './ShowcaseForm';
 
@@ -20,7 +21,7 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
   const Card = CARD[kind];
   const [items, setItems] = useState<ShowcaseItem[] | null>(null);
   const [editing, setEditing] = useState<ShowcaseItem | 'new' | null>(null);
-  const [deleting, setDeleting] = useState<number | null>(null);
+  const { ask, dialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -56,23 +57,31 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
     }
   }
 
-  async function remove(id: number) {
-    if (deleting !== id) return setDeleting(id);
-    setDeleting(null);
-    setError('');
-    const { error: err } = await browserApi.DELETE('/v1/manage/showcase/{id}', {
-      params: { path: { id } },
+  const remove = (item: ShowcaseItem) =>
+    ask({
+      title: `Xóa ${config.one}?`,
+      body: (
+        <>
+          <b className="text-brand-ink">“{item.name}”</b> và ảnh sẽ mất khỏi trang web, không lấy
+          lại được.
+        </>
+      ),
+      action: 'Xóa',
+      run: async () => {
+        const { error: err } = await browserApi.DELETE('/v1/manage/showcase/{id}', {
+          params: { path: { id: item.id } },
+        });
+        if (err) return errorText(err);
+        load();
+      },
     });
-    if (err) setError(errorText(err));
-    load();
-  }
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-[26px] font-extrabold text-brand-ink">{config.title}</h1>
         <button onClick={() => setEditing('new')} className={primary}>
-          + Thêm {config.one}
+          <Icon name="plus" /> Thêm {config.one}
         </button>
       </div>
       <p className="mt-2 text-[14px] text-body">{config.intro}</p>
@@ -82,7 +91,7 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-4 text-[14px] font-bold text-red-600">
+        <p role="alert" className="mt-4 text-[14px] font-bold text-danger">
           {error}
         </p>
       )}
@@ -94,27 +103,20 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
       ) : (
         <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item, i) => (
-            <li key={item.id} className="flex flex-col rounded-2xl bg-white p-4">
+            <li key={item.id} className={`${card} flex flex-col p-4`}>
               <div className="flex-1">
                 <Card item={item} index={i} />
               </div>
-              <div className="mt-4 flex items-center gap-4 border-t border-gray-100 pt-3 text-[14px] font-bold">
-                <button onClick={() => setEditing(item)} className="text-brand">
-                  Sửa
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                <button onClick={() => setEditing(item)} className={rowBtn}>
+                  <Icon name="pencil" className="h-4 w-4" /> Sửa
                 </button>
-                <button
-                  onClick={() => remove(item.id)}
-                  onBlur={() => setDeleting(null)}
-                  className="text-red-600"
-                >
-                  {deleting === item.id ? 'Bấm lần nữa để xoá' : 'Xoá'}
-                </button>
-                <span className="ml-auto flex gap-2 text-brand-ink">
+                <span className="flex gap-1 text-brand-ink">
                   <button
                     onClick={() => move(i, -1)}
                     disabled={busy || i === 0}
                     aria-label={`Đưa ${item.name} lên trước`}
-                    className="h-8 w-8 rounded-md border border-gray-300 disabled:opacity-30"
+                    className="h-10 w-10 rounded-lg border border-gray-300 disabled:opacity-30"
                   >
                     ←
                   </button>
@@ -122,17 +124,25 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
                     onClick={() => move(i, 1)}
                     disabled={busy || i === items.length - 1}
                     aria-label={`Đưa ${item.name} ra sau`}
-                    className="h-8 w-8 rounded-md border border-gray-300 disabled:opacity-30"
+                    className="h-10 w-10 rounded-lg border border-gray-300 disabled:opacity-30"
                   >
                     →
                   </button>
                 </span>
+                <button
+                  onClick={() => remove(item)}
+                  aria-label={`Xóa ${item.name}`}
+                  className={`${danger} ml-auto`}
+                >
+                  <Icon name="trash" className="h-4 w-4" /> Xóa
+                </button>
               </div>
             </li>
           ))}
         </ul>
       )}
 
+      {dialog}
       {editing && (
         <ShowcaseForm
           kind={kind}

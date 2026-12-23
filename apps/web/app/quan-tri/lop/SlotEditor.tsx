@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
+import { danger, rowBtn } from '../ui';
 import { DAYS, DAY_NAMES, PERIODS, type SlotGroup } from '@/lib/schedule';
 
 const time =
@@ -58,9 +60,9 @@ export function SlotEditor({
                   <button
                     type="button"
                     onClick={() => onChange(value.filter((_, j) => j !== i))}
-                    className="h-10 px-1 text-[13px] font-bold text-danger"
+                    className={`${danger} ml-2`}
                   >
-                    Xoá
+                    <Icon name="trash" className="h-4 w-4" /> Xóa
                   </button>
                 </div>
               )}
@@ -98,9 +100,9 @@ export function SlotEditor({
       <button
         type="button"
         onClick={() => onChange([...value, { days: [], start: '17:30', end: '19:00' }])}
-        className="mt-1 h-10 text-[14px] font-bold text-brand"
+        className={`${rowBtn} mt-2`}
       >
-        + Lớp học giờ khác
+        <Icon name="plus" className="h-4 w-4" /> Lớp học giờ khác
       </button>
     </fieldset>
   );

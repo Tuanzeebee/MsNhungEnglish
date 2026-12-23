@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
+import { Icon } from '@/components/Icon';
 import { browserApi, type ExamSummary, type Schemas } from '@/lib/api';
 import {
   blankExam,
@@ -21,6 +22,7 @@ import {
 } from './form';
 import { SectionEditor } from './SectionEditor';
 import { SourcePicker } from './SourcePicker';
+import { card, outline, primary, useConfirm } from '../ui';
 
 type Msg = { ok: boolean; text: string; details?: string[] };
 
@@ -43,6 +45,7 @@ function Editor({ id }: { id: number | null }) {
   const [msg, setMsg] = useState<Msg | null>(null);
   const [saving, setSaving] = useState(false);
   const [sources, setSources] = useState<ExamSummary[] | null>(null); // set while the picker is open
+  const { ask, dialog } = useConfirm();
 
   useEffect(() => {
     if (id === null || id <= 0) return;
@@ -81,6 +84,29 @@ function Editor({ id }: { id: number | null }) {
       ),
     }));
   const questionCount = form.sections.reduce((n, s) => n + s.questions.length, 0);
+
+  // Nothing is lost on the server until the teacher saves, but typed text is gone: ask, unless it is empty.
+  function removeQuestion(si: number, qi: number) {
+    const q = form.sections[si].questions[qi];
+    if (isBlankQuestion(q)) return setQuestion(si, qi, null);
+    ask({
+      title: `Xóa câu ${q.number ?? qi + 1}?`,
+      body: q.prompt.trim() ? `“${q.prompt.trim().slice(0, 160)}”` : 'Câu này đã có nội dung.',
+      action: 'Xóa câu',
+      run: () => setQuestion(si, qi, null),
+    });
+  }
+  function removeSection(si: number) {
+    const s = form.sections[si];
+    const drop = () => setForm((f) => ({ ...f, sections: f.sections.filter((_, i) => i !== si) }));
+    if (isBlank(s)) return drop();
+    ask({
+      title: `Xóa phần ${si + 1}?`,
+      body: `Đoạn văn, audio và ${s.questions.length} câu hỏi của phần này sẽ bị xóa cùng.`,
+      action: 'Xóa cả phần',
+      run: drop,
+    });
+  }
 
   async function openPicker() {
     const { data } = await browserApi.GET('/v1/exams').catch(() => ({ data: undefined }));
@@ -145,18 +171,21 @@ function Editor({ id }: { id: number | null }) {
         ← Quản lý đề
       </Link>
       {state === 'loading' && msg ? (
-        <p className="mt-4 text-[14px] text-red-600" role="alert">
+        <p className="mt-4 text-[14px] text-danger" role="alert">
           {msg.text}
         </p>
       ) : state === 'loading' ? (
         <div className="mt-3 h-[420px] rounded-2xl bg-white/70 animate-pulse" />
       ) : (
-        <section className="mt-3 bg-white rounded-2xl shadow-sm p-6">
-          <h1 className="text-[24px] font-extrabold text-brand-ink">
+        <>
+          <h1 className="mt-3 text-[26px] font-extrabold text-brand-ink">
             {examId ? 'Sửa đề' : 'Tạo đề mới'}
           </h1>
 
-          <div className="mt-5 grid sm:grid-cols-2 gap-4">
+          <section className={`${card} mt-4 p-4 md:p-6 grid sm:grid-cols-2 gap-4`}>
+            <h2 className="sm:col-span-2 text-[18px] font-extrabold text-brand-ink">
+              Thông tin đề
+            </h2>
             <label className="sm:col-span-2 block">
               <span className="text-[13px] font-bold text-brand-ink">Tên đề *</span>
               <input
@@ -211,30 +240,30 @@ function Editor({ id }: { id: number | null }) {
                     aria-label={`Màu ${c}`}
                     aria-pressed={form.cover === c}
                     onClick={() => set({ cover: c })}
-                    className={`w-10 h-10 rounded-md border-2 ${cls} ${form.cover === c ? 'border-brand' : 'border-transparent'}`}
+                    className={`w-11 h-11 rounded-lg border-2 ${cls} ${form.cover === c ? 'border-brand ring-2 ring-brand/20' : 'border-transparent'}`}
                   />
                 ))}
               </div>
             </div>
-            <label className="sm:col-span-2 flex items-center gap-2 text-[14px] font-semibold text-brand-ink">
+            <label className="sm:col-span-2 flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 text-[14px] font-semibold text-brand-ink hover:border-brand/50 has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft">
               <input
                 type="checkbox"
                 checked={form.published}
                 onChange={(e) => set({ published: e.target.checked })}
-                className="w-4 h-4 accent-brand"
+                className="h-5 w-5 shrink-0 accent-brand"
               />
               Đăng đề (học viên nhìn thấy). Bỏ chọn để lưu bản nháp.
             </label>
-            <label className="sm:col-span-2 flex items-center gap-2 text-[14px] font-semibold text-brand-ink">
+            <label className="sm:col-span-2 flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 text-[14px] font-semibold text-brand-ink hover:border-brand/50 has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft">
               <input
                 type="checkbox"
                 checked={form.visibility === 'members'}
                 onChange={(e) => set({ visibility: e.target.checked ? 'members' : 'public' })}
-                className="w-4 h-4 accent-brand"
+                className="h-5 w-5 shrink-0 accent-brand"
               />
               Chỉ học viên đã đăng nhập mới thấy (dùng cho đề có bản quyền như ETS).
             </label>
-          </div>
+          </section>
 
           {form.sections.map((s, si) => (
             <SectionEditor
@@ -243,34 +272,30 @@ function Editor({ id }: { id: number | null }) {
               count={form.sections.length}
               section={s}
               onChange={(patch) => setSection(si, patch)}
-              onQuestion={(qi, q) => setQuestion(si, qi, q)}
-              onRemove={() =>
-                setForm((f) => ({ ...f, sections: f.sections.filter((_, i) => i !== si) }))
-              }
+              onQuestion={(qi, q) => (q ? setQuestion(si, qi, q) : removeQuestion(si, qi))}
+              onRemove={() => removeSection(si)}
               meta={form}
             />
           ))}
-          <button
-            type="button"
-            onClick={() =>
-              set({
-                sections: [
-                  ...form.sections,
-                  { passage: '', audio_url: '', questions: [blankQuestion()] },
-                ],
-              })
-            }
-            className="mt-4 w-full h-10 rounded-md border border-dashed border-brand text-brand font-bold text-[13px] hover:bg-brand-soft"
-          >
-            + Thêm phần (đoạn văn / audio mới)
-          </button>
-          <button
-            type="button"
-            onClick={openPicker}
-            className="mt-3 w-full h-10 rounded-md border border-brand bg-brand-soft text-brand font-bold text-[13px] hover:bg-brand-sky"
-          >
-            Lấy câu từ đề có sẵn
-          </button>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() =>
+                set({
+                  sections: [
+                    ...form.sections,
+                    { passage: '', audio_url: '', questions: [blankQuestion()] },
+                  ],
+                })
+              }
+              className={outline}
+            >
+              <Icon name="plus" /> Thêm phần (đoạn văn / audio mới)
+            </button>
+            <button type="button" onClick={openPicker} className={outline}>
+              <Icon name="cards" /> Lấy câu từ đề có sẵn
+            </button>
+          </div>
           {sources && (
             <SourcePicker
               exams={sources}
@@ -280,19 +305,12 @@ function Editor({ id }: { id: number | null }) {
             />
           )}
 
-          <div className="mt-6 pt-5 border-t border-gray-200 flex flex-wrap items-center gap-3">
-            <button
-              onClick={save}
-              disabled={saving}
-              className="h-11 px-6 rounded-md bg-brand text-white font-extrabold hover:bg-brand-dark disabled:opacity-60"
-            >
-              {saving ? 'Đang lưu...' : form.published ? 'Lưu & đăng đề' : 'Lưu bản nháp'}
-            </button>
-            <span className="text-[14px] text-body">{questionCount} câu hỏi</span>
+          {/* Always in reach: a TOEIC exam is 200 questions long. */}
+          <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur">
             {msg && (
               <div
-                role="status"
-                className={`w-full text-[14px] font-semibold ${msg.ok ? 'text-green-600' : 'text-red-600'}`}
+                role={msg.ok ? 'status' : 'alert'}
+                className={`mb-2 max-h-40 overflow-y-auto text-[14px] font-semibold ${msg.ok ? 'text-green-700' : 'text-danger'}`}
               >
                 {msg.text}
                 {msg.details && msg.details.length > 0 && (
@@ -304,8 +322,18 @@ function Editor({ id }: { id: number | null }) {
                 )}
               </div>
             )}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[14px] text-body">
+                <b className="text-brand-ink">{questionCount}</b> câu hỏi
+              </span>
+              <button type="button" onClick={save} disabled={saving} className={primary}>
+                <Icon name="save" />
+                {saving ? 'Đang lưu…' : form.published ? 'Lưu & đăng đề' : 'Lưu bản nháp'}
+              </button>
+            </div>
           </div>
-        </section>
+          {dialog}
+        </>
       )}
     </main>
   );
@@ -317,6 +345,10 @@ function isBlank(s: SectionInput): boolean {
     !s.passage?.trim() &&
     !s.audio_url?.trim() &&
     !s.image_urls?.length &&
-    s.questions.every((q) => !q.prompt.trim() && q.options.every((o) => !o.content.trim()))
+    s.questions.every(isBlankQuestion)
   );
+}
+
+function isBlankQuestion(q: QuestionInput): boolean {
+  return !q.prompt.trim() && !q.explanation?.trim() && q.options.every((o) => !o.content.trim());
 }

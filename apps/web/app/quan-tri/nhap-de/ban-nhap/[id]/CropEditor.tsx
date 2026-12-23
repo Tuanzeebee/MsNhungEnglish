@@ -2,9 +2,10 @@
 
 import Image from 'next/image';
 import { useRef, useState, type PointerEvent } from 'react';
+import { primary, quiet } from '../../../ui';
 import type { Box } from './review';
 
-const num = 'h-8 w-[76px] rounded-md border border-gray-300 px-2 text-[13px] text-brand-ink';
+const num = 'h-11 w-[84px] rounded-md border border-gray-300 px-2 text-[13px] text-brand-ink';
 
 /**
  * Draw a box on a page scan (drag with the mouse or type x, y, w, h in page pixels) and cut it again.
@@ -60,7 +61,7 @@ export function CropEditor({
         <label className="block text-[13px] text-body">
           Trang gốc
           <select
-            className="ml-2 h-8 rounded-md border border-gray-300 px-2 text-[13px] text-brand-ink"
+            className="ml-2 h-10 rounded-md border border-gray-300 px-2 text-[13px] text-brand-ink"
             value={pageKey}
             onChange={(e) => {
               setPageKey(e.target.value);
@@ -125,16 +126,12 @@ export function CropEditor({
           type="button"
           disabled={busy || box[2] < 4 || box[3] < 4}
           onClick={() => onCrop(page.key, box)}
-          className="h-8 px-3 rounded-md bg-brand text-white text-[13px] font-bold disabled:opacity-50"
+          className={primary}
         >
           {busy ? 'Đang cắt…' : 'Cắt ảnh'}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-8 px-3 rounded-md border border-gray-300 text-[13px] font-bold text-brand-ink"
-        >
-          Huỷ
+        <button type="button" onClick={onCancel} className={quiet}>
+          Hủy
         </button>
       </div>
     </div>

@@ -1,7 +1,8 @@
 'use client';
 
 import { useId } from 'react';
-import { LETTERS } from '@/lib/format';
+import { Icon } from '@/components/Icon';
+import { AnswerRow, area, danger, rowBtn } from '../ui';
 import type { QuestionInput } from './form';
 
 export function QuestionEditor({
@@ -26,8 +27,8 @@ export function QuestionEditor({
       ),
     });
   return (
-    <div className="rounded-lg bg-gray-50 p-4">
-      <div className="flex items-center justify-between">
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <div className="flex items-center justify-between gap-3">
         {numbered ? (
           <label className="text-[13px] font-bold text-brand">
             Số câu{' '}
@@ -39,67 +40,64 @@ export function QuestionEditor({
               onChange={(e) =>
                 onChange({ ...q, number: e.target.value ? Number(e.target.value) : null })
               }
-              className="ml-1 w-20 h-8 rounded-md border border-gray-300 bg-white px-2"
+              className="ml-1 w-20 h-10 rounded-lg border border-gray-300 bg-white px-2"
             />
           </label>
         ) : (
-          <p className="text-[13px] font-bold text-brand">Câu {n}</p>
+          <h3 className="text-[16px] font-extrabold text-brand">Câu {n}</h3>
         )}
-        <button onClick={onRemove} className="text-[12px] font-bold text-red-600">
-          Xóa câu
+        <button type="button" onClick={onRemove} className={danger}>
+          <Icon name="trash" className="h-4 w-4" /> Xóa câu
         </button>
       </div>
       <textarea
         value={q.prompt}
         onChange={(e) => onChange({ ...q, prompt: e.target.value })}
         rows={2}
+        aria-label={`Câu ${n}: nội dung câu hỏi`}
         placeholder="Nội dung câu hỏi"
-        className="mt-2 w-full rounded-md border border-gray-300 p-2 text-[14px] bg-white"
+        className={`${area} mt-3`}
       />
+      <p className="mt-3 text-[13px] text-body">
+        Bấm vào chữ cái để chọn <b className="text-green-700">đáp án đúng</b>.
+      </p>
       <div className="mt-2 space-y-2">
         {q.options.map((o, k) => (
-          <div key={k} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name={radioName}
-              checked={o.is_correct}
-              onChange={() => setOpt(k, { is_correct: true })}
-              aria-label={`Đáp án đúng ${LETTERS[k]}`}
-              className="w-4 h-4 accent-green-600"
-            />
-            <span className="w-5 text-[13px] font-bold text-brand-ink">{LETTERS[k]}.</span>
-            <input
-              value={o.content}
-              onChange={(e) => setOpt(k, { content: e.target.value })}
-              className="flex-1 h-9 rounded-md border border-gray-300 px-2 text-[14px] bg-white"
-            />
-            {q.options.length > 2 && (
-              <button
-                onClick={() => onChange({ ...q, options: q.options.filter((_, i) => i !== k) })}
-                aria-label="Xóa đáp án"
-                className="text-gray-400 hover:text-red-600 px-1"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+          <AnswerRow
+            key={k}
+            index={k}
+            name={radioName}
+            label={`Câu ${n}`}
+            content={o.content}
+            correct={o.is_correct}
+            onCorrect={() => setOpt(k, { is_correct: true })}
+            onContent={(content) => setOpt(k, { content })}
+            onRemove={
+              q.options.length > 2
+                ? () => onChange({ ...q, options: q.options.filter((_, i) => i !== k) })
+                : undefined
+            }
+          />
         ))}
       </div>
       {q.options.length < 6 && (
         <button
+          type="button"
           onClick={() =>
             onChange({ ...q, options: [...q.options, { content: '', is_correct: false }] })
           }
-          className="mt-2 text-[12px] font-bold text-brand"
+          className={`${rowBtn} mt-3`}
         >
-          + Thêm đáp án
+          <Icon name="plus" className="h-4 w-4" /> Thêm đáp án
         </button>
       )}
-      <input
+      <textarea
+        rows={2}
+        aria-label={`Câu ${n}: giải thích`}
         value={q.explanation}
         onChange={(e) => onChange({ ...q, explanation: e.target.value })}
         placeholder="Giải thích (không bắt buộc)"
-        className="mt-2 w-full h-9 rounded-md border border-gray-300 px-2 text-[13px] bg-white"
+        className={`${area} mt-3`}
       />
     </div>
   );

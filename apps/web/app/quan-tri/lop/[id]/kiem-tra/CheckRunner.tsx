@@ -244,7 +244,7 @@ function Runner({
         >
           {sending ? 'Đang lưu…' : 'Kết thúc buổi'}
         </button>
-        {error && <p className="text-[14px] font-bold text-red-600">{error}</p>}
+        {error && <p className="text-[14px] font-bold text-danger">{error}</p>}
       </div>
     </div>
   );

@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { Icon } from '@/components/Icon';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
+import { card, danger, field, outline, primary, quiet, rowBtn, useConfirm } from '../ui';
 
 type Deck = Schemas['DeckSummary'];
 type Parsed = Schemas['ParseResult'];
 
-const field =
-  'h-10 rounded-md border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand';
 const COLUMNS = 'STT · Từ · Nghĩa · Họ của từ · Từ loại · Phiên âm · Ví dụ';
 
 /** The teacher's word banks: list, import a new one, add words to one, delete an unused one. */
@@ -17,7 +17,7 @@ export function Decks() {
   const [error, setError] = useState('');
   // null = no form open; 'new' = a new word bank; a deck = add words to it
   const [target, setTarget] = useState<'new' | Deck | null>(null);
-  const [deleting, setDeleting] = useState<number | null>(null);
+  const { ask, dialog } = useConfirm();
 
   const load = useCallback(
     () =>
@@ -31,15 +31,24 @@ export function Decks() {
     load();
   }, [load]);
 
-  async function remove(id: number) {
-    if (deleting !== id) return setDeleting(id); // first click asks, second click deletes
-    setDeleting(null);
-    const { error } = await browserApi.DELETE('/v1/manage/vocab-sets/{id}', {
-      params: { path: { id } },
+  const remove = (d: Deck) =>
+    ask({
+      title: 'Xóa kho từ này?',
+      body: (
+        <>
+          <b className="text-brand-ink">“{d.title}”</b> và {d.word_count} từ trong kho sẽ mất, không
+          lấy lại được.
+        </>
+      ),
+      action: 'Xóa kho từ',
+      run: async () => {
+        const { error } = await browserApi.DELETE('/v1/manage/vocab-sets/{id}', {
+          params: { path: { id: d.id } },
+        });
+        if (error) return errorText(error);
+        load();
+      },
     });
-    if (error) return setError(errorText(error));
-    load();
-  }
 
   const own = (decks ?? []).filter((d) => !d.public);
 
@@ -48,10 +57,8 @@ export function Decks() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-[26px] font-extrabold text-brand-ink">Kho từ vựng</h1>
         {target === null && (
-          <button
-            onClick={() => setTarget('new')}
-            className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
-          >
+          <button onClick={() => setTarget('new')} className={primary}>
+            <Icon name="plus" />
             Nhập kho mới
           </button>
         )}
@@ -61,13 +68,13 @@ export function Decks() {
         công khai.
       </p>
       <p className="mt-3 rounded-lg bg-tint-cream px-4 py-3 text-[14px] text-brand-ink">
-        <b>Lưu ý:</b> kho đang có lớp dùng thì không xoá được. Muốn xoá, cô hoặc trợ giảng vào{' '}
+        <b>Lưu ý:</b> kho đang có lớp dùng thì không xóa được. Muốn xóa, cô hoặc trợ giảng vào{' '}
         <Link href="/quan-tri/lop" className="font-bold text-brand underline">
           Lớp học
         </Link>{' '}
-        đổi các lớp đó sang kho khác (hoặc xoá lớp) trước.
+        đổi các lớp đó sang kho khác (hoặc xóa lớp) trước.
       </p>
-      {error && <p className="mt-4 text-[14px] font-bold text-red-600">{error}</p>}
+      {error && <p className="mt-4 text-[14px] font-bold text-danger">{error}</p>}
 
       {target !== null && (
         <DeckImport
@@ -79,7 +86,7 @@ export function Decks() {
         />
       )}
 
-      <div className="mt-6 bg-white rounded-2xl divide-y divide-gray-100">
+      <div className={`${card} mt-6 divide-y divide-gray-100`}>
         {decks === null ? (
           <div className="h-32 animate-pulse" />
         ) : own.length === 0 ? (
@@ -93,24 +100,26 @@ export function Decks() {
                   {d.word_count} từ · {d.class_count} lớp đang dùng
                 </p>
               </div>
-              <div className="flex gap-4 text-[13px] font-bold">
-                <button onClick={() => setTarget(d)} className="text-brand">
+              <div className="flex w-full gap-2 sm:w-auto">
+                <button onClick={() => setTarget(d)} className={rowBtn}>
+                  <Icon name="plus" className="h-4 w-4" />
                   Nhập thêm từ
                 </button>
                 <button
-                  onClick={() => remove(d.id)}
-                  onBlur={() => setDeleting(null)}
+                  onClick={() => remove(d)}
                   disabled={d.class_count > 0}
                   title={d.class_count > 0 ? 'Kho đang được lớp dùng' : undefined}
-                  className="text-red-600 disabled:text-gray-400 disabled:cursor-not-allowed"
+                  aria-label={`Xóa kho ${d.title}`}
+                  className={`${danger} ml-auto sm:ml-6`}
                 >
-                  {deleting === d.id ? 'Bấm lần nữa để xoá' : 'Xoá'}
+                  <Icon name="trash" className="h-4 w-4" /> Xóa
                 </button>
               </div>
             </div>
           ))
         )}
       </div>
+      {dialog}
     </main>
   );
 }
@@ -158,7 +167,7 @@ export function DeckImport({ deck, onDone }: { deck: Deck | null; onDone: () => 
     (deck !== null || title.trim() !== '');
 
   return (
-    <section className="mt-6 bg-white rounded-2xl p-5 md:p-6">
+    <section className={`${card} mt-6 p-5 md:p-6`}>
       <h2 className="text-[18px] font-extrabold text-brand-ink">
         {deck ? `Nhập thêm từ vào “${deck.title}”` : 'Nhập kho từ mới'}
       </h2>
@@ -191,7 +200,7 @@ export function DeckImport({ deck, onDone }: { deck: Deck | null; onDone: () => 
         className="mt-3 w-full rounded-md border border-gray-300 p-3 font-mono text-[13px] focus:outline-none focus:border-brand"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <label className="h-10 px-4 inline-flex items-center rounded-md border border-brand text-brand text-[14px] font-bold cursor-pointer hover:bg-brand-soft">
+        <label className={`${outline} cursor-pointer has-[:focus-visible]:outline-2`}>
           Chọn file .csv
           <input
             type="file"
@@ -205,18 +214,14 @@ export function DeckImport({ deck, onDone }: { deck: Deck | null; onDone: () => 
             }}
           />
         </label>
-        <button
-          onClick={preview}
-          disabled={busy || text.trim() === ''}
-          className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-50"
-        >
-          Xem trước
+        <button onClick={preview} disabled={busy || text.trim() === ''} className={primary}>
+          <Icon name="eye" /> Xem trước
         </button>
-        <button onClick={onDone} className="h-10 px-4 text-[14px] font-bold text-body">
-          Huỷ
+        <button onClick={onDone} className={quiet}>
+          Hủy
         </button>
       </div>
-      {error && <p className="mt-3 text-[14px] font-bold text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-[14px] font-bold text-danger">{error}</p>}
 
       {parsed && (
         <div className="mt-5">
@@ -269,11 +274,7 @@ export function DeckImport({ deck, onDone }: { deck: Deck | null; onDone: () => 
               Bỏ qua các dòng lỗi
             </label>
           )}
-          <button
-            onClick={save}
-            disabled={busy || !canSave}
-            className="mt-4 h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-50"
-          >
+          <button onClick={save} disabled={busy || !canSave} className={`${primary} mt-4`}>
             {deck ? `Thêm ${parsed.words.length} từ` : `Lưu kho (${parsed.words.length} từ)`}
           </button>
         </div>

@@ -20,7 +20,7 @@ export const COVERS: { c: Schemas['Cover']; cls: string }[] = [
   { c: 'cream', cls: 'bg-tint-cream' },
 ];
 export const input =
-  'mt-1 w-full h-10 rounded-md border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand';
+  'mt-1 w-full h-11 rounded-lg border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15';
 
 export const blankQuestion = (): QuestionInput => ({
   prompt: '',
