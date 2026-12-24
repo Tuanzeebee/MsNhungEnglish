@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { browserApi, type User } from '@/lib/api';
+import { TRANSFERS_CHANGED } from './don-hang/Orders';
 import { REQUESTS_CHANGED } from './yeu-cau/RequestList';
 
 // Add a line here when a new admin section gets its page.
@@ -29,6 +30,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         prefixes: ['/quan-tri/de/', '/quan-tri/ket-qua/'],
       },
       { href: '/quan-tri/nhap-de', label: 'Nhập đề từ file', icon: 'book' },
+      { href: '/quan-tri/don-hang', label: 'Đơn hàng', icon: 'bank' },
     ],
   },
   {
@@ -70,18 +72,29 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const staff = me && me.role !== 'student';
 
-  // Pending class requests, shown next to their menu entry; refreshed on navigation and after a decision.
-  const [pending, setPending] = useState(0);
+  // What waits for the teacher, shown next to its menu entry; refreshed on navigation and after a decision.
+  const [pending, setPending] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!staff) return;
-    const load = () =>
+    const show = (href: string) => (res: { data?: unknown[] }) =>
+      setPending((p) => ({ ...p, [href]: res.data?.length ?? 0 }));
+    const load = () => {
       browserApi
         .GET('/v1/manage/class-requests', { params: { query: { status: 'pending' } } })
-        .then(({ data }) => setPending(data?.length ?? 0))
+        .then(show('/quan-tri/yeu-cau'))
         .catch(() => {});
+      browserApi
+        .GET('/v1/manage/bank-transactions', { params: { query: { status: 'review' } } })
+        .then(show('/quan-tri/don-hang'))
+        .catch(() => {});
+    };
     load();
     window.addEventListener(REQUESTS_CHANGED, load);
-    return () => window.removeEventListener(REQUESTS_CHANGED, load);
+    window.addEventListener(TRANSFERS_CHANGED, load);
+    return () => {
+      window.removeEventListener(REQUESTS_CHANGED, load);
+      window.removeEventListener(TRANSFERS_CHANGED, load);
+    };
   }, [staff, pathname]);
 
   const sidebar = (
@@ -110,12 +123,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     >
                       <Icon name={n.icon} className="w-5 h-5" />
                       {n.label}
-                      {n.href === '/quan-tri/yeu-cau' && pending > 0 && (
+                      {pending[n.href] > 0 && (
                         <span
                           className="ml-auto rounded-full bg-brand-accent px-2 text-[12px] text-white"
-                          aria-label={`${pending} yêu cầu đang chờ`}
+                          aria-label={`${pending[n.href]} mục đang chờ`}
                         >
-                          {pending}
+                          {pending[n.href]}
                         </span>
                       )}
                     </Link>
