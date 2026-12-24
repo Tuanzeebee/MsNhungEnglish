@@ -436,6 +436,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cửa hàng đề chọn lọc (công khai, không có nội dung đề) */
+        get: operations["getShop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tính tiền giỏ hàng */
+        post: operations["quoteCart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạo đơn (cùng giỏ thì trả lại đơn đang chờ) */
+        post: operations["createOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        /** Một đơn của tôi (trang thanh toán hỏi trạng thái ở đây) */
+        get: operations["getOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đơn hàng của tôi */
+        get: operations["listMyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đề đã mua */
+        get: operations["listMyPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/imports": {
         parameters: {
             query?: never;
@@ -1463,6 +1567,106 @@ export interface components {
             /** @description Email chưa có tài khoản học sinh */
             not_found: string[];
         };
+        Cart: {
+            exam_ids?: number[];
+            bundle_ids?: number[];
+            coupon?: string;
+        };
+        ShopExam: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            skill: components["schemas"]["Skill"];
+            level: components["schemas"]["Level"];
+            minutes: number;
+            cover: components["schemas"]["Cover"];
+            question_count: number;
+            has_pdf: boolean;
+            /** Format: int64 */
+            price_vnd: number;
+            sale_blurb: string;
+        };
+        ShopWindow: {
+            /** @description Đã cấu hình thanh toán */
+            enabled: boolean;
+            exams: components["schemas"]["ShopExam"][];
+        };
+        Purchase: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            skill: components["schemas"]["Skill"];
+            level: components["schemas"]["Level"];
+            minutes: number;
+            cover: components["schemas"]["Cover"];
+            question_count: number;
+            has_pdf: boolean;
+            has_audio: boolean;
+        };
+        OrderLine: {
+            /** @enum {string} */
+            kind: "exam" | "bundle";
+            /** Format: int64 */
+            id: number;
+            title: string;
+            /** Format: int64 */
+            price_vnd: number;
+        };
+        DroppedItem: {
+            /** @enum {string} */
+            kind: "exam" | "bundle";
+            /** Format: int64 */
+            id: number;
+            reason: string;
+        };
+        ExamRef: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+        };
+        Quote: {
+            lines: components["schemas"]["OrderLine"][];
+            dropped: components["schemas"]["DroppedItem"][];
+            /** Format: int64 */
+            subtotal_vnd: number;
+            /** Format: int64 */
+            discount_vnd: number;
+            /** Format: int64 */
+            total_vnd: number;
+        };
+        Payment: {
+            qr_url: string;
+            bank: string;
+            account: string;
+            account_name: string;
+            /** Format: int64 */
+            amount_vnd: number;
+            /** @description Nội dung chuyển khoản, phải giữ nguyên */
+            content: string;
+        };
+        /** @enum {string} */
+        OrderStatus: "pending" | "paid" | "refunded";
+        Order: {
+            code: string;
+            status: components["schemas"]["OrderStatus"];
+            expired: boolean;
+            /** Format: int64 */
+            subtotal_vnd: number;
+            /** Format: int64 */
+            discount_vnd: number;
+            /** Format: int64 */
+            total_vnd: number;
+            lines: components["schemas"]["OrderLine"][];
+            exams: components["schemas"]["ExamRef"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** @description Chỉ có khi đơn đang chờ tiền */
+            payment: components["schemas"]["Payment"] | null;
+        };
         /** @enum {string} */
         ShowcaseKind: "program" | "teacher" | "student";
         ShowcaseFields: {
@@ -1822,6 +2026,7 @@ export interface components {
         };
     };
     parameters: {
+        OrderCode: string;
         ID: number;
         /** @description Gửi `mobile` để nhận token trong body thay vì cookie. */
         XClient: "mobile";
@@ -2564,6 +2769,154 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getShop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopWindow"];
+                };
+            };
+        };
+    };
+    quoteCart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cart"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cart"];
+            };
+        };
+        responses: {
+            /** @description Đơn hàng */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Chưa cấu hình thanh toán (`payment_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMyOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    listMyPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Purchase"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
     listImports: {

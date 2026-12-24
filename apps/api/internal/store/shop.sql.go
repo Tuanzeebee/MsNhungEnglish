@@ -9,6 +9,91 @@ import (
 	"context"
 )
 
+const addOrderExams = `-- name: AddOrderExams :exec
+INSERT INTO exam_order_exams (order_id, exam_id)
+SELECT $1::bigint, unnest($2::bigint[])
+`
+
+type AddOrderExamsParams struct {
+	OrderID int64
+	ExamIds []int64
+}
+
+func (q *Queries) AddOrderExams(ctx context.Context, arg AddOrderExamsParams) error {
+	_, err := q.db.Exec(ctx, addOrderExams, arg.OrderID, arg.ExamIds)
+	return err
+}
+
+const createOrder = `-- name: CreateOrder :one
+INSERT INTO exam_orders (code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, now() + interval '24 hours')
+RETURNING id, code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, status, created_at, expires_at, paid_at, refunded_at, confirmed_by, note
+`
+
+type CreateOrderParams struct {
+	Code        string
+	UserID      int64
+	SubtotalVnd int64
+	DiscountVnd int64
+	TotalVnd    int64
+	CouponID    *int64
+}
+
+func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (ExamOrder, error) {
+	row := q.db.QueryRow(ctx, createOrder,
+		arg.Code,
+		arg.UserID,
+		arg.SubtotalVnd,
+		arg.DiscountVnd,
+		arg.TotalVnd,
+		arg.CouponID,
+	)
+	var i ExamOrder
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.UserID,
+		&i.SubtotalVnd,
+		&i.DiscountVnd,
+		&i.TotalVnd,
+		&i.CouponID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.PaidAt,
+		&i.RefundedAt,
+		&i.ConfirmedBy,
+		&i.Note,
+	)
+	return i, err
+}
+
+const createOrderLine = `-- name: CreateOrderLine :exec
+INSERT INTO exam_order_lines (order_id, position, exam_id, bundle_id, title, price_vnd)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type CreateOrderLineParams struct {
+	OrderID  int64
+	Position int32
+	ExamID   *int64
+	BundleID *int64
+	Title    string
+	PriceVnd int64
+}
+
+func (q *Queries) CreateOrderLine(ctx context.Context, arg CreateOrderLineParams) error {
+	_, err := q.db.Exec(ctx, createOrderLine,
+		arg.OrderID,
+		arg.Position,
+		arg.ExamID,
+		arg.BundleID,
+		arg.Title,
+		arg.PriceVnd,
+	)
+	return err
+}
+
 const examHasBuyers = `-- name: ExamHasBuyers :one
 SELECT EXISTS (
     SELECT 1 FROM exam_order_exams oe JOIN exam_orders o ON o.id = oe.order_id
@@ -22,6 +107,354 @@ func (q *Queries) ExamHasBuyers(ctx context.Context, examID int64) (bool, error)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const examsForCart = `-- name: ExamsForCart :many
+SELECT id, title, price_vnd, (deleted_at IS NULL AND published AND price_vnd > 0)::boolean AS on_sale
+FROM exams WHERE id = ANY($1::bigint[])
+`
+
+type ExamsForCartRow struct {
+	ID       int64
+	Title    string
+	PriceVnd int64
+	OnSale   bool
+}
+
+func (q *Queries) ExamsForCart(ctx context.Context, ids []int64) ([]ExamsForCartRow, error) {
+	rows, err := q.db.Query(ctx, examsForCart, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExamsForCartRow{}
+	for rows.Next() {
+		var i ExamsForCartRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.PriceVnd,
+			&i.OnSale,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expireOrders = `-- name: ExpireOrders :exec
+UPDATE exam_orders SET expires_at = now() WHERE user_id = $1 AND status = 'pending' AND expires_at > now()
+`
+
+// Money sent to an expired order still opens it; it only stops waiting (and gives its discount code back).
+func (q *Queries) ExpireOrders(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, expireOrders, userID)
+	return err
+}
+
+const getOrder = `-- name: GetOrder :one
+SELECT id, code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, status, created_at, expires_at, paid_at, refunded_at, confirmed_by, note FROM exam_orders WHERE code = $1
+`
+
+func (q *Queries) GetOrder(ctx context.Context, code string) (ExamOrder, error) {
+	row := q.db.QueryRow(ctx, getOrder, code)
+	var i ExamOrder
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.UserID,
+		&i.SubtotalVnd,
+		&i.DiscountVnd,
+		&i.TotalVnd,
+		&i.CouponID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.PaidAt,
+		&i.RefundedAt,
+		&i.ConfirmedBy,
+		&i.Note,
+	)
+	return i, err
+}
+
+const listPurchases = `-- name: ListPurchases :many
+SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover,
+       (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count,
+       (e.pdf_url IS NOT NULL)::boolean AS has_pdf,
+       (e.audio_url IS NOT NULL OR EXISTS (SELECT 1 FROM exam_sections s WHERE s.exam_id = e.id AND s.audio_url IS NOT NULL))::boolean AS has_audio
+FROM exams e
+JOIN (SELECT oe.exam_id, max(o.paid_at) AS paid_at
+      FROM exam_order_exams oe JOIN exam_orders o ON o.id = oe.order_id
+      WHERE o.user_id = $1 AND o.status = 'paid'
+      GROUP BY oe.exam_id) p ON p.exam_id = e.id
+WHERE e.deleted_at IS NULL
+ORDER BY p.paid_at DESC NULLS LAST, e.id DESC
+`
+
+type ListPurchasesRow struct {
+	ID            int64
+	Title         string
+	Skill         string
+	Level         string
+	Minutes       int32
+	Cover         string
+	QuestionCount int32
+	HasPdf        bool
+	HasAudio      bool
+}
+
+func (q *Queries) ListPurchases(ctx context.Context, userID int64) ([]ListPurchasesRow, error) {
+	rows, err := q.db.Query(ctx, listPurchases, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPurchasesRow{}
+	for rows.Next() {
+		var i ListPurchasesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Skill,
+			&i.Level,
+			&i.Minutes,
+			&i.Cover,
+			&i.QuestionCount,
+			&i.HasPdf,
+			&i.HasAudio,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listShopExams = `-- name: ListShopExams :many
+SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover, e.price_vnd, e.sale_blurb,
+       (e.pdf_url IS NOT NULL)::boolean AS has_pdf,
+       (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count
+FROM exams e
+WHERE e.deleted_at IS NULL AND e.published AND e.price_vnd > 0
+ORDER BY e.created_at DESC, e.id DESC
+`
+
+type ListShopExamsRow struct {
+	ID            int64
+	Title         string
+	Skill         string
+	Level         string
+	Minutes       int32
+	Cover         string
+	PriceVnd      int64
+	SaleBlurb     string
+	HasPdf        bool
+	QuestionCount int32
+}
+
+// Never select links here: this is what visitors see.
+func (q *Queries) ListShopExams(ctx context.Context) ([]ListShopExamsRow, error) {
+	rows, err := q.db.Query(ctx, listShopExams)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListShopExamsRow{}
+	for rows.Next() {
+		var i ListShopExamsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Skill,
+			&i.Level,
+			&i.Minutes,
+			&i.Cover,
+			&i.PriceVnd,
+			&i.SaleBlurb,
+			&i.HasPdf,
+			&i.QuestionCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserOrders = `-- name: ListUserOrders :many
+SELECT id, code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, status, created_at, expires_at, paid_at, refunded_at, confirmed_by, note FROM exam_orders WHERE user_id = $1 ORDER BY id DESC LIMIT 100
+`
+
+func (q *Queries) ListUserOrders(ctx context.Context, userID int64) ([]ExamOrder, error) {
+	rows, err := q.db.Query(ctx, listUserOrders, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExamOrder{}
+	for rows.Next() {
+		var i ExamOrder
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.UserID,
+			&i.SubtotalVnd,
+			&i.DiscountVnd,
+			&i.TotalVnd,
+			&i.CouponID,
+			&i.Status,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.PaidAt,
+			&i.RefundedAt,
+			&i.ConfirmedBy,
+			&i.Note,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const liveOrder = `-- name: LiveOrder :one
+SELECT id, code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, status, created_at, expires_at, paid_at, refunded_at, confirmed_by, note FROM exam_orders WHERE user_id = $1 AND status = 'pending' AND expires_at > now()
+ORDER BY id DESC LIMIT 1
+`
+
+func (q *Queries) LiveOrder(ctx context.Context, userID int64) (ExamOrder, error) {
+	row := q.db.QueryRow(ctx, liveOrder, userID)
+	var i ExamOrder
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.UserID,
+		&i.SubtotalVnd,
+		&i.DiscountVnd,
+		&i.TotalVnd,
+		&i.CouponID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.PaidAt,
+		&i.RefundedAt,
+		&i.ConfirmedBy,
+		&i.Note,
+	)
+	return i, err
+}
+
+const lockUser = `-- name: LockUser :exec
+SELECT id FROM users WHERE id = $1 FOR UPDATE
+`
+
+// One checkout at a time per student.
+func (q *Queries) LockUser(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, lockUser, id)
+	return err
+}
+
+const orderExams = `-- name: OrderExams :many
+SELECT oe.order_id, oe.exam_id, e.title
+FROM exam_order_exams oe JOIN exams e ON e.id = oe.exam_id
+WHERE oe.order_id = ANY($1::bigint[]) ORDER BY oe.order_id, oe.exam_id
+`
+
+type OrderExamsRow struct {
+	OrderID int64
+	ExamID  int64
+	Title   string
+}
+
+func (q *Queries) OrderExams(ctx context.Context, orderIds []int64) ([]OrderExamsRow, error) {
+	rows, err := q.db.Query(ctx, orderExams, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderExamsRow{}
+	for rows.Next() {
+		var i OrderExamsRow
+		if err := rows.Scan(&i.OrderID, &i.ExamID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const orderLines = `-- name: OrderLines :many
+SELECT order_id, position, exam_id, bundle_id, title, price_vnd FROM exam_order_lines WHERE order_id = ANY($1::bigint[]) ORDER BY order_id, position
+`
+
+func (q *Queries) OrderLines(ctx context.Context, orderIds []int64) ([]ExamOrderLine, error) {
+	rows, err := q.db.Query(ctx, orderLines, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExamOrderLine{}
+	for rows.Next() {
+		var i ExamOrderLine
+		if err := rows.Scan(
+			&i.OrderID,
+			&i.Position,
+			&i.ExamID,
+			&i.BundleID,
+			&i.Title,
+			&i.PriceVnd,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ownedExamIDs = `-- name: OwnedExamIDs :many
+SELECT DISTINCT oe.exam_id
+FROM exam_order_exams oe JOIN exam_orders o ON o.id = oe.order_id
+WHERE o.user_id = $1 AND o.status = 'paid'
+`
+
+func (q *Queries) OwnedExamIDs(ctx context.Context, userID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, ownedExamIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var exam_id int64
+		if err := rows.Scan(&exam_id); err != nil {
+			return nil, err
+		}
+		items = append(items, exam_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ownsExam = `-- name: OwnsExam :one

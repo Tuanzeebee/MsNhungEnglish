@@ -28,6 +28,7 @@ import (
 	"msnhung/api/internal/httpx"
 	"msnhung/api/internal/importer"
 	"msnhung/api/internal/lead"
+	"msnhung/api/internal/shop"
 	"msnhung/api/internal/showcase"
 	"msnhung/api/internal/storage"
 	"msnhung/api/internal/store"
@@ -46,6 +47,7 @@ type App struct {
 	Attempts *attempt.Service
 	Vocab    *vocab.Service
 	Classes  *class.Service
+	Shop     *shop.Service
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *App {
@@ -63,6 +65,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *App {
 		Attempts: attempt.NewService(pool, exams),
 		Vocab:    words,
 		Classes:  class.NewService(pool, words),
+		Shop:     shop.NewService(pool, cfg.SePay),
 	}
 }
 
@@ -79,6 +82,7 @@ func (a *App) Router() (http.Handler, error) {
 	attemptH := attempt.NewHandler(a.Attempts)
 	importH := importer.NewHandler(importer.NewService(a.Pool, a.Exams, uploads, a.Config.AIEnabled), a.Exams)
 	classH := class.NewHandler(a.Classes)
+	shopH := shop.NewHandler(a.Shop)
 	leadH := lead.NewHandler(store.New(a.Pool), a.Config.SMTP)
 	showcaseH := showcase.NewHandler(store.New(a.Pool), uploads)
 	staff := auth.Require(user.RoleTeacher, user.RoleAdmin)
@@ -108,9 +112,8 @@ func (a *App) Router() (http.Handler, error) {
 			return perAccount.RespondOnLimit(w, r, ip+" "+email)
 		}
 		// Against guessing class codes.
-		codeLimit := httprate.LimitBy(30, time.Minute, func(r *http.Request) (string, error) {
-			return strconv.FormatInt(principal.From(r.Context()).UserID, 10), nil
-		}, httprate.WithLimitHandler(tooMany))
+		codeLimit := httprate.LimitBy(30, time.Minute, byUser, httprate.WithLimitHandler(tooMany))
+		orderLimit := httprate.LimitBy(10, time.Minute, byUser, httprate.WithLimitHandler(tooMany))
 		leadLimit := httprate.LimitBy(5, time.Minute, clientIP, httprate.WithLimitHandler(tooMany))
 		r.With(authLimit).Post("/auth/register", authH.Register)
 		r.With(authLimit).Post("/auth/login", authH.Login)
@@ -121,6 +124,7 @@ func (a *App) Router() (http.Handler, error) {
 		r.Get("/exams/{id}", examH.GetPublic)
 		r.Get("/vocab-sets", a.Vocab.ListSets)
 		r.Get("/showcase", showcaseH.List)
+		r.Get("/shop", shopH.Window)
 		r.With(leadLimit).Post("/leads", leadH.Create)
 
 		r.Group(func(r chi.Router) {
@@ -139,6 +143,11 @@ func (a *App) Router() (http.Handler, error) {
 			r.Post("/exams/{id}/attempts", attemptH.Start)
 			r.Post("/attempts/{id}/submit", attemptH.Submit)
 			r.Get("/attempts/{id}", attemptH.Get)
+			r.Post("/shop/quote", shopH.Quote)
+			r.With(orderLimit).Post("/orders", shopH.Checkout)
+			r.Get("/orders/{code}", shopH.Order)
+			r.Get("/me/orders", shopH.Orders)
+			r.Get("/me/purchases", shopH.Purchases)
 		})
 
 		r.Group(func(r chi.Router) {
@@ -218,6 +227,11 @@ func Migrator(pool *pgxpool.Pool) (*goose.Provider, error) {
 		return nil, err
 	}
 	return goose.NewProvider(goose.DialectPostgres, stdlib.OpenDBFromPool(pool), fsys)
+}
+
+// byUser keys rate limits by the signed-in caller.
+func byUser(r *http.Request) (string, error) {
+	return strconv.FormatInt(principal.From(r.Context()).UserID, 10), nil
 }
 
 func tooMany(w http.ResponseWriter, _ *http.Request) {

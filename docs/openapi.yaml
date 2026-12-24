@@ -23,6 +23,8 @@ tags:
   - name: vocab
   - name: showcase
     description: Nội dung giới thiệu ở trang chủ (chương trình học, giáo viên, thành tích học viên)
+  - name: shop
+    description: Bán đề chọn lọc (VietQR + SePay)
   - name: leads
   - name: uploads
   - name: imports
@@ -544,6 +546,104 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/shop:
+    get:
+      tags: [shop]
+      operationId: getShop
+      summary: Cửa hàng đề chọn lọc (công khai, không có nội dung đề)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopWindow' }
+
+  /v1/shop/quote:
+    post:
+      tags: [shop]
+      operationId: quoteCart
+      summary: Tính tiền giỏ hàng
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Cart' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/orders:
+    post:
+      tags: [shop]
+      operationId: createOrder
+      summary: Tạo đơn (cùng giỏ thì trả lại đơn đang chờ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Cart' }
+      responses:
+        '201':
+          description: Đơn hàng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Chưa cấu hình thanh toán (`payment_unavailable`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/orders/{code}:
+    parameters: [{ $ref: '#/components/parameters/OrderCode' }]
+    get:
+      tags: [shop]
+      operationId: getOrder
+      summary: Một đơn của tôi (trang thanh toán hỏi trạng thái ở đây)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/me/orders:
+    get:
+      tags: [shop]
+      operationId: listMyOrders
+      summary: Đơn hàng của tôi
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/purchases:
+    get:
+      tags: [shop]
+      operationId: listMyPurchases
+      summary: Đề đã mua
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Purchase' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
 
   /v1/imports:
     get:
@@ -1269,6 +1369,11 @@ components:
       name: access_token
 
   parameters:
+    OrderCode:
+      name: code
+      in: path
+      required: true
+      schema: { type: string }
     ID:
       name: id
       in: path
@@ -2069,6 +2174,122 @@ components:
           type: array
           description: Email chưa có tài khoản học sinh
           items: { type: string }
+    Cart:
+      type: object
+      additionalProperties: false
+      properties:
+        exam_ids: { type: array, items: { type: integer, format: int64 } }
+        bundle_ids: { type: array, items: { type: integer, format: int64 } }
+        coupon: { type: string }
+    ShopExam:
+      type: object
+      required:
+        [id, title, skill, level, minutes, cover, question_count, has_pdf, price_vnd, sale_blurb]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer }
+        cover: { $ref: '#/components/schemas/Cover' }
+        question_count: { type: integer }
+        has_pdf: { type: boolean }
+        price_vnd: { type: integer, format: int64 }
+        sale_blurb: { type: string }
+    ShopWindow:
+      type: object
+      required: [enabled, exams]
+      properties:
+        enabled: { type: boolean, description: 'Đã cấu hình thanh toán' }
+        exams: { type: array, items: { $ref: '#/components/schemas/ShopExam' } }
+    Purchase:
+      type: object
+      required: [id, title, skill, level, minutes, cover, question_count, has_pdf, has_audio]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer }
+        cover: { $ref: '#/components/schemas/Cover' }
+        question_count: { type: integer }
+        has_pdf: { type: boolean }
+        has_audio: { type: boolean }
+    OrderLine:
+      type: object
+      required: [kind, id, title, price_vnd]
+      properties:
+        kind: { type: string, enum: [exam, bundle] }
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        price_vnd: { type: integer, format: int64 }
+    DroppedItem:
+      type: object
+      required: [kind, id, reason]
+      properties:
+        kind: { type: string, enum: [exam, bundle] }
+        id: { type: integer, format: int64 }
+        reason: { type: string }
+    ExamRef:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+    Quote:
+      type: object
+      required: [lines, dropped, subtotal_vnd, discount_vnd, total_vnd]
+      properties:
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        dropped: { type: array, items: { $ref: '#/components/schemas/DroppedItem' } }
+        subtotal_vnd: { type: integer, format: int64 }
+        discount_vnd: { type: integer, format: int64 }
+        total_vnd: { type: integer, format: int64 }
+    Payment:
+      type: object
+      required: [qr_url, bank, account, account_name, amount_vnd, content]
+      properties:
+        qr_url: { type: string }
+        bank: { type: string }
+        account: { type: string }
+        account_name: { type: string }
+        amount_vnd: { type: integer, format: int64 }
+        content: { type: string, description: 'Nội dung chuyển khoản, phải giữ nguyên' }
+    OrderStatus: { type: string, enum: [pending, paid, refunded] }
+    Order:
+      type: object
+      required:
+        [
+          code,
+          status,
+          expired,
+          subtotal_vnd,
+          discount_vnd,
+          total_vnd,
+          lines,
+          exams,
+          created_at,
+          expires_at,
+          paid_at,
+          payment,
+        ]
+      properties:
+        code: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        expired: { type: boolean }
+        subtotal_vnd: { type: integer, format: int64 }
+        discount_vnd: { type: integer, format: int64 }
+        total_vnd: { type: integer, format: int64 }
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        exams: { type: array, items: { $ref: '#/components/schemas/ExamRef' } }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        paid_at: { type: [string, 'null'], format: date-time }
+        payment:
+          {
+            oneOf: [{ $ref: '#/components/schemas/Payment' }, { type: 'null' }],
+            description: 'Chỉ có khi đơn đang chờ tiền',
+          }
     ShowcaseKind:
       type: string
       enum: [program, teacher, student]

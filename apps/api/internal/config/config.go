@@ -20,6 +20,7 @@ type Config struct {
 	CookieSecure bool
 	S3           S3
 	SMTP         SMTP
+	SePay        SePay
 	Seed         Seed
 	// AIEnabled: OPENAI_API_KEY is set. Only the ocr-worker calls the model; the API just refuses imports
 	// and hides the AI buttons without it.
@@ -35,6 +36,18 @@ type S3 struct {
 	PrivateBucket string
 	UseSSL        bool
 }
+
+// SePay reports transfers into the center's bank account (docs/thanh-toan-sepay.md).
+type SePay struct {
+	Secret  string // signs the webhook
+	Account string // the account (or virtual account) students pay into
+	Bank    string // VietQR name or code of the bank: MBBank, VCB…
+	// AccountName is shown next to the QR. ContentPrefix is the TKP code some virtual accounts need in the transfer text.
+	AccountName, ContentPrefix string
+}
+
+// Enabled: exams can be sold. Without the secret no payment could be confirmed.
+func (s SePay) Enabled() bool { return s.Secret != "" && s.Account != "" && s.Bank != "" }
 
 type SMTP struct {
 	Host, Port, From, LeadNotifyTo string
@@ -72,6 +85,13 @@ func Load() (Config, error) {
 			Port:         env("SMTP_PORT", "1025"),
 			From:         env("MAIL_FROM", "no-reply@msnhungenglish.vn"),
 			LeadNotifyTo: os.Getenv("LEAD_NOTIFY_EMAIL"),
+		},
+		SePay: SePay{
+			Secret:        env("SEPAY_WEBHOOK_SECRET", ""),
+			Account:       env("SEPAY_ACCOUNT", ""),
+			Bank:          env("SEPAY_BANK", ""),
+			AccountName:   env("SEPAY_ACCOUNT_NAME", ""),
+			ContentPrefix: env("SEPAY_CONTENT_PREFIX", ""),
 		},
 		Seed: Seed{
 			TeacherEmail:    env("SEED_TEACHER_EMAIL", "co.nhung@example.com"),

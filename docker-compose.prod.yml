@@ -39,6 +39,12 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       MAIL_FROM: ${MAIL_FROM:-no-reply@msnhungenglish.vn}
       LEAD_NOTIFY_EMAIL: ${LEAD_NOTIFY_EMAIL:-}
+      # Selling exams (docs/thanh-toan-sepay.md). Left empty, the site runs with the buy button off.
+      SEPAY_WEBHOOK_SECRET: ${SEPAY_WEBHOOK_SECRET:-}
+      SEPAY_ACCOUNT: ${SEPAY_ACCOUNT:-}
+      SEPAY_BANK: ${SEPAY_BANK:-}
+      SEPAY_ACCOUNT_NAME: ${SEPAY_ACCOUNT_NAME:-}
+      SEPAY_CONTENT_PREFIX: ${SEPAY_CONTENT_PREFIX:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-} # only checked for presence: turns book importing on
     depends_on:
       postgres:
