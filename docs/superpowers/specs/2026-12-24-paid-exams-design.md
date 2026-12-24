@@ -1,6 +1,6 @@
 # Thiết kế: Bán đề chọn lọc (VietQR + SePay)
 
-Ngày: 2026-12-24 · Trạng thái: chờ duyệt · Chỉ làm web (app điện thoại để sau)
+Ngày: 2026-12-24 · Trạng thái: đã duyệt · Chỉ làm web (app điện thoại để sau)
 
 ## 1. Mục tiêu
 
@@ -91,12 +91,13 @@ Một hàm duy nhất quyết định: giáo viên/admin, **hoặc** đã mua, *
 4. Trong **một** DB transaction: ghi giao dịch (trùng id thì dừng, trả thành công), khóa dòng đơn, so tiền, mở đơn.
 5. Tìm đơn theo `code`; nếu trống thì tìm mã trong `content`, không phân biệt hoa thường.
 
-| Tình huống                                                  | Xử lý                    |
-| ----------------------------------------------------------- | ------------------------ |
-| Đúng mã, đúng số tiền, đơn `pending` (kể cả quá hạn)        | Mở đề                    |
-| Thiếu tiền, thừa tiền, không có mã, đơn đã trả hoặc đã hoàn | Lưu, đưa vào "Cần xử lý" |
-| Sai chữ ký                                                  | 401, không lưu           |
-| Lỗi DB                                                      | 5xx để SePay gửi lại     |
+| Tình huống                                                  | Xử lý                                |
+| ----------------------------------------------------------- | ------------------------------------ |
+| Đúng mã, đúng số tiền, đơn `pending` (kể cả quá hạn)        | Mở đề                                |
+| Đúng tiền nhưng mọi đề trong đơn đã sở hữu qua đơn khác     | Lưu, đưa vào "Cần xử lý" để hoàn lại |
+| Thiếu tiền, thừa tiền, không có mã, đơn đã trả hoặc đã hoàn | Lưu, đưa vào "Cần xử lý"             |
+| Sai chữ ký                                                  | 401, không lưu                       |
+| Lỗi DB                                                      | 5xx để SePay gửi lại                 |
 
 Các trường hợp đã lưu đều trả 200 và `{"success": true}`. Email biên nhận gửi sau khi transaction xong; gửi lỗi thì chỉ ghi log, đề vẫn mở.
 
@@ -126,7 +127,7 @@ Cả hai bắt buộc nhập ghi chú, có hộp thoại xác nhận và lưu l�
 Trong SePay: chọn HMAC-SHA256; bật gửi lại khi không nhận 2xx; mã thanh toán có tiền tố `MN`, hậu tố đúng 8 ký tự, kiểu số và chữ. Một số
 ngân hàng (BIDV, KienLongBank, MSB, OCB…) có thể bắt buộc dùng tài khoản ảo. Thử trước bằng Test mode của SePay.
 
-`docker-compose.prod.yml` cũng cần các biến này. **Chưa sửa file này khi chưa được đồng ý.**
+`docker-compose.prod.yml` cũng cần các biến này. Người dùng đã đồng ý cho sửa (2026-12-24): chỉ thêm tên biến, không ghi khóa thật.
 
 ## 12. Kiểm thử
 
