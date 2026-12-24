@@ -28,6 +28,36 @@ type AttemptAnswer struct {
 	IsCorrect  bool
 }
 
+type BankTransaction struct {
+	ID         int64
+	SepayID    int64
+	AmountVnd  int64
+	Content    string
+	Account    string
+	Reference  string
+	BankTime   string
+	OrderID    *int64
+	Status     string
+	Reason     string
+	ResolvedBy *int64
+	Note       string
+	ReceivedAt time.Time
+}
+
+type Bundle struct {
+	ID        int64
+	Title     string
+	Blurb     string
+	PriceVnd  int64
+	Active    bool
+	CreatedAt time.Time
+}
+
+type BundleExam struct {
+	BundleID int64
+	ExamID   int64
+}
+
 type Class struct {
 	ID         int64
 	Name       string
@@ -75,6 +105,17 @@ type ClassSlot struct {
 	EndTime   string
 }
 
+type Coupon struct {
+	ID        int64
+	Code      string
+	Percent   *int32
+	AmountVnd *int64
+	ExpiresAt *time.Time
+	MaxUses   *int32
+	Active    bool
+	CreatedAt time.Time
+}
+
 type Course struct {
 	ID        int64
 	Slug      string
@@ -99,6 +140,40 @@ type Exam struct {
 	DeletedAt  *time.Time
 	Visibility string
 	AudioUrl   *string
+	PriceVnd   int64
+	SaleBlurb  string
+	PdfUrl     *string
+}
+
+type ExamOrder struct {
+	ID          int64
+	Code        string
+	UserID      int64
+	SubtotalVnd int64
+	DiscountVnd int64
+	TotalVnd    int64
+	CouponID    *int64
+	Status      string
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	PaidAt      *time.Time
+	RefundedAt  *time.Time
+	ConfirmedBy *int64
+	Note        string
+}
+
+type ExamOrderExam struct {
+	OrderID int64
+	ExamID  int64
+}
+
+type ExamOrderLine struct {
+	OrderID  int64
+	Position int32
+	ExamID   *int64
+	BundleID *int64
+	Title    string
+	PriceVnd int64
 }
 
 type ExamSection struct {

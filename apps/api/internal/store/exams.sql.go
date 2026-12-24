@@ -11,8 +11,9 @@ import (
 )
 
 const createExam = `-- name: CreateExam :one
-INSERT INTO exams (title, skill, level, minutes, cover, published, is_sample, created_by, visibility, audio_url)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO exams (title, skill, level, minutes, cover, published, is_sample, created_by, visibility, audio_url,
+                   price_vnd, sale_blurb, pdf_url)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING id
 `
 
@@ -27,6 +28,9 @@ type CreateExamParams struct {
 	CreatedBy  *int64
 	Visibility string
 	AudioUrl   *string
+	PriceVnd   int64
+	SaleBlurb  string
+	PdfUrl     *string
 }
 
 func (q *Queries) CreateExam(ctx context.Context, arg CreateExamParams) (int64, error) {
@@ -41,6 +45,9 @@ func (q *Queries) CreateExam(ctx context.Context, arg CreateExamParams) (int64, 
 		arg.CreatedBy,
 		arg.Visibility,
 		arg.AudioUrl,
+		arg.PriceVnd,
+		arg.SaleBlurb,
+		arg.PdfUrl,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -144,7 +151,7 @@ func (q *Queries) DeleteExamSections(ctx context.Context, examID int64) error {
 
 const getExam = `-- name: GetExam :one
 SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover, e.published, e.is_sample, e.created_at,
-       e.visibility, e.audio_url,
+       e.visibility, e.audio_url, e.price_vnd, e.sale_blurb, e.pdf_url,
        (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count,
        (SELECT count(*) FROM attempts a WHERE a.exam_id = e.id AND a.submitted_at IS NOT NULL)::int AS attempt_count
 FROM exams e
@@ -163,6 +170,9 @@ type GetExamRow struct {
 	CreatedAt     time.Time
 	Visibility    string
 	AudioUrl      *string
+	PriceVnd      int64
+	SaleBlurb     string
+	PdfUrl        *string
 	QuestionCount int32
 	AttemptCount  int32
 }
@@ -182,6 +192,9 @@ func (q *Queries) GetExam(ctx context.Context, id int64) (GetExamRow, error) {
 		&i.CreatedAt,
 		&i.Visibility,
 		&i.AudioUrl,
+		&i.PriceVnd,
+		&i.SaleBlurb,
+		&i.PdfUrl,
 		&i.QuestionCount,
 		&i.AttemptCount,
 	)
@@ -190,12 +203,13 @@ func (q *Queries) GetExam(ctx context.Context, id int64) (GetExamRow, error) {
 
 const listExams = `-- name: ListExams :many
 SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover, e.published, e.is_sample, e.created_at,
-       e.visibility, e.audio_url,
+       e.visibility, e.audio_url, e.price_vnd, e.sale_blurb, e.pdf_url,
        (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count,
        (SELECT count(*) FROM attempts a WHERE a.exam_id = e.id AND a.submitted_at IS NOT NULL)::int AS attempt_count
 FROM exams e
 WHERE e.deleted_at IS NULL AND (e.published OR $1::boolean)
   AND (e.visibility = 'public' OR $2::boolean)
+  AND (e.price_vnd = 0 OR $1::boolean) -- paid exams are listed by /v1/shop
 ORDER BY e.created_at DESC, e.id DESC
 `
 
@@ -216,6 +230,9 @@ type ListExamsRow struct {
 	CreatedAt     time.Time
 	Visibility    string
 	AudioUrl      *string
+	PriceVnd      int64
+	SaleBlurb     string
+	PdfUrl        *string
 	QuestionCount int32
 	AttemptCount  int32
 }
@@ -241,6 +258,9 @@ func (q *Queries) ListExams(ctx context.Context, arg ListExamsParams) ([]ListExa
 			&i.CreatedAt,
 			&i.Visibility,
 			&i.AudioUrl,
+			&i.PriceVnd,
+			&i.SaleBlurb,
+			&i.PdfUrl,
 			&i.QuestionCount,
 			&i.AttemptCount,
 		); err != nil {
@@ -394,7 +414,7 @@ func (q *Queries) SoftDeleteExam(ctx context.Context, id int64) (int64, error) {
 const updateExam = `-- name: UpdateExam :execrows
 UPDATE exams
 SET title = $2, skill = $3, level = $4, minutes = $5, cover = $6, published = $7, visibility = $8, audio_url = $9,
-    updated_at = now()
+    price_vnd = $10, sale_blurb = $11, pdf_url = $12, updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
 `
 
@@ -408,6 +428,9 @@ type UpdateExamParams struct {
 	Published  bool
 	Visibility string
 	AudioUrl   *string
+	PriceVnd   int64
+	SaleBlurb  string
+	PdfUrl     *string
 }
 
 func (q *Queries) UpdateExam(ctx context.Context, arg UpdateExamParams) (int64, error) {
@@ -421,6 +444,9 @@ func (q *Queries) UpdateExam(ctx context.Context, arg UpdateExamParams) (int64, 
 		arg.Published,
 		arg.Visibility,
 		arg.AudioUrl,
+		arg.PriceVnd,
+		arg.SaleBlurb,
+		arg.PdfUrl,
 	)
 	if err != nil {
 		return 0, err

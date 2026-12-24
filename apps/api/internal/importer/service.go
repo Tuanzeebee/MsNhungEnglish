@@ -289,6 +289,10 @@ func (s *Service) Publish(ctx context.Context, id, userID int64) (int64, error) 
 	examID, err := s.exams.Create(ctx, in, &userID, false)
 	if err != nil {
 		_ = s.q.UnclaimPublish(context.WithoutCancel(ctx), id)
+		var invalid exam.InvalidError
+		if errors.As(err, &invalid) {
+			return 0, ValidationErrors(invalid)
+		}
 		return 0, err
 	}
 	return examID, s.q.SetPublishedExam(ctx, store.SetPublishedExamParams{ID: id, ExamID: &examID})

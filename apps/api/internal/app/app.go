@@ -73,6 +73,7 @@ func (a *App) Router() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	a.Exams.Files = uploads
 	authH := auth.NewHandler(a.Auth, a.Config.CookieSecure)
 	examH := exam.NewHandler(a.Exams)
 	attemptH := attempt.NewHandler(a.Attempts)

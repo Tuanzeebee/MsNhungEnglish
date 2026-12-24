@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"msnhung/api/internal/auth/principal"
 	"msnhung/api/internal/exam"
 	"msnhung/api/internal/store"
 )
@@ -60,6 +61,7 @@ type Summary struct {
 // Result is a submitted attempt with the full review (answers + explanations).
 type Result struct {
 	Summary
+	Locked       bool            `json:"locked"`         // now for sale and not bought: the score only
 	StudentName  *string         `json:"student_name"`   // set when staff read a student's result
 	ExamAudioURL *string         `json:"exam_audio_url"` // the exam's whole audio, for replaying parts
 	Mode         string          `json:"mode"`
@@ -134,12 +136,16 @@ func NewService(pool *pgxpool.Pool, exams *exam.Service) *Service {
 }
 
 // Start records a new attempt; the deadline is computed by the database clock.
-func (s *Service) Start(ctx context.Context, userID, examID int64, opt StartOptions) (Attempt, error) {
+func (s *Service) Start(ctx context.Context, p principal.Principal, examID int64, opt StartOptions) (Attempt, error) {
 	e, err := s.exams.Get(ctx, examID)
 	if err != nil {
 		return Attempt{}, err
 	}
-	if !e.Published {
+	allowed, err := s.exams.CanView(ctx, e.Summary, p)
+	if err != nil {
+		return Attempt{}, err
+	}
+	if !allowed {
 		return Attempt{}, exam.ErrNotFound
 	}
 	minutes := e.Minutes
@@ -160,7 +166,7 @@ func (s *Service) Start(ctx context.Context, userID, examID int64, opt StartOpti
 		return Attempt{}, ErrBadMode
 	}
 	a, err := s.q.CreateAttempt(ctx, store.CreateAttemptParams{
-		UserID: userID, ExamID: examID, Minutes: minutes, Mode: opt.Mode, Parts: opt.Parts,
+		UserID: p.UserID, ExamID: examID, Minutes: minutes, Mode: opt.Mode, Parts: opt.Parts,
 	})
 	if err != nil {
 		return Attempt{}, err
@@ -169,8 +175,8 @@ func (s *Service) Start(ctx context.Context, userID, examID int64, opt StartOpti
 }
 
 // Submit grades an attempt. Only the owner may submit, once, before deadline + Grace.
-func (s *Service) Submit(ctx context.Context, userID, attemptID int64, answers []Answer) (Result, error) {
-	a, err := s.owned(ctx, userID, attemptID)
+func (s *Service) Submit(ctx context.Context, p principal.Principal, attemptID int64, answers []Answer) (Result, error) {
+	a, err := s.owned(ctx, p.UserID, attemptID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -220,13 +226,13 @@ func (s *Service) Submit(ctx context.Context, userID, attemptID int64, answers [
 	if err != nil {
 		return Result{}, err
 	}
-	return s.Result(ctx, userID, attemptID, false)
+	return s.Result(ctx, p, attemptID)
 }
 
 // Result returns the review of a submitted attempt. Students read their own, staff read anyone's.
-func (s *Service) Result(ctx context.Context, viewerID, attemptID int64, staff bool) (Result, error) {
+func (s *Service) Result(ctx context.Context, p principal.Principal, attemptID int64) (Result, error) {
 	a, err := s.q.GetAttempt(ctx, attemptID)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && a.UserID != viewerID && !staff) {
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && a.UserID != p.UserID && !p.IsStaff()) {
 		return Result{}, ErrNotFound // don't reveal other users' attempts
 	}
 	if err != nil {
@@ -241,6 +247,16 @@ func (s *Service) Result(ctx context.Context, viewerID, attemptID int64, staff b
 	} else if err != nil {
 		return Result{}, err
 	}
+	locked := false
+	if full.PriceVND > 0 {
+		allowed, err := s.exams.CanView(ctx, full.Summary, p)
+		if err != nil {
+			return Result{}, err
+		}
+		if locked = !allowed; locked {
+			full = exam.FullExam{}
+		}
+	}
 	rows, err := s.q.ListAttemptAnswers(ctx, a.ID)
 	if err != nil {
 		return Result{}, err
@@ -253,9 +269,9 @@ func (s *Service) Result(ctx context.Context, viewerID, attemptID int64, staff b
 	res := Result{
 		Summary: summary(a.ID, a.ExamID, a.ExamTitle, a.Correct, a.Total, a.StartedAt, *a.SubmittedAt),
 		Mode:    a.Mode, Parts: a.Parts, PartScores: []PartScore{}, Sections: []ReviewSection{},
-		ExamAudioURL: full.AudioURL,
+		ExamAudioURL: full.AudioURL, Locked: locked,
 	}
-	if a.UserID != viewerID {
+	if a.UserID != p.UserID {
 		res.StudentName = &a.StudentName
 	}
 	scores := map[int16]*PartScore{}

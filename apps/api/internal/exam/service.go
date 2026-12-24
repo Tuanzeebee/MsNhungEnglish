@@ -12,11 +12,16 @@ import (
 	"msnhung/api/internal/store"
 )
 
-var ErrNotFound = errors.New("exam not found")
+var (
+	ErrNotFound = errors.New("exam not found")
+	// ErrSold: someone bought the exam (or is paying for it), so it must stay.
+	ErrSold = errors.New("exam has buyers")
+)
 
 type Service struct {
-	pool *pgxpool.Pool
-	q    *store.Queries
+	pool  *pgxpool.Pool
+	q     *store.Queries
+	Files Files // nil on the command line: no paid exams there
 }
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }
@@ -34,7 +39,11 @@ func (s *Service) List(ctx context.Context, includeUnpublished, signedIn bool) (
 			ID: r.ID, Title: r.Title, Skill: r.Skill, Level: r.Level, Minutes: r.Minutes, Cover: r.Cover,
 			Published: r.Published, IsSample: r.IsSample, Visibility: r.Visibility, AudioURL: r.AudioUrl,
 			QuestionCount: r.QuestionCount, AttemptCount: r.AttemptCount, CreatedAt: r.CreatedAt,
+			PriceVND: r.PriceVnd, SaleBlurb: r.SaleBlurb, HasPDF: r.PdfUrl != nil,
 		})
+		if !includeUnpublished { // a listing is not where students get files from
+			out[len(out)-1].AudioURL = nil
+		}
 	}
 	return out, nil
 }
@@ -81,7 +90,9 @@ func (s *Service) Get(ctx context.Context, id int64) (FullExam, error) {
 			ID: e.ID, Title: e.Title, Skill: e.Skill, Level: e.Level, Minutes: e.Minutes, Cover: e.Cover,
 			Published: e.Published, IsSample: e.IsSample, Visibility: e.Visibility, AudioURL: e.AudioUrl,
 			QuestionCount: e.QuestionCount, AttemptCount: e.AttemptCount, CreatedAt: e.CreatedAt,
+			PriceVND: e.PriceVnd, SaleBlurb: e.SaleBlurb, HasPDF: e.PdfUrl != nil,
 		},
+		PDFURL:   e.PdfUrl,
 		Sections: make([]FullSection, 0, len(sections)),
 	}
 	for _, sec := range sections {
@@ -94,11 +105,14 @@ func (s *Service) Get(ctx context.Context, id int64) (FullExam, error) {
 			Media: Media{Part: sec.Part, ImageURLs: sec.ImageUrls, AudioStartMs: sec.AudioStartMs, AudioEndMs: sec.AudioEndMs},
 		})
 	}
-	return full, nil
+	return full, s.signFiles(ctx, &full)
 }
 
 // Create stores a validated exam. createdBy is nil for seed/CLI imports.
 func (s *Service) Create(ctx context.Context, in Input, createdBy *int64, sample bool) (int64, error) {
+	if err := s.prepareFiles(ctx, &in, nil); err != nil {
+		return 0, err
+	}
 	var id int64
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -106,6 +120,7 @@ func (s *Service) Create(ctx context.Context, in Input, createdBy *int64, sample
 		id, err = q.CreateExam(ctx, store.CreateExamParams{
 			Title: in.Title, Skill: in.Skill, Level: in.Level, Minutes: in.Minutes, Cover: in.Cover,
 			Published: published(in), IsSample: sample, CreatedBy: createdBy, Visibility: in.Visibility, AudioUrl: in.AudioURL,
+			PriceVnd: deref(in.PriceVND), SaleBlurb: in.SaleBlurb, PdfUrl: in.PDFURL,
 		})
 		if err != nil {
 			return err
@@ -117,11 +132,25 @@ func (s *Service) Create(ctx context.Context, in Input, createdBy *int64, sample
 
 // Update replaces an exam's fields and all of its content.
 func (s *Service) Update(ctx context.Context, id int64, in Input) error {
+	cur, err := s.q.GetExam(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if in.PriceVND == nil {
+		in.PriceVND, in.SaleBlurb, in.PDFURL = &cur.PriceVnd, cur.SaleBlurb, cur.PdfUrl
+	}
+	if err := s.prepareFiles(ctx, &in, cur.PdfUrl); err != nil { // copies files, so before the transaction
+		return err
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		n, err := q.UpdateExam(ctx, store.UpdateExamParams{
 			ID: id, Title: in.Title, Skill: in.Skill, Level: in.Level, Minutes: in.Minutes, Cover: in.Cover, Published: published(in),
 			Visibility: in.Visibility, AudioUrl: in.AudioURL,
+			PriceVnd: *in.PriceVND, SaleBlurb: in.SaleBlurb, PdfUrl: in.PDFURL,
 		})
 		if err != nil {
 			return err
@@ -139,6 +168,13 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) error {
 }
 
 func (s *Service) Delete(ctx context.Context, id int64) error {
+	sold, err := s.q.ExamHasBuyers(ctx, id)
+	if err != nil {
+		return err
+	}
+	if sold {
+		return ErrSold
+	}
 	n, err := s.q.SoftDeleteExam(ctx, id)
 	if err != nil {
 		return err
@@ -188,6 +224,13 @@ func insertContent(ctx context.Context, q *store.Queries, examID int64, in Input
 		}
 	}
 	return nil
+}
+
+func deref(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
 }
 
 func published(in Input) bool { return in.Published == nil || *in.Published }

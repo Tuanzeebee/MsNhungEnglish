@@ -36,6 +36,9 @@ type Summary struct {
 	AudioURL      *string   `json:"audio_url"` // whole-test audio (TOEIC "exam" mode)
 	QuestionCount int32     `json:"question_count"`
 	AttemptCount  int32     `json:"attempt_count"`
+	PriceVND      int64     `json:"price_vnd"` // 0: free
+	SaleBlurb     string    `json:"sale_blurb"`
+	HasPDF        bool      `json:"has_pdf"`
 	CreatedAt     time.Time `json:"created_at"`
 }
 
@@ -80,6 +83,7 @@ type PublicOption struct {
 
 type FullExam struct {
 	Summary
+	PDFURL   *string       `json:"pdf_url"` // plain private link: staff only, never in PublicExam
 	Sections []FullSection `json:"sections"`
 }
 
@@ -135,15 +139,19 @@ func (f FullExam) Public() PublicExam {
 // ---- Write model. ----
 
 type Input struct {
-	Title      string         `json:"title"`
-	Skill      string         `json:"skill"`
-	Level      string         `json:"level"`
-	Minutes    int32          `json:"minutes"`
-	Cover      string         `json:"cover"`
-	Visibility string         `json:"visibility"`
-	AudioURL   *string        `json:"audio_url,omitempty"`
-	Published  *bool          `json:"published,omitempty"`
-	Sections   []SectionInput `json:"sections"`
+	Title      string  `json:"title"`
+	Skill      string  `json:"skill"`
+	Level      string  `json:"level"`
+	Minutes    int32   `json:"minutes"`
+	Cover      string  `json:"cover"`
+	Visibility string  `json:"visibility"`
+	AudioURL   *string `json:"audio_url,omitempty"`
+	Published  *bool   `json:"published,omitempty"`
+	// PriceVND nil (a client that does not know about sales) keeps all three sale fields on update.
+	PriceVND  *int64         `json:"price_vnd,omitempty"`
+	SaleBlurb string         `json:"sale_blurb,omitempty"`
+	PDFURL    *string        `json:"pdf_url,omitempty"`
+	Sections  []SectionInput `json:"sections"`
 }
 
 type SectionInput struct {
@@ -180,6 +188,8 @@ func (in *Input) Normalize() {
 		in.Visibility = "public"
 	}
 	in.AudioURL = trimPtr(in.AudioURL)
+	in.PDFURL = trimPtr(in.PDFURL)
+	in.SaleBlurb = strings.TrimSpace(in.SaleBlurb)
 	for si := range in.Sections {
 		s := &in.Sections[si]
 		s.Passage = trimPtr(s.Passage)
@@ -219,6 +229,12 @@ func (in Input) Validate() map[string]string {
 	}
 	if in.AudioURL != nil && !isHTTP(*in.AudioURL) {
 		errs["audio_url"] = "Đường dẫn audio phải bắt đầu bằng http:// hoặc https://."
+	}
+	if p := in.PriceVND; p != nil && *p != 0 && (*p < MinPrice || *p > MaxPrice) {
+		errs["price_vnd"] = "Giá bán từ 10.000đ đến 100.000.000đ, hoặc để 0 nếu miễn phí."
+	}
+	if utf8.RuneCountInString(in.SaleBlurb) > maxBlurb {
+		errs["sale_blurb"] = "Mô tả đề bán tối đa 500 ký tự."
 	}
 	numbered := in.numbered()
 	seen := map[int32]bool{}

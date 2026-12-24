@@ -1061,6 +1061,14 @@ export interface components {
         ExamSummary: {
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description Giá bán (đồng), 0 = miễn phí
+             */
+            price_vnd: number;
+            sale_blurb: string;
+            /** @description Có file PDF để tải */
+            has_pdf: boolean;
             title: string;
             skill: components["schemas"]["Skill"];
             level: components["schemas"]["Level"];
@@ -1070,7 +1078,7 @@ export interface components {
             /** @description Đề mẫu (dữ liệu mẫu, không phải đề thật) */
             is_sample: boolean;
             visibility: components["schemas"]["Visibility"];
-            /** @description Audio nguyên bài (đề TOEIC, chế độ Thi thật) */
+            /** @description Audio nguyên bài (đề TOEIC, chế độ Thi thật). Trong danh sách đề, chỉ giáo viên thấy. */
             audio_url: string | null;
             question_count: number;
             /** @description Số lượt đã nộp bài (số thật từ database) */
@@ -1103,6 +1111,8 @@ export interface components {
             content: string;
         };
         FullExam: components["schemas"]["ExamSummary"] & {
+            /** @description Link gốc trong kho riêng (không mở trực tiếp được) */
+            pdf_url: string | null;
             sections: components["schemas"]["FullSection"][];
         };
         FullSection: components["schemas"]["SectionMedia"] & {
@@ -1139,6 +1149,14 @@ export interface components {
             audio_url?: string | null;
             /** @default true */
             published: boolean;
+            /**
+             * Format: int64
+             * @description 0 = miễn phí, còn lại từ 10000. Client cũ không gửi thì giữ nguyên giá, mô tả và PDF.
+             */
+            price_vnd: number;
+            sale_blurb?: string;
+            /** @description PDF tải lên qua /v1/uploads/presign với private = true */
+            pdf_url?: string | null;
             sections: components["schemas"]["SectionInput"][];
         };
         SectionInput: {
@@ -1228,6 +1246,8 @@ export interface components {
             duration_seconds: number;
         };
         AttemptResult: components["schemas"]["AttemptSummary"] & {
+            /** @description Đề nay là đề bán và chưa mua: chỉ còn điểm */
+            locked: boolean;
             /** @description Tên học viên khi giáo viên xem bài; null khi là bài của chính mình */
             student_name: string | null;
             /** @description Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms) */
@@ -2202,6 +2222,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getExamFull: {

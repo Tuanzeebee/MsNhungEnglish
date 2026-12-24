@@ -23,7 +23,7 @@ func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !httpx.Decode(w, r, &opt) { // the body is optional: none means "exam" mode
 		return
 	}
-	a, err := h.svc.Start(r.Context(), principal.From(r.Context()).UserID, examID, opt)
+	a, err := h.svc.Start(r.Context(), principal.From(r.Context()), examID, opt)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -45,7 +45,7 @@ func (h *Handler) Submit(w http.ResponseWriter, r *http.Request) {
 	if !httpx.Decode(w, r, &req) {
 		return
 	}
-	res, err := h.svc.Submit(r.Context(), principal.From(r.Context()).UserID, id, req.Answers)
+	res, err := h.svc.Submit(r.Context(), principal.From(r.Context()), id, req.Answers)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -59,8 +59,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	caller := principal.From(r.Context())
-	res, err := h.svc.Result(r.Context(), caller.UserID, id, caller.IsStaff())
+	res, err := h.svc.Result(r.Context(), principal.From(r.Context()), id)
 	if err != nil {
 		h.fail(w, r, err)
 		return

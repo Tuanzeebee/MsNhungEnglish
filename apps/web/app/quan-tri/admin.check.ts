@@ -5,6 +5,8 @@ import {
   copySections,
   groupLabel,
   silentListening,
+  toInput,
+  toPayload,
   withoutNumbers,
   type ExamInput,
 } from './de/form.ts';
@@ -158,3 +160,11 @@ assert.equal(
 );
 
 console.log('admin.check.ts: ok');
+
+// --- de/form.ts: saving an exam for sale must not lose its price or PDF ---
+const sale = { price_vnd: 50000, sale_blurb: 'Mô tả', pdf_url: 'http://s3/private/a.pdf' };
+const resaved = toPayload(toInput({ ...src, ...sale } as unknown as FullExam));
+assert.deepEqual(
+  { price_vnd: resaved.price_vnd, sale_blurb: resaved.sale_blurb, pdf_url: resaved.pdf_url },
+  sale,
+);

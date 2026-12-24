@@ -35,6 +35,7 @@ export const blankExam = (): ExamInput => ({
   cover: 'blue',
   visibility: 'public',
   published: true,
+  price_vnd: 0,
   sections: [{ passage: '', audio_url: '', questions: [blankQuestion()] }],
 });
 
@@ -48,6 +49,9 @@ export function toInput(e: FullExam): ExamInput {
     visibility: e.visibility,
     audio_url: e.audio_url,
     published: e.published,
+    price_vnd: e.price_vnd,
+    sale_blurb: e.sale_blurb,
+    pdf_url: e.pdf_url,
     // Keep the TOEIC fields (from the ETS import) so saving here does not drop them.
     sections: e.sections.map((s) => ({
       passage: s.passage ?? '',
