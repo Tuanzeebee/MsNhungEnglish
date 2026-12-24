@@ -14,6 +14,7 @@ const sepaySecret = "test-webhook-secret"
 
 func withSePay(c *config.Config) {
 	c.SePay = config.SePay{Secret: sepaySecret, Account: "0123456789", Bank: "MBBank", AccountName: "NGUYEN VAN A"}
+	c.SiteURL = "http://site.test"
 }
 
 type orderJSON struct {

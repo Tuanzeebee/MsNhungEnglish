@@ -13,6 +13,7 @@ import (
 
 	"msnhung/api/internal/config"
 	"msnhung/api/internal/httpx"
+	"msnhung/api/internal/mailer"
 	"msnhung/api/internal/store"
 )
 
@@ -108,15 +109,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) notify(in Input) {
-	if h.smtp.Host == "" || h.smtp.LeadNotifyTo == "" {
-		return
-	}
-	body := fmt.Sprintf("Họ tên: %s\r\nSố điện thoại: %s\r\nEmail: %s\r\nMục tiêu: %s\r\n",
+	body := fmt.Sprintf("Họ tên: %s\nSố điện thoại: %s\nEmail: %s\nMục tiêu: %s\n",
 		in.Name, in.Phone, deref(in.Email), deref(in.Goal))
-	msg := "From: " + h.smtp.From + "\r\nTo: " + h.smtp.LeadNotifyTo +
-		"\r\nSubject: =?UTF-8?B?" + b64("Đăng ký kiểm tra trình độ mới") + "?=" +
-		"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + body
-	if err := sendMail(h.smtp.Host, h.smtp.Port, h.smtp.From, h.smtp.LeadNotifyTo, []byte(msg), 10*time.Second); err != nil {
+	if err := mailer.Send(h.smtp, h.smtp.LeadNotifyTo, "Đăng ký kiểm tra trình độ mới", body); err != nil {
 		slog.Warn("lead notification email failed", "err", err)
 	}
 }

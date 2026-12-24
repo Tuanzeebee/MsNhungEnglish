@@ -65,7 +65,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *App {
 		Attempts: attempt.NewService(pool, exams),
 		Vocab:    words,
 		Classes:  class.NewService(pool, words),
-		Shop:     shop.NewService(pool, cfg.SePay),
+		Shop:     shop.NewService(pool, cfg),
 	}
 }
 
@@ -125,6 +125,7 @@ func (a *App) Router() (http.Handler, error) {
 		r.Get("/vocab-sets", a.Vocab.ListSets)
 		r.Get("/showcase", showcaseH.List)
 		r.Get("/shop", shopH.Window)
+		r.Post("/webhooks/sepay", shopH.SePay) // authenticated by its signature
 		r.With(leadLimit).Post("/leads", leadH.Create)
 
 		r.Group(func(r chi.Router) {

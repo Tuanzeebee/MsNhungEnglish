@@ -645,6 +645,31 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/Purchase' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
 
+  /v1/webhooks/sepay:
+    post:
+      tags: [shop]
+      operationId: sepayWebhook
+      summary: SePay báo có tiền vào (xác thực bằng chữ ký HMAC-SHA256)
+      description: >-
+        `X-SePay-Signature` = `sha256=` + HMAC-SHA256 của `{X-SePay-Timestamp}.{body}`. Giao dịch không khớp đơn vẫn trả 200 và
+        được lưu để giáo viên xử lý.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Đã nhận
+          content:
+            application/json:
+              schema:
+                { type: object, required: [success], properties: { success: { type: boolean } } }
+        '400': { description: 'Dữ liệu giao dịch không hợp lệ' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '413': { description: 'Body quá 64 KB' }
+
   /v1/imports:
     get:
       tags: [imports]

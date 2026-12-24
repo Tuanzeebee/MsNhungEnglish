@@ -80,3 +80,32 @@ SELECT * FROM exam_order_lines WHERE order_id = ANY(sqlc.arg(order_ids)::bigint[
 SELECT oe.order_id, oe.exam_id, e.title
 FROM exam_order_exams oe JOIN exams e ON e.id = oe.exam_id
 WHERE oe.order_id = ANY(sqlc.arg(order_ids)::bigint[]) ORDER BY oe.order_id, oe.exam_id;
+
+-- name: StoreTransaction :one
+-- No row when SePay sends the same transaction again.
+INSERT INTO bank_transactions (sepay_id, amount_vnd, content, account, reference, bank_time, status)
+VALUES ($1, $2, $3, $4, $5, $6, 'review')
+ON CONFLICT (sepay_id) DO NOTHING
+RETURNING id;
+
+-- name: LockOrder :one
+SELECT * FROM exam_orders WHERE id = $1 FOR UPDATE;
+
+-- name: SettleTransaction :exec
+UPDATE bank_transactions SET order_id = $2, status = $3, reason = $4 WHERE id = $1;
+
+-- name: OrderBlocker :one
+-- Why paying this order would give the student nothing new, or something that is gone ('' = fine).
+SELECT (CASE
+    WHEN bool_or(e.deleted_at IS NOT NULL) THEN 'exam_deleted'
+    WHEN bool_and(EXISTS (
+        SELECT 1 FROM exam_order_exams x JOIN exam_orders p ON p.id = x.order_id
+        WHERE x.exam_id = oe.exam_id AND p.user_id = o.user_id AND p.status = 'paid')) THEN 'already_owned'
+    ELSE '' END)::text AS reason
+FROM exam_orders o
+JOIN exam_order_exams oe ON oe.order_id = o.id
+JOIN exams e ON e.id = oe.exam_id
+WHERE o.id = $1;
+
+-- name: PayOrder :exec
+UPDATE exam_orders SET status = 'paid', paid_at = now(), confirmed_by = $2, note = $3 WHERE id = $1;

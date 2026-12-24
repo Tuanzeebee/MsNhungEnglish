@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"msnhung/api/internal/config"
+	"msnhung/api/internal/mailer"
 	"msnhung/api/internal/store"
 )
 
@@ -32,10 +33,19 @@ type Service struct {
 	pool *pgxpool.Pool
 	q    *store.Queries
 	pay  config.SePay
+	site string
+
+	// SendMail delivers receipts; tests replace it.
+	SendMail func(to, subject, body string) error
+	mailing  chan struct{} // caps emails in flight
 }
 
-func NewService(pool *pgxpool.Pool, pay config.SePay) *Service {
-	return &Service{pool: pool, q: store.New(pool), pay: pay}
+func NewService(pool *pgxpool.Pool, cfg config.Config) *Service {
+	return &Service{
+		pool: pool, q: store.New(pool), pay: cfg.SePay, site: cfg.SiteURL,
+		SendMail: func(to, subject, body string) error { return mailer.Send(cfg.SMTP, to, subject, body) },
+		mailing:  make(chan struct{}, 4),
+	}
 }
 
 // Cart is all a client may say about an order. Prices are never part of it.

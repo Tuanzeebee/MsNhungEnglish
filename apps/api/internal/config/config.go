@@ -21,6 +21,7 @@ type Config struct {
 	S3           S3
 	SMTP         SMTP
 	SePay        SePay
+	SiteURL      string // for links in emails
 	Seed         Seed
 	// AIEnabled: OPENAI_API_KEY is set. Only the ocr-worker calls the model; the API just refuses imports
 	// and hides the AI buttons without it.
@@ -86,6 +87,7 @@ func Load() (Config, error) {
 			From:         env("MAIL_FROM", "no-reply@msnhungenglish.vn"),
 			LeadNotifyTo: os.Getenv("LEAD_NOTIFY_EMAIL"),
 		},
+		SiteURL: strings.TrimSuffix(env("PUBLIC_SITE_URL", "http://localhost:3000"), "/"),
 		SePay: SePay{
 			Secret:        env("SEPAY_WEBHOOK_SECRET", ""),
 			Account:       env("SEPAY_ACCOUNT", ""),

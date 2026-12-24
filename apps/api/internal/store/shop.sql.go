@@ -358,6 +358,32 @@ func (q *Queries) LiveOrder(ctx context.Context, userID int64) (ExamOrder, error
 	return i, err
 }
 
+const lockOrder = `-- name: LockOrder :one
+SELECT id, code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, status, created_at, expires_at, paid_at, refunded_at, confirmed_by, note FROM exam_orders WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOrder(ctx context.Context, id int64) (ExamOrder, error) {
+	row := q.db.QueryRow(ctx, lockOrder, id)
+	var i ExamOrder
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.UserID,
+		&i.SubtotalVnd,
+		&i.DiscountVnd,
+		&i.TotalVnd,
+		&i.CouponID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.PaidAt,
+		&i.RefundedAt,
+		&i.ConfirmedBy,
+		&i.Note,
+	)
+	return i, err
+}
+
 const lockUser = `-- name: LockUser :exec
 SELECT id FROM users WHERE id = $1 FOR UPDATE
 `
@@ -366,6 +392,27 @@ SELECT id FROM users WHERE id = $1 FOR UPDATE
 func (q *Queries) LockUser(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, lockUser, id)
 	return err
+}
+
+const orderBlocker = `-- name: OrderBlocker :one
+SELECT (CASE
+    WHEN bool_or(e.deleted_at IS NOT NULL) THEN 'exam_deleted'
+    WHEN bool_and(EXISTS (
+        SELECT 1 FROM exam_order_exams x JOIN exam_orders p ON p.id = x.order_id
+        WHERE x.exam_id = oe.exam_id AND p.user_id = o.user_id AND p.status = 'paid')) THEN 'already_owned'
+    ELSE '' END)::text AS reason
+FROM exam_orders o
+JOIN exam_order_exams oe ON oe.order_id = o.id
+JOIN exams e ON e.id = oe.exam_id
+WHERE o.id = $1
+`
+
+// Why paying this order would give the student nothing new, or something that is gone (” = fine).
+func (q *Queries) OrderBlocker(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, orderBlocker, id)
+	var reason string
+	err := row.Scan(&reason)
+	return reason, err
 }
 
 const orderExams = `-- name: OrderExams :many
@@ -474,4 +521,71 @@ func (q *Queries) OwnsExam(ctx context.Context, arg OwnsExamParams) (bool, error
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const payOrder = `-- name: PayOrder :exec
+UPDATE exam_orders SET status = 'paid', paid_at = now(), confirmed_by = $2, note = $3 WHERE id = $1
+`
+
+type PayOrderParams struct {
+	ID          int64
+	ConfirmedBy *int64
+	Note        string
+}
+
+func (q *Queries) PayOrder(ctx context.Context, arg PayOrderParams) error {
+	_, err := q.db.Exec(ctx, payOrder, arg.ID, arg.ConfirmedBy, arg.Note)
+	return err
+}
+
+const settleTransaction = `-- name: SettleTransaction :exec
+UPDATE bank_transactions SET order_id = $2, status = $3, reason = $4 WHERE id = $1
+`
+
+type SettleTransactionParams struct {
+	ID      int64
+	OrderID *int64
+	Status  string
+	Reason  string
+}
+
+func (q *Queries) SettleTransaction(ctx context.Context, arg SettleTransactionParams) error {
+	_, err := q.db.Exec(ctx, settleTransaction,
+		arg.ID,
+		arg.OrderID,
+		arg.Status,
+		arg.Reason,
+	)
+	return err
+}
+
+const storeTransaction = `-- name: StoreTransaction :one
+INSERT INTO bank_transactions (sepay_id, amount_vnd, content, account, reference, bank_time, status)
+VALUES ($1, $2, $3, $4, $5, $6, 'review')
+ON CONFLICT (sepay_id) DO NOTHING
+RETURNING id
+`
+
+type StoreTransactionParams struct {
+	SepayID   int64
+	AmountVnd int64
+	Content   string
+	Account   string
+	Reference string
+	BankTime  string
+}
+
+// No row when SePay sends the same transaction again.
+func (q *Queries) StoreTransaction(ctx context.Context, arg StoreTransactionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, storeTransaction,
+		arg.SepayID,
+		arg.AmountVnd,
+		arg.Content,
+		arg.Account,
+		arg.Reference,
+		arg.BankTime,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
