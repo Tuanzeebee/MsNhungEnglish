@@ -27,11 +27,8 @@ export const NAV = [
   { label: 'Học từ vựng', href: '/tu-vung' },
   { label: 'Giáo viên', href: '/#giao-vien' },
   { label: 'Học viên', href: '/thanh-tich' },
-  { label: 'Góc kiến thức', href: '#' },
+  { label: 'Đề chọn lọc', href: '/de-chon-loc' },
 ] as const;
-
-/** The shop: a button of its own in the header, not one more menu item. */
-export const SHOP = { label: 'Đề chọn lọc', href: '/de-chon-loc' } as const;
 
 export const POLICY_LINKS = [
   { label: 'Chính sách bảo mật', href: '/chinh-sach-bao-mat' },

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi, type User } from '@/lib/api';
 import { count, useCart } from '@/lib/cart';
-import { NAV, SHOP, SITE } from '@/lib/site';
+import { NAV, SITE } from '@/lib/site';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 
@@ -149,16 +149,7 @@ export function Header() {
             );
           })}
         </nav>
-        <div className="ml-auto hidden shrink-0 items-center justify-end gap-1 md:flex lg:w-[180px]">
-          <Link
-            href={SHOP.href}
-            className="inline-flex h-10 items-center whitespace-nowrap rounded-md bg-brand-accent px-4 text-[14px] font-extrabold text-brand-ink hover:brightness-105"
-          >
-            {SHOP.label}
-          </Link>
-          {cartLink}
-        </div>
-        <div className="ml-auto md:hidden">{cartLink}</div>
+        <div className="ml-auto flex shrink-0 justify-end lg:w-[180px]">{cartLink}</div>
         <button
           onClick={() => setMenuOpen((o) => !o)}
           className="lg:hidden p-2 text-brand-ink"
@@ -171,7 +162,7 @@ export function Header() {
 
       {menuOpen && (
         <div className="lg:hidden border-t border-gray-100 px-4 pb-4">
-          {[SHOP, ...NAV].map((n) => (
+          {NAV.map((n) => (
             <Link
               key={n.label}
               href={n.href}
