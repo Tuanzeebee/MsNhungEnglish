@@ -198,3 +198,145 @@ func TestSepayWebhookNeedsSecret(t *testing.T) {
 		t.Errorf("webhook without a configured secret = %d, want 401", s)
 	}
 }
+
+func TestManageOrders(t *testing.T) {
+	a, srv := setup(t, withSePay)
+	useFakeFiles(a)
+	mails := catchMail(a)
+	teacher := teacherClient(t, a, srv.URL)
+	e := createExam(teacher, saleExam("[Dữ liệu mẫu] Đề 1", 50000))
+	two := createExam(teacher, saleExam("[Dữ liệu mẫu] Đề 2", 30000))
+	path := fmt.Sprintf("/v1/exams/%d", e.ID)
+	s := registerStudent(t, srv.URL, "hs1@example.com", "Học sinh")
+	other := registerStudent(t, srv.URL, "hs2@example.com", "Bạn khác")
+	note := func(n string) map[string]any { return map[string]any{"note": n} }
+	type staffOrder struct {
+		orderJSON
+		BuyerEmail  string  `json:"buyer_email"`
+		ConfirmedBy *string `json:"confirmed_by"`
+	}
+	mail := func(part string) {
+		t.Helper()
+		select {
+		case m := <-mails:
+			if !strings.Contains(m, part) {
+				t.Errorf("mail lacks %q: %s", part, m)
+			}
+		case <-time.After(3 * time.Second):
+			t.Errorf("no mail about %q", part)
+		}
+	}
+
+	// Staff only.
+	o := checkout(s, cart(e.ID))
+	order := "/v1/manage/orders/" + o.Code
+	routes := [][2]string{{"GET", "/v1/manage/orders"}, {"POST", order + "/confirm"}, {"POST", order + "/refund"}, {"GET", "/v1/manage/bank-transactions"}, {"POST", "/v1/manage/bank-transactions/1/resolve"}}
+	for _, r := range routes {
+		if st, _ := s.do(r[0], r[1], note("x")); st != 403 {
+			t.Errorf("student %v = %d", r, st)
+		}
+		if st, _ := newClient(t, srv.URL, false).do(r[0], r[1], note("x")); st != 401 {
+			t.Errorf("visitor %v = %d", r, st)
+		}
+	}
+
+	// Confirming by hand needs a reason, and works once.
+	for _, bad := range []string{"", "   ", strings.Repeat("a", 501)} {
+		if st, _ := teacher.do("POST", order+"/confirm", note(bad)); st != 422 {
+			t.Errorf("note %.10q = %d, want 422", bad, st)
+		}
+	}
+	if st, _ := teacher.do("POST", order+"/refund", note("x")); st != 409 {
+		t.Errorf("refunding an unpaid order = %d", st)
+	}
+	var done staffOrder
+	teacher.json("POST", order+"/confirm", note("Đối chiếu sao kê"), 200, &done)
+	if done.Status != "paid" || done.Note != "Đối chiếu sao kê" || done.ConfirmedBy == nil || *done.ConfirmedBy != "Cô Test" || done.BuyerEmail != "hs1@example.com" {
+		t.Errorf("confirmed = %+v", done)
+	}
+	wantStatus(t, s, "GET", path, 200)
+	mail(o.Code)
+	if st, _ := teacher.do("POST", order+"/confirm", note("x")); st != 409 {
+		t.Errorf("confirming twice = %d", st)
+	}
+	if st, _ := teacher.do("POST", "/v1/manage/orders/MNZZZZ9999/confirm", note("x")); st != 404 {
+		t.Errorf("unknown order = %d", st)
+	}
+
+	// A refund closes the exam again, unless another paid order still covers it.
+	grantOrder(t, a, "hs1@example.com", "MNCCCCCCCC", "paid", e.ID)
+	teacher.json("POST", order+"/refund", note("Mua nhầm"), 200, &done)
+	mail("hoàn tiền")
+	if done.Status != "refunded" {
+		t.Errorf("refunded = %+v", done)
+	}
+	wantStatus(t, s, "GET", path, 200)
+	teacher.json("POST", "/v1/manage/orders/MNCCCCCCCC/refund", note("Mua nhầm"), 200, nil)
+	mail("MNCCCCCCCC")
+	wantStatus(t, s, "GET", path, 404)
+	if st, _ := teacher.do("POST", order+"/refund", note("x")); st != 409 {
+		t.Errorf("refunding twice = %d", st)
+	}
+
+	// Search.
+	var found []staffOrder
+	for q, n := range map[string]int{"?q=hs1@": 2, "?q=" + strings.ToLower(o.Code): 1, "?status=paid": 0, "?status=refunded": 2, "?q=%25": 0} {
+		teacher.json("GET", "/v1/manage/orders"+q, nil, 200, &found)
+		if len(found) != n {
+			t.Errorf("orders %s = %d, want %d", q, len(found), n)
+		}
+	}
+	wantStatus(t, teacher, "GET", "/v1/manage/orders?status=x", 422)
+
+	// A transfer without a code: the teacher finds out whose it is.
+	o2 := checkout(other, cart(two.ID))
+	for id := 1; id <= 2; id++ {
+		if st, b := sepay(t, srv.URL, sepaySecret, transfer(id, "tien mua de", 30000, nil)); st != 200 {
+			t.Fatal(st, b)
+		}
+	}
+	var txs []struct {
+		ID        int64   `json:"id"`
+		Status    string  `json:"status"`
+		Reason    string  `json:"reason"`
+		AmountVND int64   `json:"amount_vnd"`
+		OrderCode *string `json:"order_code"`
+	}
+	teacher.json("GET", "/v1/manage/bank-transactions?status=review", nil, 200, &txs)
+	if len(txs) != 2 || txs[0].Reason != "no_order" || txs[0].AmountVND != 30000 || txs[0].OrderCode != nil {
+		t.Fatalf("to review = %+v", txs)
+	}
+	resolve := func(i int, body map[string]any) int {
+		st, _ := teacher.do("POST", fmt.Sprintf("/v1/manage/bank-transactions/%d/resolve", txs[i].ID), body)
+		return st
+	}
+	if st := resolve(0, map[string]any{"order_code": "MNZZZZ9999", "note": "x"}); st != 422 {
+		t.Errorf("resolving with an unknown order = %d", st)
+	}
+	if st := resolve(0, map[string]any{"order_code": " " + strings.ToLower(o2.Code) + " ", "note": ""}); st != 422 {
+		t.Errorf("resolving without a note = %d", st)
+	}
+	results := make(chan int, 2)
+	for range 2 {
+		go func() { results <- resolve(0, map[string]any{"order_code": o2.Code, "note": "Bạn quên ghi mã"}) }()
+	}
+	if x, y := <-results, <-results; x+y != 200+409 {
+		t.Errorf("two teachers at once = %d and %d", x, y)
+	}
+	wantStatus(t, other, "GET", fmt.Sprintf("/v1/exams/%d", two.ID), 200)
+	mail(o2.Code)
+	if st := resolve(1, map[string]any{"order_code": o2.Code, "note": "x"}); st != 409 {
+		t.Errorf("a second transfer for a paid order = %d, want 409", st)
+	}
+	if st := resolve(1, map[string]any{"note": "Đã chuyển trả lại"}); st != 200 {
+		t.Errorf("closing without an order = %d", st)
+	}
+	teacher.json("GET", "/v1/manage/bank-transactions?status=review", nil, 200, &txs)
+	if len(txs) != 0 {
+		t.Errorf("still to review = %+v", txs)
+	}
+	teacher.json("GET", "/v1/manage/bank-transactions", nil, 200, &txs)
+	if len(txs) != 2 {
+		t.Errorf("all transactions = %+v", txs)
+	}
+}

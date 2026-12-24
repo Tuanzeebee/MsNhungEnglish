@@ -172,6 +172,12 @@ func (a *App) Router() (http.Handler, error) {
 			r.Post("/manage/vocab-sets/{id}/words", a.Vocab.AppendWordsHandler)
 			r.Delete("/manage/vocab-sets/{id}", a.Vocab.DeleteDeckHandler)
 
+			r.Get("/manage/orders", shopH.AllOrders)
+			r.Post("/manage/orders/{code}/confirm", shopH.Confirm)
+			r.Post("/manage/orders/{code}/refund", shopH.Refund)
+			r.Get("/manage/bank-transactions", shopH.Transactions)
+			r.Post("/manage/bank-transactions/{id}/resolve", shopH.Resolve)
+
 			r.Get("/manage/students", classH.Students)
 			r.Get("/manage/classes", classH.List)
 			r.Post("/manage/classes", classH.Create)

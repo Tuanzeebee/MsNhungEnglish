@@ -109,3 +109,36 @@ WHERE o.id = $1;
 
 -- name: PayOrder :exec
 UPDATE exam_orders SET status = 'paid', paid_at = now(), confirmed_by = $2, note = $3 WHERE id = $1;
+
+-- name: ListAllOrders :many
+SELECT sqlc.embed(o), u.name AS buyer_name, u.email AS buyer_email, s.name AS staff_name
+FROM exam_orders o
+JOIN users u ON u.id = o.user_id
+LEFT JOIN users s ON s.id = o.confirmed_by
+WHERE (sqlc.arg(status)::text = '' OR o.status = sqlc.arg(status)::text)
+  AND (sqlc.arg(q)::text = '' OR position(upper(sqlc.arg(q)::text) IN o.code) > 0 OR position(lower(sqlc.arg(q)::text) IN lower(u.email)) > 0)
+ORDER BY o.id DESC
+LIMIT 200;
+
+-- name: RefundOrder :exec
+-- Keeps who opened the order by hand, if anyone did, in the note.
+UPDATE exam_orders o
+SET status = 'refunded', refunded_at = now(), confirmed_by = sqlc.arg(staff_id)::bigint,
+    note = concat_ws(E'\n', (SELECT u.name || ' xác nhận: ' || o.note FROM users u WHERE u.id = o.confirmed_by), 'Hoàn tiền: ' || sqlc.arg(note)::text)
+WHERE o.id = sqlc.arg(id);
+
+-- name: ListTransactions :many
+SELECT t.*, o.code AS order_code, s.name AS staff_name
+FROM bank_transactions t
+LEFT JOIN exam_orders o ON o.id = t.order_id
+LEFT JOIN users s ON s.id = t.resolved_by
+WHERE sqlc.arg(status)::text = '' OR t.status = sqlc.arg(status)::text
+ORDER BY t.id DESC
+LIMIT 200;
+
+-- name: LockTransaction :one
+SELECT * FROM bank_transactions WHERE id = $1 FOR UPDATE;
+
+-- name: ResolveTransaction :exec
+UPDATE bank_transactions SET status = 'resolved', order_id = coalesce(sqlc.narg(order_id), order_id), resolved_by = sqlc.arg(staff_id), note = sqlc.arg(note)
+WHERE id = sqlc.arg(id);

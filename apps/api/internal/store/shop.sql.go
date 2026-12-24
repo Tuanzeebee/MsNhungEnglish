@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const addOrderExams = `-- name: AddOrderExams :exec
@@ -182,6 +183,67 @@ func (q *Queries) GetOrder(ctx context.Context, code string) (ExamOrder, error) 
 	return i, err
 }
 
+const listAllOrders = `-- name: ListAllOrders :many
+SELECT o.id, o.code, o.user_id, o.subtotal_vnd, o.discount_vnd, o.total_vnd, o.coupon_id, o.status, o.created_at, o.expires_at, o.paid_at, o.refunded_at, o.confirmed_by, o.note, u.name AS buyer_name, u.email AS buyer_email, s.name AS staff_name
+FROM exam_orders o
+JOIN users u ON u.id = o.user_id
+LEFT JOIN users s ON s.id = o.confirmed_by
+WHERE ($1::text = '' OR o.status = $1::text)
+  AND ($2::text = '' OR position(upper($2::text) IN o.code) > 0 OR position(lower($2::text) IN lower(u.email)) > 0)
+ORDER BY o.id DESC
+LIMIT 200
+`
+
+type ListAllOrdersParams struct {
+	Status string
+	Q      string
+}
+
+type ListAllOrdersRow struct {
+	ExamOrder  ExamOrder
+	BuyerName  string
+	BuyerEmail string
+	StaffName  *string
+}
+
+func (q *Queries) ListAllOrders(ctx context.Context, arg ListAllOrdersParams) ([]ListAllOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listAllOrders, arg.Status, arg.Q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAllOrdersRow{}
+	for rows.Next() {
+		var i ListAllOrdersRow
+		if err := rows.Scan(
+			&i.ExamOrder.ID,
+			&i.ExamOrder.Code,
+			&i.ExamOrder.UserID,
+			&i.ExamOrder.SubtotalVnd,
+			&i.ExamOrder.DiscountVnd,
+			&i.ExamOrder.TotalVnd,
+			&i.ExamOrder.CouponID,
+			&i.ExamOrder.Status,
+			&i.ExamOrder.CreatedAt,
+			&i.ExamOrder.ExpiresAt,
+			&i.ExamOrder.PaidAt,
+			&i.ExamOrder.RefundedAt,
+			&i.ExamOrder.ConfirmedBy,
+			&i.ExamOrder.Note,
+			&i.BuyerName,
+			&i.BuyerEmail,
+			&i.StaffName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPurchases = `-- name: ListPurchases :many
 SELECT e.id, e.title, e.skill, e.level, e.minutes, e.cover,
        (SELECT count(*) FROM questions q WHERE q.exam_id = e.id)::int AS question_count,
@@ -292,6 +354,70 @@ func (q *Queries) ListShopExams(ctx context.Context) ([]ListShopExamsRow, error)
 	return items, nil
 }
 
+const listTransactions = `-- name: ListTransactions :many
+SELECT t.id, t.sepay_id, t.amount_vnd, t.content, t.account, t.reference, t.bank_time, t.order_id, t.status, t.reason, t.resolved_by, t.note, t.received_at, o.code AS order_code, s.name AS staff_name
+FROM bank_transactions t
+LEFT JOIN exam_orders o ON o.id = t.order_id
+LEFT JOIN users s ON s.id = t.resolved_by
+WHERE $1::text = '' OR t.status = $1::text
+ORDER BY t.id DESC
+LIMIT 200
+`
+
+type ListTransactionsRow struct {
+	ID         int64
+	SepayID    int64
+	AmountVnd  int64
+	Content    string
+	Account    string
+	Reference  string
+	BankTime   string
+	OrderID    *int64
+	Status     string
+	Reason     string
+	ResolvedBy *int64
+	Note       string
+	ReceivedAt time.Time
+	OrderCode  *string
+	StaffName  *string
+}
+
+func (q *Queries) ListTransactions(ctx context.Context, status string) ([]ListTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listTransactions, status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTransactionsRow{}
+	for rows.Next() {
+		var i ListTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SepayID,
+			&i.AmountVnd,
+			&i.Content,
+			&i.Account,
+			&i.Reference,
+			&i.BankTime,
+			&i.OrderID,
+			&i.Status,
+			&i.Reason,
+			&i.ResolvedBy,
+			&i.Note,
+			&i.ReceivedAt,
+			&i.OrderCode,
+			&i.StaffName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserOrders = `-- name: ListUserOrders :many
 SELECT id, code, user_id, subtotal_vnd, discount_vnd, total_vnd, coupon_id, status, created_at, expires_at, paid_at, refunded_at, confirmed_by, note FROM exam_orders WHERE user_id = $1 ORDER BY id DESC LIMIT 100
 `
@@ -380,6 +506,31 @@ func (q *Queries) LockOrder(ctx context.Context, id int64) (ExamOrder, error) {
 		&i.RefundedAt,
 		&i.ConfirmedBy,
 		&i.Note,
+	)
+	return i, err
+}
+
+const lockTransaction = `-- name: LockTransaction :one
+SELECT id, sepay_id, amount_vnd, content, account, reference, bank_time, order_id, status, reason, resolved_by, note, received_at FROM bank_transactions WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockTransaction(ctx context.Context, id int64) (BankTransaction, error) {
+	row := q.db.QueryRow(ctx, lockTransaction, id)
+	var i BankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.SepayID,
+		&i.AmountVnd,
+		&i.Content,
+		&i.Account,
+		&i.Reference,
+		&i.BankTime,
+		&i.OrderID,
+		&i.Status,
+		&i.Reason,
+		&i.ResolvedBy,
+		&i.Note,
+		&i.ReceivedAt,
 	)
 	return i, err
 }
@@ -535,6 +686,47 @@ type PayOrderParams struct {
 
 func (q *Queries) PayOrder(ctx context.Context, arg PayOrderParams) error {
 	_, err := q.db.Exec(ctx, payOrder, arg.ID, arg.ConfirmedBy, arg.Note)
+	return err
+}
+
+const refundOrder = `-- name: RefundOrder :exec
+UPDATE exam_orders o
+SET status = 'refunded', refunded_at = now(), confirmed_by = $1::bigint,
+    note = concat_ws(E'\n', (SELECT u.name || ' xác nhận: ' || o.note FROM users u WHERE u.id = o.confirmed_by), 'Hoàn tiền: ' || $2::text)
+WHERE o.id = $3
+`
+
+type RefundOrderParams struct {
+	StaffID int64
+	Note    string
+	ID      int64
+}
+
+// Keeps who opened the order by hand, if anyone did, in the note.
+func (q *Queries) RefundOrder(ctx context.Context, arg RefundOrderParams) error {
+	_, err := q.db.Exec(ctx, refundOrder, arg.StaffID, arg.Note, arg.ID)
+	return err
+}
+
+const resolveTransaction = `-- name: ResolveTransaction :exec
+UPDATE bank_transactions SET status = 'resolved', order_id = coalesce($1, order_id), resolved_by = $2, note = $3
+WHERE id = $4
+`
+
+type ResolveTransactionParams struct {
+	OrderID *int64
+	StaffID *int64
+	Note    string
+	ID      int64
+}
+
+func (q *Queries) ResolveTransaction(ctx context.Context, arg ResolveTransactionParams) error {
+	_, err := q.db.Exec(ctx, resolveTransaction,
+		arg.OrderID,
+		arg.StaffID,
+		arg.Note,
+		arg.ID,
+	)
 	return err
 }
 

@@ -71,6 +71,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.ValidationError(w, cart)
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy đơn hàng.")
+	case errors.Is(err, ErrState):
+		httpx.Error(w, http.StatusConflict, "conflict", "Đơn hoặc giao dịch này đã được xử lý, bạn tải lại trang nhé.")
 	case errors.Is(err, ErrUnavailable):
 		httpx.Error(w, http.StatusServiceUnavailable, "payment_unavailable", "Trang chưa mở bán, bạn quay lại sau nhé.")
 	default:

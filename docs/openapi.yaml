@@ -670,6 +670,115 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '413': { description: 'Body quá 64 KB' }
 
+  /v1/manage/orders:
+    get:
+      tags: [shop]
+      operationId: listAllOrders
+      summary: 200 đơn mới nhất (giáo viên)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+        - { name: q, in: query, schema: { type: string, description: 'Mã đơn hoặc email' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/StaffOrder' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/orders/{code}/confirm:
+    parameters: [{ $ref: '#/components/parameters/OrderCode' }]
+    post:
+      tags: [shop]
+      operationId: confirmOrder
+      summary: Xác nhận đã nhận tiền khi SePay không báo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffOrder' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/orders/{code}/refund:
+    parameters: [{ $ref: '#/components/parameters/OrderCode' }]
+    post:
+      tags: [shop]
+      operationId: refundOrder
+      summary: Đánh dấu đã hoàn tiền và khóa đề (web không tự chuyển tiền)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffOrder' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/bank-transactions:
+    get:
+      tags: [shop]
+      operationId: listBankTransactions
+      summary: 200 giao dịch mới nhất vào tài khoản bán đề
+      parameters:
+        - {
+            name: status,
+            in: query,
+            schema: { $ref: '#/components/schemas/BankTransactionStatus' },
+          }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/BankTransaction' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/bank-transactions/{id}/resolve:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [shop]
+      operationId: resolveBankTransaction
+      summary: Gắn giao dịch vào đơn, hoặc đánh dấu đã xử lý
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveInput' }
+      responses:
+        '200':
+          description: Đã xử lý
+          content:
+            application/json:
+              schema:
+                { type: object, required: [success], properties: { success: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
   /v1/imports:
     get:
       tags: [imports]
@@ -2315,6 +2424,60 @@ components:
             oneOf: [{ $ref: '#/components/schemas/Payment' }, { type: 'null' }],
             description: 'Chỉ có khi đơn đang chờ tiền',
           }
+    StaffOrder:
+      allOf:
+        - { $ref: '#/components/schemas/Order' }
+        - type: object
+          required: [buyer_name, buyer_email, refunded_at, confirmed_by, note]
+          properties:
+            buyer_name: { type: string }
+            buyer_email: { type: string }
+            refunded_at: { type: [string, 'null'], format: date-time }
+            confirmed_by: { type: [string, 'null'] }
+            note: { type: string }
+    NoteInput:
+      type: object
+      required: [note]
+      additionalProperties: false
+      properties:
+        note: { type: string, minLength: 1, maxLength: 500 }
+    ResolveInput:
+      type: object
+      required: [note]
+      additionalProperties: false
+      properties:
+        order_code: { type: string }
+        note: { type: string, minLength: 1, maxLength: 500 }
+    BankTransactionStatus: { type: string, enum: [matched, review, resolved] }
+    BankTransaction:
+      type: object
+      required:
+        [
+          id,
+          amount_vnd,
+          content,
+          reference,
+          bank_time,
+          received_at,
+          status,
+          reason,
+          order_code,
+          resolved_by,
+          note,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        amount_vnd: { type: integer, format: int64 }
+        content: { type: string }
+        reference: { type: string }
+        bank_time: { type: string }
+        received_at: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/BankTransactionStatus' }
+        reason:
+          { type: string, enum: ['', no_order, amount, order_closed, already_owned, exam_deleted] }
+        order_code: { type: [string, 'null'] }
+        resolved_by: { type: [string, 'null'] }
+        note: { type: string }
     ShowcaseKind:
       type: string
       enum: [program, teacher, student]
