@@ -28,6 +28,7 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-msnhung}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-msnhung-s3-dev}
       S3_BUCKET: ${S3_BUCKET:-msnhung}
+      S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-private-msnhung}
     ports:
       - '9000:8333' # S3 API (browsers upload/download here)
       - '127.0.0.1:9333:9333' # SeaweedFS master UI

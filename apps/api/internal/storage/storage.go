@@ -39,6 +39,9 @@ type Handler struct {
 	internal  *minio.Client // server-side Get/Put (InternalEndpoint)
 	bucket    string
 	publicURL string
+
+	privateBucket string
+	privateURL    string // in front of every private key; "" without credentials
 }
 
 // NewHandler builds the client without contacting the server (region is fixed, so presigning
@@ -61,7 +64,11 @@ func NewHandler(cfg config.S3) (*Handler, error) {
 			return nil, err
 		}
 	}
-	return &Handler{client: c, internal: internal, bucket: cfg.Bucket, publicURL: strings.TrimSuffix(cfg.PublicURL, "/")}, nil
+	h := &Handler{client: c, internal: internal, bucket: cfg.Bucket, publicURL: strings.TrimSuffix(cfg.PublicURL, "/"), privateBucket: cfg.PrivateBucket}
+	if h.privateURL, err = h.privateBase(cfg.AccessKey); err != nil {
+		return nil, err
+	}
+	return h, nil
 }
 
 // Get reads a whole object (page images for re-cropping, a few MB at most).
@@ -115,6 +122,7 @@ func (h *Handler) RemoveUpload(ctx context.Context, url string) error {
 
 type presignRequest struct {
 	ContentType string `json:"content_type"`
+	Private     bool   `json:"private"` // a file of an exam for sale
 }
 
 type presignResponse struct {
@@ -140,13 +148,18 @@ func (h *Handler) Presign(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
+	bucket, base := h.bucket, h.publicURL+"/"
 	key := path.Join("uploads", time.Now().Format("2006/01"), hex.EncodeToString(b)+ext)
-	u, err := h.client.PresignedPutObject(r.Context(), h.bucket, key, uploadTTL)
+	if req.Private {
+		bucket, base = h.privateBucket, h.privateURL
+		key = "exams/" + hex.EncodeToString(b) + ext
+	}
+	u, err := h.client.PresignedPutObject(r.Context(), bucket, key, uploadTTL)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, presignResponse{
-		UploadURL: u.String(), PublicURL: h.publicURL + "/" + key, Key: key, ExpiresAt: time.Now().Add(uploadTTL),
+		UploadURL: u.String(), PublicURL: base + key, Key: key, ExpiresAt: time.Now().Add(uploadTTL),
 	})
 }

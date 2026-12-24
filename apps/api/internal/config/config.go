@@ -31,7 +31,9 @@ type S3 struct {
 	// InternalEndpoint is how the API itself reaches S3 (Get/Put); defaults to Endpoint. In dev the
 	// browser-facing Endpoint (localhost:9000) is not reachable from inside the api container.
 	InternalEndpoint string
-	UseSSL           bool
+	// PrivateBucket holds the files of exams for sale. It must not be publicly readable.
+	PrivateBucket string
+	UseSSL        bool
 }
 
 type SMTP struct {
@@ -61,6 +63,8 @@ func Load() (Config, error) {
 			Bucket:    env("S3_BUCKET", "msnhung"),
 			PublicURL: env("S3_PUBLIC_URL", "http://localhost:9000/msnhung"),
 			UseSSL:    boolean("S3_USE_SSL", false),
+			// Not "msnhung-…": a prefix rule for the public bucket must never match this one.
+			PrivateBucket: env("S3_PRIVATE_BUCKET", "private-msnhung"),
 		},
 		AIEnabled: os.Getenv("OPENAI_API_KEY") != "",
 		SMTP: SMTP{

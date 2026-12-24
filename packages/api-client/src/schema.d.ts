@@ -1590,6 +1590,8 @@ export interface components {
         PresignRequest: {
             /** @enum {string} */
             content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip";
+            /** @description File của đề bán: lưu ở kho riêng, chỉ mở được bằng link có hạn */
+            private?: boolean;
         };
         PresignResponse: {
             upload_url: string;

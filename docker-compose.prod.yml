@@ -32,6 +32,7 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
       S3_BUCKET: ${S3_BUCKET:-msnhung}
+      S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-private-msnhung} # paid exam files: public access must be OFF
       S3_USE_SSL: 'true'
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL}
       SMTP_HOST: ${SMTP_HOST:-}

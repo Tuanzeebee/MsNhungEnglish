@@ -15,6 +15,9 @@ weed server -dir=/data -ip=localhost -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=
   -s3 -s3.port=8333 -s3.config=/tmp/s3.json &
 pid=$!
 until wget -q -O /dev/null http://localhost:8333/healthz 2>/dev/null; do sleep 1; done
-echo "s3.bucket.create -name ${S3_BUCKET}" | weed shell -master=localhost:9333 >/dev/null 2>&1 || true
-touch /tmp/ready && echo "S3 ready, bucket ${S3_BUCKET}"
+# Only S3_BUCKET is readable by anonymous visitors (above). The private one holds the files of exams for sale.
+for b in "${S3_BUCKET}" "${S3_PRIVATE_BUCKET}"; do
+  echo "s3.bucket.create -name $b" | weed shell -master=localhost:9333 >/dev/null 2>&1 || true
+done
+touch /tmp/ready && echo "S3 ready, buckets ${S3_BUCKET}, ${S3_PRIVATE_BUCKET}"
 wait $pid

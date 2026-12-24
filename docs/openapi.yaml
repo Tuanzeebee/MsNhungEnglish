@@ -2265,6 +2265,11 @@ components:
               application/pdf,
               application/zip,
             ]
+        private:
+          {
+            type: boolean,
+            description: 'File của đề bán: lưu ở kho riêng, chỉ mở được bằng link có hạn',
+          }
     PresignResponse:
       type: object
       required: [upload_url, public_url, key, expires_at]
