@@ -1,9 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { errorMessage } from '@msnhung/api-client';
 import { Icon } from '@/components/Icon';
-import { browserApi, type Schemas } from '@/lib/api';
+import { uploadFile } from '@/lib/upload-image';
 import { area, card, danger, field, outline } from '../ui';
 import { BulkImport } from './BulkImport';
 import { blankQuestion, type ExamInput, type QuestionInput, type SectionInput } from './form';
@@ -27,21 +26,17 @@ export function SectionEditor({
   onRemove: () => void;
 }) {
   const [uploading, setUploading] = useState('');
+  const [hidden, setHidden] = useState(false); // just uploaded to the private store: playable once saved
   const numbered = meta.sections.some((s) => s.questions.some((q) => q.number != null));
 
   async function upload(file: File) {
     setUploading('Đang tải lên...');
-    const { data, error } = await browserApi.POST('/v1/uploads/presign', {
-      body: { content_type: file.type as Schemas['PresignRequest']['content_type'] },
-    });
-    if (!data) return setUploading(errorMessage(error));
-    const put = await fetch(data.upload_url, {
-      method: 'PUT',
-      headers: { 'Content-Type': file.type },
-      body: file,
-    }).catch(() => null);
-    if (!put?.ok) return setUploading('Tải file thất bại.');
-    onChange({ audio_url: data.public_url });
+    try {
+      onChange({ audio_url: await uploadFile(file, meta.price_vnd > 0) });
+      setHidden(meta.price_vnd > 0);
+    } catch (e) {
+      return setUploading((e as Error).message);
+    }
     setUploading('');
   }
 
@@ -109,7 +104,11 @@ export function SectionEditor({
           </label>
         </div>
         {uploading && <p className="mt-1 text-[12px] text-body">{uploading}</p>}
-        {section.audio_url && <audio controls src={section.audio_url} className="mt-2 w-full" />}
+        {hidden && section.audio_url && !section.audio_url.includes('?') ? (
+          <p className="mt-2 text-[13px] text-body">Đã tải lên. Lưu đề xong là nghe thử được.</p>
+        ) : (
+          section.audio_url && <audio controls src={section.audio_url} className="mt-2 w-full" />
+        )}
       </div>
 
       <BulkImport

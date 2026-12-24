@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi, type User } from '@/lib/api';
-import { NAV, SITE } from '@/lib/site';
+import { count, useCart } from '@/lib/cart';
+import { NAV, SHOP, SITE } from '@/lib/site';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 
@@ -14,6 +15,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const inCart = count(useCart()[0]);
 
   useEffect(() => {
     const onScroll = () => setCollapsed(window.scrollY > 120);
@@ -37,6 +39,12 @@ export function Header() {
         className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
       >
         Lớp của tôi
+      </Link>
+      <Link
+        href="/de-da-mua"
+        className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
+      >
+        Đề đã mua
       </Link>
       {(user.role === 'teacher' || user.role === 'admin') && (
         <Link
@@ -71,6 +79,21 @@ export function Header() {
         Đăng ký
       </Link>
     </>
+  );
+
+  const cartLink = (
+    <Link
+      href="/gio-hang"
+      aria-label={`Giỏ hàng, ${inCart} món`}
+      className="relative grid h-11 w-11 place-items-center rounded-md text-brand-ink hover:bg-brand-soft"
+    >
+      <Icon name="cart" className="h-6 w-6" />
+      {inCart > 0 && (
+        <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-extrabold text-white">
+          {inCart}
+        </span>
+      )}
+    </Link>
   );
 
   return (
@@ -109,7 +132,7 @@ export function Header() {
         <Link href="/" className="py-2 md:w-[180px]" aria-label={SITE.brand}>
           <Logo />
         </Link>
-        <nav className="hidden md:flex flex-1 justify-center gap-6 lg:gap-7">
+        <nav className="hidden lg:flex flex-1 justify-center gap-4 whitespace-nowrap xl:gap-7">
           {NAV.map((n) => {
             const active = n.href === pathname;
             return (
@@ -126,10 +149,19 @@ export function Header() {
             );
           })}
         </nav>
-        <div className="md:w-[180px] hidden md:block" />
+        <div className="ml-auto hidden shrink-0 items-center justify-end gap-1 md:flex lg:w-[180px]">
+          <Link
+            href={SHOP.href}
+            className="inline-flex h-10 items-center whitespace-nowrap rounded-md bg-brand-accent px-4 text-[14px] font-extrabold text-brand-ink hover:brightness-105"
+          >
+            {SHOP.label}
+          </Link>
+          {cartLink}
+        </div>
+        <div className="ml-auto md:hidden">{cartLink}</div>
         <button
           onClick={() => setMenuOpen((o) => !o)}
-          className="md:hidden p-2 text-brand-ink"
+          className="lg:hidden p-2 text-brand-ink"
           aria-label="Mở menu"
           aria-expanded={menuOpen}
         >
@@ -138,8 +170,8 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <div className="md:hidden border-t border-gray-100 px-4 pb-4">
-          {NAV.map((n) => (
+        <div className="lg:hidden border-t border-gray-100 px-4 pb-4">
+          {[SHOP, ...NAV].map((n) => (
             <Link
               key={n.label}
               href={n.href}
@@ -149,7 +181,7 @@ export function Header() {
               {n.label}
             </Link>
           ))}
-          <div className="flex flex-wrap items-center gap-2 pt-3 [&>*]:flex-1 [&>*]:justify-center">
+          <div className="flex flex-wrap items-center gap-2 pt-3 md:hidden [&>*]:flex-auto [&>*]:justify-center [&>*]:whitespace-nowrap">
             {account}
           </div>
         </div>

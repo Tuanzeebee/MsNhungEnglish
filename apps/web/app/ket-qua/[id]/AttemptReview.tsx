@@ -242,7 +242,17 @@ export function AttemptReview({ id }: { id: number }) {
             <h2 className="text-[20px] font-extrabold text-brand-ink">
               Xem lại bài làm & giải thích
             </h2>
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-[14px]">
+            {result.locked && (
+              <p className="mt-4 text-[14px] text-body">
+                Đề này hiện là đề bán. Mua đề để xem lại câu hỏi và lời giải.{' '}
+                <Link href="/de-chon-loc" className="font-bold text-brand underline">
+                  Xem đề chọn lọc
+                </Link>
+              </p>
+            )}
+            <div
+              className={`mt-4 flex flex-wrap items-center gap-2 text-[14px] ${result.locked ? 'hidden' : ''}`}
+            >
               {(
                 [
                   [false, `Tất cả (${total})`],
@@ -276,7 +286,7 @@ export function AttemptReview({ id }: { id: number }) {
               )}
             </div>
             <div className="mt-5 space-y-5">
-              {sections.length === 0 && (
+              {!result.locked && sections.length === 0 && (
                 <p className="text-[14px] text-body">
                   {result.sections.length
                     ? 'Không có câu nào sai trong phần này.'

@@ -45,23 +45,20 @@ export default function TestRoomPage() {
               </div>
             </div>
 
-            {/* Phase 2 teaser: paid courses are not built yet */}
+            {/* The way from the free exams to the shop */}
             <div className="mt-14 rounded-2xl bg-gradient-to-r from-brand to-brand-hero-via p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center gap-6">
               <div className="flex-1">
-                <p className="text-[13px] font-bold uppercase tracking-wider text-amber-300">
-                  Sắp ra mắt
-                </p>
-                <h3 className="mt-1 text-2xl font-extrabold">Bộ đề & khóa học online trả phí</h3>
+                <h3 className="text-2xl font-extrabold">Muốn luyện thêm đề hay?</h3>
                 <p className="mt-2 text-white/85 text-[14px]">
-                  Video bài giảng, bộ đề đầy đủ và chữa bài chi tiết từ cô Nhung. Để lại số điện
-                  thoại để nhận ưu đãi mở bán.
+                  Xem các đề cô Nhung chọn lọc để ôn khảo sát và TOEIC, có chấm điểm và lời giải
+                  từng câu.
                 </p>
               </div>
               <Link
-                href="/#kiem-tra"
+                href="/de-chon-loc"
                 className="h-11 px-6 inline-flex items-center rounded-md bg-white text-brand font-bold shrink-0"
               >
-                Nhận thông báo
+                Xem đề chọn lọc
               </Link>
             </div>
           </div>

@@ -17,6 +17,12 @@ export const getVocabSets = cache(async () => {
   return data ?? [];
 });
 
+export const getShop = cache(async () => {
+  await connection();
+  const { data } = await serverApi.GET('/v1/shop').catch(() => ({ data: undefined }));
+  return data ?? { enabled: false, exams: [] };
+});
+
 export const getShowcase = cache(async (kind: Schemas['ShowcaseKind']) => {
   await connection();
   const { data } = await serverApi

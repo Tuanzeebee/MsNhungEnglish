@@ -3,7 +3,11 @@ import { SITE } from '@/lib/site';
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/quan-tri', '/ket-qua/', '/api/'] },
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/quan-tri', '/ket-qua/', '/don-hang/', '/api/'],
+    },
     sitemap: new URL('/sitemap.xml', SITE.url).toString(),
   };
 }

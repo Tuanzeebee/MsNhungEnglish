@@ -20,6 +20,7 @@ import {
   type SectionInput,
   withoutNumbers,
 } from './form';
+import { SaleFields } from './SaleFields';
 import { SectionEditor } from './SectionEditor';
 import { SourcePicker } from './SourcePicker';
 import { card, outline, primary, useConfirm } from '../ui';
@@ -44,6 +45,7 @@ function Editor({ id }: { id: number | null }) {
   );
   const [msg, setMsg] = useState<Msg | null>(null);
   const [saving, setSaving] = useState(false);
+  const [wasFree, setWasFree] = useState(false); // published or not, its files have been public
   const [sources, setSources] = useState<ExamSummary[] | null>(null); // set while the picker is open
   const { ask, dialog } = useConfirm();
 
@@ -54,6 +56,7 @@ function Editor({ id }: { id: number | null }) {
       .then(({ data, response }) => {
         if (data) {
           setForm(toInput(data));
+          setWasFree(data.price_vnd === 0);
           setState('ready');
         } else if (response.status === 404) setState('missing');
         else setMsg({ ok: false, text: 'Không tải được đề, vui lòng tải lại trang.' });
@@ -144,9 +147,15 @@ function Editor({ id }: { id: number | null }) {
         text: errorMessage(error),
         details: Object.values(error.error.details ?? {}),
       });
+    // Take the links the server stored: files of an exam for sale have just moved to the private store.
+    setForm((f) => (f === form ? toInput(data) : f));
     setMsg({
       ok: true,
-      text: form.published ? 'Đã lưu và đăng đề.' : 'Đã lưu bản nháp (chưa đăng).',
+      text: !form.published
+        ? 'Đã lưu bản nháp (chưa đăng).'
+        : form.price_vnd > 0
+          ? 'Đã lưu và mở bán đề.'
+          : 'Đã lưu và đăng đề.',
     });
     if (!examId) {
       setExamId(data.id);
@@ -252,7 +261,9 @@ function Editor({ id }: { id: number | null }) {
                 onChange={(e) => set({ published: e.target.checked })}
                 className="h-5 w-5 shrink-0 accent-brand"
               />
-              Đăng đề (học viên nhìn thấy). Bỏ chọn để lưu bản nháp.
+              {form.price_vnd > 0
+                ? 'Mở bán. Bỏ chọn để ngừng bán: đề ẩn khỏi cửa hàng, người đã mua vẫn dùng được.'
+                : 'Đăng đề (học viên nhìn thấy). Bỏ chọn để lưu bản nháp.'}
             </label>
             <label className="sm:col-span-2 flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 text-[14px] font-semibold text-brand-ink hover:border-brand/50 has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft">
               <input
@@ -264,6 +275,8 @@ function Editor({ id }: { id: number | null }) {
               Chỉ học viên đã đăng nhập mới thấy (dùng cho đề có bản quyền như ETS).
             </label>
           </section>
+
+          <SaleFields form={form} wasFree={wasFree} onChange={set} />
 
           {form.sections.map((s, si) => (
             <SectionEditor
@@ -328,7 +341,13 @@ function Editor({ id }: { id: number | null }) {
               </span>
               <button type="button" onClick={save} disabled={saving} className={primary}>
                 <Icon name="save" />
-                {saving ? 'Đang lưu…' : form.published ? 'Lưu & đăng đề' : 'Lưu bản nháp'}
+                {saving
+                  ? 'Đang lưu…'
+                  : !form.published
+                    ? 'Lưu bản nháp'
+                    : form.price_vnd > 0
+                      ? 'Lưu & mở bán'
+                      : 'Lưu & đăng đề'}
               </button>
             </div>
           </div>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
 import { Icon } from '@/components/Icon';
 import { browserApi, type ExamSummary } from '@/lib/api';
+import { vnd } from '@/lib/shop';
 import { filterExams, type ExamFilter } from './list';
 import { card, danger, field, outline, primary, rowBtn, useConfirm } from './ui';
 
@@ -141,8 +142,19 @@ export function ExamList() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 font-bold ${e.published ? 'bg-tint-mint text-green-800' : 'bg-tint-peach text-brand-ink'}`}
                       >
-                        {e.published ? 'Đã đăng' : 'Nháp'}
+                        {e.price_vnd > 0
+                          ? e.published
+                            ? 'Đang bán'
+                            : 'Ngừng bán'
+                          : e.published
+                            ? 'Đã đăng'
+                            : 'Nháp'}
                       </span>
+                      {e.price_vnd > 0 && (
+                        <span className="rounded-full bg-tint-blue px-2.5 py-0.5 font-bold text-brand-ink">
+                          {vnd(e.price_vnd)}
+                        </span>
+                      )}
                       {e.is_sample && (
                         <span className="rounded-full bg-tint-cream px-2.5 py-0.5 font-bold text-tint-cream-ink">
                           Đề mẫu

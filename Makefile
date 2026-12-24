@@ -89,6 +89,7 @@ test-web: ## Web typecheck + self-checks of pure helpers
 	node --no-warnings "apps/web/lib/ranges.check.ts"
 	node --no-warnings "apps/web/app/quan-tri/lop/[id]/kiem-tra/deck.check.ts"
 	node --no-warnings "apps/web/lib/schedule.check.ts"
+	node --no-warnings "apps/web/lib/cart.check.ts"
 
 test-mobile: ## Mobile typecheck
 	pnpm --filter mobile typecheck
