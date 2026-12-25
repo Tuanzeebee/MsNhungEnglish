@@ -114,6 +114,7 @@ export function Footer() {
             items={[
               ['Phòng thi thử', '/phong-thi'],
               ['Học từ vựng', '/tu-vung'],
+              ['Cài app lên điện thoại', '/cai-app'],
               ['Góc kiến thức', '#'],
               ['Quy định & hướng dẫn', '#'],
             ]}

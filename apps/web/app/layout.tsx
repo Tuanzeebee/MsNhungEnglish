@@ -1,5 +1,6 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Nunito } from 'next/font/google';
+import tokens from '@msnhung/tokens';
 import { SITE } from '@/lib/site';
 import './globals.css';
 
@@ -18,7 +19,10 @@ export const metadata: Metadata = {
   },
   description: SITE.description,
   openGraph: { siteName: SITE.brand, locale: 'vi_VN', type: 'website' },
+  appleWebApp: { title: 'Ms.Nhung' }, // name under the iPhone icon
 };
+
+export const viewport: Viewport = { themeColor: tokens.colors.brand.DEFAULT };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

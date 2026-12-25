@@ -205,6 +205,14 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 - [x] Menu chia ba nhóm: Đề thi, Lớp học, Nội dung trang web
   - Kiểm: chạy trên Chrome ở 390px và 1440px với API giả lập (Docker tắt), chưa chạy với API thật
 
+## Cài web lên điện thoại như app (2026-12-25)
+
+- [x] Web cài được lên màn hình chính iPhone / Android (manifest, icon PNG), thay cho việc đưa app lên App Store lúc này
+- [x] `/cai-app`: hướng dẫn cho iPhone và Android, nút "Cài app ngay" khi trình duyệt hỗ trợ; link ở menu điện thoại và chân trang
+  - Kiểm: chạy bản build trên Chrome máy tính ở 390px và 1440px (Chrome báo đủ điều kiện cài, nút mở đúng hộp thoại cài)
+  - Chưa kiểm: iPhone và Android thật (cần HTTPS), nghe audio đề thi trong app đã cài
+  - Không có service worker: app cần mạng, chưa có thông báo đẩy
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

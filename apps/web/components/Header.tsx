@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi, type User } from '@/lib/api';
 import { count, useCart } from '@/lib/cart';
+import '@/lib/install'; // keeps the browser's install event for /cai-app
 import { NAV, SITE } from '@/lib/site';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
@@ -172,6 +173,14 @@ export function Header() {
               {n.label}
             </Link>
           ))}
+          <Link
+            href="/cai-app"
+            onClick={() => setMenuOpen(false)}
+            className="flex items-center gap-2 border-b border-gray-50 py-2.5 font-semibold text-brand [@media(display-mode:standalone)]:hidden"
+          >
+            <Icon name="download" />
+            Cài app lên điện thoại
+          </Link>
           <div className="flex flex-wrap items-center gap-2 pt-3 md:hidden [&>*]:flex-auto [&>*]:justify-center [&>*]:whitespace-nowrap">
             {account}
           </div>

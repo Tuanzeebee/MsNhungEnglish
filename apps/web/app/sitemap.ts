@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/de-chon-loc',
     '/tu-vung',
     '/thanh-tich',
+    '/cai-app',
     ...POLICY_LINKS.map((l) => l.href),
   ].map((path) => ({
     url: new URL(path, SITE.url).toString(),
