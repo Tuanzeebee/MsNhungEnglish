@@ -2,6 +2,8 @@
 # in the host's environment or a secret manager (never in this file), and terminate TLS in front of `web`
 # (Caddy/Nginx/Cloudflare). Run migrations once per deploy:
 #   docker compose -f docker-compose.prod.yml run --rm api migrate up
+# Files live on Cloudflare R2 (docs/cloudflare-r2.md). After setting S3_*, try them with:
+#   docker compose -f docker-compose.prod.yml run --rm --no-deps api check-storage
 name: msnhung-prod
 
 services:

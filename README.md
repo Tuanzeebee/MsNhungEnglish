@@ -70,7 +70,7 @@ Chi tiết kiến trúc: [`docs/architecture.md`](docs/architecture.md).
 
 ## Triển khai (tham khảo)
 
-`make build` tạo image `msnhung-api:local` và `msnhung-web:local`. File mẫu `docker-compose.prod.yml` cho một máy chủ VPS: điền biến môi trường thật trên máy chủ (không commit), đặt HTTPS phía trước (Caddy/Nginx/Cloudflare), chạy `docker compose -f docker-compose.prod.yml run --rm api migrate up` mỗi lần cập nhật.
+`make build` tạo image `msnhung-api:local` và `msnhung-web:local`. File mẫu `docker-compose.prod.yml` cho một máy chủ VPS: điền biến môi trường thật trên máy chủ (không commit), đặt HTTPS phía trước (Caddy/Nginx/Cloudflare), chạy `docker compose -f docker-compose.prod.yml run --rm api migrate up` mỗi lần cập nhật. File audio, ảnh để trên Cloudflare R2: xem `docs/cloudflare-r2.md`.
 
 Giới hạn tần suất (đăng nhập/đăng ký 100 lần/phút mỗi IP để cả lớp dùng chung Wi-Fi vẫn vào được, riêng mỗi tài khoản 10 lần/phút mỗi IP; form đăng ký kiểm tra 5 lần/phút mỗi IP) lấy IP từ phần tử **cuối** của `X-Forwarded-For`. Reverse proxy phía trước phải nối IP thật của khách vào header này (Nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, Caddy và Cloudflare làm sẵn). Thiếu bước này, người dùng có thể giả header để vượt giới hạn. Cổng 8080 của API chỉ nên mở cho app mobile qua cùng reverse proxy đó.
 

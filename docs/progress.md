@@ -213,6 +213,13 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
   - Chưa kiểm: iPhone và Android thật (cần HTTPS), nghe audio đề thi trong app đã cài
   - Không có service worker: app cần mạng, chưa có thông báo đẩy
 
+## Chuẩn bị Cloudflare R2 (2026-12-26)
+
+- [x] Rà code tải file: dùng được với R2, không phải viết lại. Hướng dẫn ở `docs/cloudflare-r2.md`
+- [x] Lệnh `api check-storage`: thử tải lên, link công khai, CORS và kho riêng của đề bán
+  - Kiểm: `TestCheck`, `TestPrivateBucketIsClosed` và chạy lệnh thật trên SeaweedFS
+  - Chưa kiểm: R2 thật (chưa có tài khoản và tên miền), gồm cả phần tải lên của `ocr-worker`
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")
