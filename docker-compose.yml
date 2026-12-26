@@ -31,7 +31,7 @@ services:
       S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-private-msnhung}
     ports:
       - '9000:8333' # S3 API (browsers upload/download here)
-      - '127.0.0.1:9333:9333' # SeaweedFS master UI
+      - '127.0.0.1:9334:9333' # SeaweedFS master UI (9333 on the host is often a Chrome debugging port)
     volumes:
       - s3data:/data
       - ./infra/docker/s3/entrypoint.sh:/entrypoint-s3.sh:ro

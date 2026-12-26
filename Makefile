@@ -31,7 +31,7 @@ dev: .env ## Start the full dev stack (postgres, s3, mailpit, api, web) and run 
 	@echo "  Web      http://localhost:$${WEB_PORT:-3000}"
 	@echo "  API      http://localhost:$${API_PORT:-8080}/healthz"
 	@echo "  Mailpit  http://localhost:8025"
-	@echo "  S3 (SeaweedFS) http://localhost:9000  · UI http://localhost:9333"
+	@echo "  S3 (SeaweedFS) http://localhost:9000  · UI http://localhost:9334"
 
 down: ## Stop the dev stack (keeps data)
 	$(COMPOSE) down

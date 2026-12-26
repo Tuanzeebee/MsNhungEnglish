@@ -32,7 +32,7 @@ Lần đầu `make dev` mất vài phút (tải image, cài thư viện trong co
 | Website                    | http://localhost:3000                            |
 | API                        | http://localhost:8080/healthz                    |
 | Mailpit (xem email gửi đi) | http://localhost:8025                            |
-| S3 dev (SeaweedFS)         | http://localhost:9000 · UI http://localhost:9333 |
+| S3 dev (SeaweedFS)         | http://localhost:9000 · UI http://localhost:9334 |
 
 ## Cấu trúc
 
