@@ -37,7 +37,7 @@ export default function TestRoomPage() {
       <div className="mt-14 rounded-2xl bg-gradient-to-r from-brand to-brand-hero-via p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center gap-6">
         <div className="flex-1">
           <h3 className="text-2xl font-extrabold">Muốn luyện thêm đề hay?</h3>
-          <p className="mt-2 text-white/85 text-[14px]">
+          <p className="mt-2 text-[14px]">
             Xem các đề cô Nhung chọn lọc để ôn khảo sát và TOEIC, có chấm điểm và lời giải từng câu.
           </p>
         </div>

@@ -26,14 +26,14 @@ export function MyClasses() {
       .catch(() => setClasses([]));
   }, []);
 
-  if (classes === undefined) return <div className="h-40 rounded-2xl bg-gray-50 animate-pulse" />;
+  if (classes === undefined) return <div className="h-40 rounded-2xl bg-gray-100 animate-pulse" />;
   if (classes === null)
     return (
-      <div className="mx-auto max-w-[520px] rounded-2xl bg-brand-soft p-10 text-center">
+      <div className="mx-auto max-w-[520px] rounded-2xl border border-gray-200 bg-white p-8 text-center">
         <p className="font-bold text-brand-ink">Đăng nhập để xem lớp của bạn.</p>
         <Link
           href="/dang-nhap?next=/lop-cua-toi"
-          className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+          className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
         >
           Đăng nhập
         </Link>
@@ -54,7 +54,7 @@ export function MyClasses() {
               <h2 className="mb-4 text-[20px] font-extrabold text-brand-ink">
                 Lịch học trong tuần
               </h2>
-              <div className="rounded-2xl border-2 border-gray-100">
+              <div className="rounded-2xl border border-gray-200 bg-white">
                 <Timetable classes={classes} />
               </div>
             </section>
@@ -91,9 +91,9 @@ function CodeForm() {
         title="Mã lớp gồm 6 chữ và số"
         placeholder="Ví dụ K7M2QX"
         autoComplete="off"
-        className="h-10 w-40 rounded-md border border-gray-300 bg-white px-3 text-[14px] uppercase placeholder:normal-case focus:outline-none focus:border-brand"
+        className="h-11 w-40 rounded-md border border-gray-300 bg-white px-3 text-[14px] uppercase placeholder:normal-case focus:outline-none focus:border-brand"
       />
-      <button className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">
+      <button className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">
         Vào lớp
       </button>
     </form>
@@ -107,7 +107,7 @@ function ClassCards({ classes }: { classes: ClassSummary[] }) {
         <Link
           key={c.id}
           href={`/lop-cua-toi/${c.id}`}
-          className="block rounded-2xl border-2 border-gray-100 bg-white p-5 hover:border-brand"
+          className="block rounded-2xl border border-gray-200 bg-white bg-white p-5 hover:border-brand"
         >
           <b className="text-[18px] text-brand-ink">{c.name}</b>
           {c.visit && (

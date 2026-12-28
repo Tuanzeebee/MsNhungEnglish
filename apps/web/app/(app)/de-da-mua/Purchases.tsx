@@ -27,7 +27,7 @@ export function Purchases() {
 
   if (problem === 'guest')
     return (
-      <div className="mt-6 rounded-2xl bg-brand-soft p-10 text-center">
+      <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-8 text-center">
         <p className="font-bold text-brand-ink">Đăng nhập để xem đề bạn đã mua.</p>
         <Link href="/dang-nhap?next=/de-da-mua" className={`${button} mt-6`}>
           Đăng nhập
@@ -40,12 +40,12 @@ export function Purchases() {
         Không tải được danh sách, bạn tải lại trang nhé.
       </p>
     );
-  if (!exams) return <div className="mt-6 h-40 rounded-2xl bg-gray-50 animate-pulse" />;
+  if (!exams) return <div className="mt-6 h-40 rounded-2xl bg-gray-100 animate-pulse" />;
 
   return (
     <>
       {exams.length === 0 ? (
-        <div className="mt-6 rounded-2xl bg-brand-soft p-10 text-center">
+        <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-8 text-center">
           <p className="font-bold text-brand-ink">Bạn chưa mua đề nào.</p>
           <Link href="/de-chon-loc" className={`${button} mt-6`}>
             Xem đề chọn lọc
@@ -56,7 +56,7 @@ export function Purchases() {
           {exams.map((e) => (
             <li
               key={e.id}
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 p-4"
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4"
             >
               <div className="min-w-[180px] flex-1">
                 <h2 className="text-[16px] font-bold text-brand-ink wrap-anywhere">{e.title}</h2>
@@ -75,7 +75,7 @@ export function Purchases() {
       {orders.length > 0 && (
         <>
           <h2 className="mt-10 text-[20px] font-extrabold text-brand-ink">Đơn hàng</h2>
-          <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200">
+          <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
             {orders.map((o) => {
               const state = orderState(o);
               return (

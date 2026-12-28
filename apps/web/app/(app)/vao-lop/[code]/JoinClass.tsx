@@ -45,7 +45,7 @@ export function JoinClass({ code }: { code: string }) {
   return (
     <div className="mx-auto max-w-[520px] rounded-2xl bg-white p-8 text-center">
       {invite === undefined && !error && (
-        <div className="h-32 rounded-lg bg-gray-50 animate-pulse" />
+        <div className="h-32 rounded-lg bg-gray-100 animate-pulse" />
       )}
       {invite === null && (
         <>

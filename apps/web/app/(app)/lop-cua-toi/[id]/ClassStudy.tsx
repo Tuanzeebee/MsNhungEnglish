@@ -29,14 +29,14 @@ export function ClassStudy({ id }: { id: number }) {
       .catch(() => setCls(null));
   }, [id]);
 
-  if (cls === undefined) return <div className="h-[420px] rounded-lg bg-gray-50 animate-pulse" />;
+  if (cls === undefined) return <div className="h-[420px] rounded-lg bg-gray-100 animate-pulse" />;
   if (signedOut)
     return (
-      <div className="mx-auto max-w-[520px] rounded-2xl bg-brand-soft p-10 text-center">
+      <div className="mx-auto max-w-[520px] rounded-2xl border border-gray-200 bg-white p-8 text-center">
         <p className="font-bold text-brand-ink">Đăng nhập để xem lớp của bạn.</p>
         <Link
           href={`/dang-nhap?next=${encodeURIComponent(pathname)}`}
-          className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+          className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
         >
           Đăng nhập
         </Link>
@@ -44,7 +44,7 @@ export function ClassStudy({ id }: { id: number }) {
     );
   if (cls === null)
     return (
-      <div className="mx-auto max-w-[520px] rounded-2xl bg-brand-soft p-10 text-center">
+      <div className="mx-auto max-w-[520px] rounded-2xl border border-gray-200 bg-white p-8 text-center">
         <p className="font-bold text-brand-ink">Không tìm thấy lớp.</p>
         <Link href="/lop-cua-toi" className="mt-4 inline-block font-bold text-brand">
           ← Lớp của tôi
@@ -92,7 +92,7 @@ export function ClassStudy({ id }: { id: number }) {
               role="tab"
               aria-selected={active}
               onClick={() => pick(key(r))}
-              className={`shrink-0 rounded-lg border-2 px-3 py-2 text-[14px] font-bold ${active ? 'border-brand bg-brand text-white' : upcoming ? 'border-brand-accent text-brand-ink' : r.to <= cls.progress ? 'border-gray-200 text-body opacity-60' : 'border-gray-200 text-brand-ink'}`}
+              className={`shrink-0 min-h-11 rounded-lg border-2 px-3 text-[14px] font-bold ${active ? 'border-brand bg-brand text-white' : upcoming ? 'border-brand-accent bg-white text-brand-ink' : r.to <= cls.progress ? 'border-gray-200 bg-gray-100 text-body' : 'border-gray-200 bg-white text-brand-ink'}`}
             >
               {r.from}–{r.to}
               {upcoming && (
@@ -109,7 +109,7 @@ export function ClassStudy({ id }: { id: number }) {
           role="tab"
           aria-selected={!current}
           onClick={() => pick('all')}
-          className={`shrink-0 rounded-lg border-2 px-3 py-2 text-[14px] font-bold ${!current ? 'border-brand bg-brand text-white' : 'border-gray-200 text-brand-ink'}`}
+          className={`shrink-0 min-h-11 rounded-lg border-2 px-3 text-[14px] font-bold ${!current ? 'border-brand bg-brand text-white' : 'border-gray-200 bg-white text-brand-ink'}`}
         >
           Xem hết
         </button>

@@ -34,7 +34,7 @@ export function QuestionCard({
         <button
           onClick={onFlag}
           aria-pressed={flagged}
-          className={`text-[13px] font-bold rounded-md px-3 py-1.5 border ${flagged ? 'bg-amber-400 border-amber-400 text-white' : 'border-gray-300 text-body'}`}
+          className={`text-[13px] font-bold rounded-md px-3 py-1.5 border ${flagged ? 'bg-amber-400 border-amber-400 text-solid' : 'border-gray-300 text-body'}`}
         >
           <span className="inline-flex items-center gap-1">
             <Icon name="flag" className="w-3.5 h-3.5" strokeWidth={1.9} />

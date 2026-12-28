@@ -8,7 +8,7 @@ type ClassSummary = Schemas['ClassSummary'];
 type Entry = Schemas['ClassDirectoryEntry'];
 
 const field =
-  'h-10 w-full rounded-md border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand';
+  'h-11 w-full rounded-md border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand';
 
 /** The student's "visit another class / move to it" form and their past requests. */
 export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
@@ -37,7 +37,7 @@ export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
         {!open && (
           <button
             onClick={() => setOpen(true)}
-            className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
+            className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
           >
             Xin học ghép / chuyển lớp
           </button>
@@ -54,13 +54,13 @@ export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
         />
       )}
       {requests === null ? (
-        <div className="mt-4 h-20 rounded-2xl bg-gray-50 animate-pulse" />
+        <div className="mt-4 h-20 rounded-2xl bg-gray-100 animate-pulse" />
       ) : requests.length === 0 ? (
         <p className="mt-4 text-[14px] text-body">Bạn chưa gửi yêu cầu nào.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {requests.map((r) => (
-            <li key={r.id} className="rounded-2xl border-2 border-gray-100 bg-white p-4">
+            <li key={r.id} className="rounded-2xl border border-gray-200 bg-white bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <b className="text-brand-ink">
                   {kindText(r)} · lớp {r.to_class_name}
@@ -227,14 +227,14 @@ function RequestForm({
         <button
           type="submit"
           disabled={sending}
-          className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-50"
+          className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-50"
         >
           Gửi yêu cầu
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="h-10 px-5 rounded-md border border-gray-300 font-bold text-[14px] text-brand-ink"
+          className="h-11 px-5 rounded-md border border-gray-300 font-bold text-[14px] text-brand-ink"
         >
           Huỷ
         </button>

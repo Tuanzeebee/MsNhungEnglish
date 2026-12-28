@@ -314,14 +314,14 @@ function Runner({ id }: { id: number }) {
               {phase === 'missing' && userId == null && (
                 <Link
                   href={`/dang-nhap?next=/lam-bai/${id}`}
-                  className="inline-flex h-10 px-5 items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                  className="inline-flex h-11 px-5 items-center rounded-md border border-brand text-brand font-bold text-[14px]"
                 >
                   Đăng nhập
                 </Link>
               )}
               <Link
                 href="/phong-thi"
-                className="inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
               >
                 Về phòng thi
               </Link>
@@ -375,7 +375,7 @@ function Runner({ id }: { id: number }) {
               onClick={() =>
                 listening ? examAudio.current?.pause() : examAudio.current?.play().catch(() => {})
               }
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-brand-sky text-brand font-bold text-[14px]"
+              className="inline-flex items-center gap-1.5 h-11 px-3 rounded-md bg-brand-sky text-brand font-bold text-[14px]"
             >
               <Icon name="speaker" className="w-4 h-4" strokeWidth={2} />
               {listening ? 'Tạm dừng' : 'Phát audio'}
@@ -384,7 +384,7 @@ function Runner({ id }: { id: number }) {
         )}
         {mode === 'exam' && (
           <span
-            className={`inline-flex items-center gap-1.5 font-extrabold rounded-md px-3 h-9 tabular-nums ${left <= 60 ? 'bg-red-50 text-red-600' : 'bg-brand-sky text-brand'}`}
+            className={`inline-flex items-center gap-1.5 font-extrabold rounded-md px-3 h-11 tabular-nums ${left <= 60 ? 'bg-red-50 text-red-600' : 'bg-brand-sky text-brand'}`}
             aria-label="Thời gian còn lại"
           >
             <Icon name="timer" className="w-4 h-4" strokeWidth={2} />
@@ -393,7 +393,7 @@ function Runner({ id }: { id: number }) {
         )}
         <button
           onClick={() => setConfirming(true)}
-          className="h-9 px-4 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
+          className="h-11 px-4 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
         >
           Nộp bài
         </button>
@@ -432,13 +432,13 @@ function Runner({ id }: { id: number }) {
                 <button
                   onClick={() => go(cur - 1)}
                   disabled={cur === 0}
-                  className="h-10 px-5 rounded-md border border-brand bg-white text-brand font-bold text-[14px] disabled:opacity-40"
+                  className="h-11 px-5 rounded-md border border-brand bg-white text-brand font-bold text-[14px] disabled:opacity-40"
                 >
                   ‹ {questions.length > 1 ? 'Nhóm trước' : 'Câu trước'}
                 </button>
                 <button
                   onClick={() => (last ? setConfirming(true) : go(cur + 1))}
-                  className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
+                  className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
                 >
                   {last ? 'Nộp bài' : questions.length > 1 ? 'Nhóm tiếp ›' : 'Câu tiếp ›'}
                 </button>
@@ -480,7 +480,7 @@ function Runner({ id }: { id: number }) {
             <button
               onClick={() => setConfirming(true)}
               disabled={phase === 'submitting'}
-              className="mt-5 w-full h-10 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-60"
+              className="mt-5 w-full h-11 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-60"
             >
               {phase === 'submitting' ? 'Đang nộp...' : 'Nộp bài'}
             </button>
@@ -490,7 +490,7 @@ function Runner({ id }: { id: number }) {
 
       {confirming && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 grid place-items-center px-4"
+          className="fixed inset-0 z-50 bg-solid/60 grid place-items-center px-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-title"
@@ -512,13 +512,13 @@ function Runner({ id }: { id: number }) {
             <div className="mt-6 flex gap-3">
               <button
                 onClick={() => setConfirming(false)}
-                className="flex-1 h-10 rounded-md border border-brand text-brand font-bold text-[14px]"
+                className="flex-1 h-11 rounded-md border border-brand text-brand font-bold text-[14px]"
               >
                 Làm tiếp
               </button>
               <button
                 onClick={submit}
-                className="flex-1 h-10 rounded-md bg-brand text-white font-bold text-[14px]"
+                className="flex-1 h-11 rounded-md bg-brand text-white font-bold text-[14px]"
               >
                 Nộp bài
               </button>

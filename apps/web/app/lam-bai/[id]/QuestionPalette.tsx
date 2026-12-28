@@ -45,7 +45,7 @@ export function QuestionPalette({
           <div className="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-5 gap-2">
             {items.map((x) => {
               const cls = flags.has(x.id)
-                ? 'bg-amber-400 text-white border-amber-400'
+                ? 'bg-amber-400 text-solid border-amber-400'
                 : answers[x.id]
                   ? 'bg-brand text-white border-brand'
                   : 'border-gray-300 text-brand-ink';
@@ -55,7 +55,7 @@ export function QuestionPalette({
                   onClick={() => onGo(x.screen, x.id)}
                   aria-label={`Câu ${x.number}`}
                   aria-current={x.screen === current || undefined}
-                  className={`h-9 rounded-md border text-[13px] font-bold ${cls} ${x.screen === current ? 'ring-2 ring-offset-1 ring-brand' : ''}`}
+                  className={`h-11 rounded-md border text-[13px] font-bold ${cls} ${x.screen === current ? 'ring-2 ring-offset-1 ring-brand' : ''}`}
                 >
                   {x.number}
                 </button>

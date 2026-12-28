@@ -29,7 +29,7 @@ module.exports = {
     Grammar: '#2F7D4F',
     Reading: '#0E4D8C',
     Listening: '#3B5BCC',
-    Vocabulary: '#B5651D',
+    Vocabulary: '#A95B17',
     Writing: '#7A3FB0',
     TOEIC: '#0F766E',
   },
@@ -89,7 +89,7 @@ module.exports = {
       surface: '#FFFFFF',
       page: '#F2F7FC',
       solid: '#12284C',
-      body: '#596E88',
+      body: '#52667E',
       danger: '#C62828',
       sun: '#FFB13D',
       tint: {
@@ -105,7 +105,7 @@ module.exports = {
         200: '#DFE8F1',
         300: '#C2CFDD',
         400: '#66798F',
-        500: '#596E88',
+        500: '#52667E',
       },
     },
     orbit: {

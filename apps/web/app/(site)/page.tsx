@@ -162,7 +162,7 @@ export default function HomePage() {
                 <Photo k="kidSmile" alt="Học viên nhỏ tuổi" sizes="220px" className="" />
               </div>
               <div className="absolute left-0 bottom-2 bg-white rounded-xl shadow-lg px-3 py-2 flex items-center gap-2">
-                <span className="w-9 h-9 rounded-full bg-green-100 text-green-600 grid place-items-center">
+                <span className="w-9 h-9 rounded-full bg-green-100 text-green-700 grid place-items-center">
                   <Icon name="check" strokeWidth={2.2} />
                 </span>
                 <span className="leading-tight">

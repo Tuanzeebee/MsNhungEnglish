@@ -1,13 +1,20 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSession } from '@/components/app/Session';
 import { Icon } from '@/components/Icon';
 import { browserApi, type VocabSet } from '@/lib/api';
 
 type Word = VocabSet['words'][number];
 type Mode = 'card' | 'list' | 'quiz';
 const LOCAL_KEY = 'mne_known_words';
+const PART: Record<string, string> = {
+  n: 'danh từ',
+  v: 'động từ',
+  adj: 'tính từ',
+  adv: 'trạng từ',
+};
 
 function speak(text: string) {
   if (!('speechSynthesis' in window)) return;
@@ -22,42 +29,68 @@ const shuffle = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
 
 // Known words: saved to the account when signed in (PUT /v1/me/known-words), else in localStorage.
 function useKnownWords() {
+  const { refresh } = useSession();
   const [known, setKnown] = useState<Set<number>>(new Set());
-  const [signedIn, setSignedIn] = useState(false);
-  // Marking waits for the saved list: a mark made before it arrives would be overwritten (or go to the wrong store).
-  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const store = useRef<{
+    ids: Set<number>;
+    // Marking waits for the saved list: a mark made before it arrives would be overwritten (or go to the wrong store).
+    to: 'account' | 'browser' | null;
+    // Each save sends the whole list, so they go one after another: the newest list must arrive last.
+    saving: Promise<unknown>;
+  }>({ ids: new Set(), to: null, saving: Promise.resolve() });
 
   useEffect(() => {
-    browserApi.GET('/v1/me/known-words').then(({ data }) => {
-      setLoaded(true);
-      if (data) {
-        setSignedIn(true);
-        setKnown(new Set(data.word_ids));
-      } else {
-        try {
-          setKnown(new Set(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]')));
-        } catch {}
-      }
-    });
+    browserApi
+      .GET('/v1/me/known-words')
+      .then(({ data, response }) => {
+        const s = store.current;
+        if (data) {
+          s.to = 'account';
+          s.ids = new Set(data.word_ids);
+        } else if (response.status === 401) {
+          s.to = 'browser';
+          try {
+            s.ids = new Set(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]'));
+          } catch {}
+        } else throw new Error();
+        setKnown(s.ids);
+      })
+      .catch(() =>
+        setError('Chưa tải được từ đã thuộc. Bạn tải lại trang để lưu được kết quả nhé.'),
+      );
   }, []);
 
   const toggle = useCallback(
     (id: number, on: boolean) => {
-      if (!loaded) return;
-      setKnown((prev) => {
-        const next = new Set(prev);
-        if (on) next.add(id);
-        else next.delete(id);
-        const word_ids = [...next];
-        if (signedIn) browserApi.PUT('/v1/me/known-words', { body: { word_ids } });
-        else localStorage.setItem(LOCAL_KEY, JSON.stringify(word_ids));
-        return next;
-      });
+      const s = store.current;
+      if (!s.to || s.ids.has(id) === on) return;
+      const next = new Set(s.ids);
+      if (on) next.add(id);
+      else next.delete(id);
+      s.ids = next;
+      setKnown(next);
+      if (s.to === 'browser') {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify([...next]));
+        return;
+      }
+      s.saving = s.saving
+        .then(() => {
+          if (s.ids !== next) return true; // a newer list is waiting
+          return browserApi
+            .PUT('/v1/me/known-words', { body: { word_ids: [...next] } })
+            .then(({ response }) => response.ok);
+        })
+        .catch(() => false)
+        .then((ok) => {
+          setError(ok ? '' : 'Chưa lưu được từ vừa đánh dấu. Bạn kiểm tra mạng nhé.');
+          if (ok && s.ids === next) refresh(); // XP, streak and tasks in the menu
+        });
     },
-    [signedIn, loaded],
+    [refresh],
   );
 
-  return { known, toggle, loaded };
+  return { known, toggle, error };
 }
 
 export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
@@ -66,7 +99,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
   const slug = useSearchParams().get('set');
   const set = sets.find((s) => s.slug === slug) ?? sets[0];
   const [mode, setMode] = useState<Mode>('card');
-  const { known, toggle } = useKnownWords();
+  const { known, toggle, error } = useKnownWords();
 
   if (!set) return <p className="text-center text-body">Chưa có bộ từ vựng nào.</p>;
   const knownCount = set.words.filter((w) => known.has(w.id)).length;
@@ -79,7 +112,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
             <button
               key={s.id}
               onClick={() => router.replace(`${pathname}?set=${s.slug}`, { scroll: false })}
-              className={`shrink-0 flex items-center gap-3 rounded-xl border-2 px-4 py-3 ${s.id === set.id ? 'border-brand bg-brand-soft' : 'border-gray-200 hover:border-brand/50'}`}
+              className={`shrink-0 flex items-center gap-3 rounded-xl border-2 px-3 py-2 sm:px-4 sm:py-3 ${s.id === set.id ? 'border-brand bg-brand-sky' : 'border-gray-200 bg-white hover:border-brand/50'}`}
             >
               <span className="w-10 h-10 rounded-lg bg-brand-sky text-brand grid place-items-center">
                 <Icon name={s.icon} />
@@ -93,7 +126,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
         </div>
       )}
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="mt-4 sm:mt-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg border border-gray-200 p-1 bg-white">
           {(
             [
@@ -105,7 +138,8 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
             <button
               key={m}
               onClick={() => setMode(m)}
-              className={`flex-1 sm:flex-none whitespace-nowrap px-3 sm:px-4 h-9 rounded-md text-[14px] font-bold ${mode === m ? 'bg-brand text-white' : 'text-brand-ink hover:bg-brand-soft'}`}
+              aria-pressed={mode === m}
+              className={`flex-1 sm:flex-none whitespace-nowrap px-3 sm:px-4 h-11 rounded-md text-[14px] font-bold ${mode === m ? 'bg-brand text-white' : 'text-brand-ink hover:bg-brand-soft'}`}
             >
               <span className="inline-flex items-center gap-1.5">
                 <Icon name={icon} className="w-4 h-4" strokeWidth={1.9} />
@@ -114,7 +148,9 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3 min-w-[240px]">
+        <div
+          className={`${mode === 'card' ? 'hidden sm:flex' : 'flex'} items-center gap-3 min-w-[240px]`}
+        >
           <div className="flex-1 h-2.5 rounded-full bg-brand-sky overflow-hidden">
             <div
               className="h-full bg-brand rounded-full transition-all"
@@ -127,8 +163,20 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
         </div>
       </div>
 
+      {error && (
+        <p role="alert" className="mt-4 text-[14px] font-bold text-danger">
+          {error}
+        </p>
+      )}
+
       {mode === 'card' && (
-        <Flashcards key={set.id} words={set.words} known={known} toggle={toggle} />
+        <Flashcards
+          key={set.id}
+          words={set.words}
+          known={known}
+          toggle={toggle}
+          onQuiz={() => setMode('quiz')}
+        />
       )}
       {mode === 'list' && <WordList words={set.words} known={known} toggle={toggle} />}
       {mode === 'quiz' && (
@@ -140,101 +188,241 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
 
 type KnownProps = { words: Word[]; known: Set<number>; toggle: (id: number, on: boolean) => void };
 
-function Flashcards({ words, known, toggle }: KnownProps) {
-  const [i, setI] = useState(0);
+type Turn = { word: Word; knew: boolean; wasKnown: boolean };
+
+/** One round through the cards. Each is sorted into "Cần ôn" or "Đã nhớ"; the first group can be studied again. */
+function Flashcards({ words, known, toggle, onQuiz }: KnownProps & { onQuiz: () => void }) {
+  const [queue, setQueue] = useState(words);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [flipped, setFlipped] = useState(false);
-  const w = words[i];
-  const go = useCallback(
-    (d: number) => {
+  const w = queue[turns.length] as Word | undefined;
+
+  const start = (cards: Word[]) => {
+    setQueue(cards);
+    setTurns([]);
+    setFlipped(false);
+  };
+  const rate = useCallback(
+    (knew: boolean) => {
+      if (!w) return;
+      setTurns((t) => [...t, { word: w, knew, wasKnown: known.has(w.id) }]);
       setFlipped(false);
-      setI((x) => (x + d + words.length) % words.length);
+      toggle(w.id, knew);
     },
-    [words.length],
+    [w, known, toggle],
   );
+  const undo = () => {
+    const last = turns.at(-1);
+    if (!last) return;
+    setTurns(turns.slice(0, -1));
+    setFlipped(false);
+    toggle(last.word.id, last.wasKnown);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return;
-      if (e.key === 'ArrowRight') go(1);
-      if (e.key === 'ArrowLeft') go(-1);
-      if (e.key === ' ') {
+      const el = e.target as HTMLElement;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (el.closest('input, textarea, select, [role=dialog]')) return;
+      if (e.key === 'ArrowRight') rate(true);
+      if (e.key === 'ArrowLeft') rate(false);
+      // Space on a focused button already presses it.
+      if (e.key === ' ' && w && !el.closest('button, a')) {
         e.preventDefault();
         setFlipped((f) => !f);
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [go]);
+  }, [rate, w]);
 
-  const isKnown = known.has(w.id);
-  return (
-    <div className="mt-8 max-w-[560px] mx-auto">
-      <button
-        type="button"
-        onClick={() => setFlipped((f) => !f)}
-        className={`flip block w-full select-none ${flipped ? 'is-flipped' : ''}`}
-        title="Bấm để lật thẻ"
-        aria-label={`Thẻ ${w.word}, bấm để lật`}
-      >
-        <div className="flip-inner h-[300px]">
-          <div className="flip-face rounded-2xl bg-gradient-to-br from-brand to-brand-hero-via text-white shadow-lg grid place-items-center text-center p-6">
-            <div>
-              <p className="text-[40px] sm:text-[48px] font-extrabold">{w.word}</p>
-              <p className="mt-1 text-white/80 text-lg">{w.ipa}</p>
-              <p className="mt-6 text-white/60 text-[13px]">Bấm để xem nghĩa ↻</p>
-            </div>
-          </div>
-          <div className="flip-face flip-back rounded-2xl bg-white border-2 border-brand shadow-lg grid place-items-center text-center p-6">
-            <div>
-              <p className="text-[13px] font-bold text-brand uppercase">{w.part_of_speech}</p>
-              <p className="mt-1 text-[30px] font-extrabold text-brand-ink">{w.meaning}</p>
-              {w.family && <p className="mt-2 text-[14px] text-body">Họ của từ: {w.family}</p>}
-              {w.example && <p className="mt-4 text-[16px] italic text-body">“{w.example}”</p>}
-            </div>
-          </div>
+  // Swipe: right = known, left = again. The click that ends a swipe must not flip the card.
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const swipe = {
+    onPointerDown: (e: React.PointerEvent) => {
+      swiped.current = false;
+      from.current = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+      if (from.current) e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerCancel: () => {
+      from.current = null;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (!from.current) return;
+      const dx = e.clientX - from.current.x;
+      const dy = e.clientY - from.current.y;
+      from.current = null;
+      if (Math.abs(dx) <= 60 || Math.abs(dx) <= 1.6 * Math.abs(dy)) return;
+      swiped.current = true;
+      rate(dx > 0);
+    },
+  };
+
+  if (!w) {
+    const again = turns.filter((t) => !t.knew).map((t) => t.word);
+    return (
+      <div className="mt-8 mx-auto max-w-[640px] rounded-2xl border border-gray-200 bg-white p-8 text-center">
+        <Icon
+          name={again.length ? 'flag' : 'trophy'}
+          className="mx-auto h-12 w-12 text-brand"
+          strokeWidth={1.7}
+        />
+        <h2 className="mt-3 text-[26px] font-extrabold text-brand-ink">
+          {again.length ? 'Xong một lượt!' : 'Bạn nhớ hết rồi!'}
+        </h2>
+        <p className="mt-1 text-[15px] text-body">
+          Đã nhớ {turns.length - again.length}/{turns.length} từ
+        </p>
+        {again.length > 0 && (
+          <p className="mt-3 text-[15px] font-bold text-brand-ink" lang="en">
+            {again.map((a) => a.word).join(' · ')}
+          </p>
+        )}
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <button
+            onClick={() => start(words)}
+            className="h-12 rounded-md border border-gray-300 px-6 font-bold text-brand-ink hover:border-brand"
+          >
+            Học lại cả bộ
+          </button>
+          {again.length ? (
+            <button
+              onClick={() => start(again)}
+              className="h-12 rounded-md bg-brand px-6 font-bold text-white hover:bg-brand-dark"
+            >
+              Ôn lại {again.length} từ
+            </button>
+          ) : (
+            <button
+              onClick={onQuiz}
+              className="h-12 rounded-md bg-brand px-6 font-bold text-white hover:bg-brand-dark"
+            >
+              Làm bài kiểm tra
+            </button>
+          )}
         </div>
-      </button>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <button
-          onClick={() => go(-1)}
-          aria-label="Thẻ trước"
-          className="w-11 h-11 rounded-full border border-brand text-brand font-black text-lg"
-        >
-          ‹
-        </button>
-        <button
-          onClick={() => speak(w.word)}
-          className="h-11 px-4 rounded-full bg-brand-sky text-brand font-bold text-[14px]"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Icon name="speaker" className="w-4 h-4" strokeWidth={1.9} />
-            Nghe
+      </div>
+    );
+  }
+
+  const face =
+    'flip-face rounded-2xl border border-gray-200 bg-white shadow-lg grid place-items-center text-center px-6 py-14';
+  const hint = (
+    <span className="absolute inset-x-0 bottom-5 inline-flex items-center justify-center gap-1.5 text-[13px] font-bold text-body">
+      <Icon name="rotate" className="h-4 w-4" /> {flipped ? 'Lật lại' : 'Lật thẻ xem nghĩa'}
+    </span>
+  );
+  return (
+    <div className="mt-2 sm:mt-6 max-w-[620px] mx-auto">
+      <div className="mb-1 sm:mb-3 flex items-center justify-between text-[14px] font-bold text-body">
+        <span>
+          Thẻ {turns.length + 1} / {queue.length}
+          <span className="sm:hidden">
+            {' '}
+            · Đã thuộc {words.filter((x) => known.has(x.id)).length}
           </span>
-        </button>
-        <span className="text-[14px] font-bold text-brand-ink whitespace-nowrap">
-          {i + 1} / {words.length}
         </span>
         <button
-          onClick={() => toggle(w.id, !isKnown)}
-          className={`order-last sm:order-none w-full sm:w-auto h-11 px-4 rounded-full font-bold text-[14px] border ${isKnown ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-brand-ink'}`}
+          onClick={() => start(shuffle(queue))}
+          className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-brand-ink hover:bg-brand-soft"
         >
-          {isKnown ? 'Đã thuộc ✓' : 'Đánh dấu đã thuộc'}
-        </button>
-        <button
-          onClick={() => go(1)}
-          aria-label="Thẻ sau"
-          className="w-11 h-11 rounded-full bg-brand text-white font-black text-lg"
-        >
-          ›
+          <Icon name="shuffle" className="h-4 w-4" /> Trộn thẻ
         </button>
       </div>
+      <div className="relative">
+        {/* A new element per card: the next word must not show its meaning while turning back. */}
+        <button
+          key={turns.length}
+          type="button"
+          {...swipe}
+          onClick={() => {
+            if (!swiped.current) setFlipped((f) => !f);
+          }}
+          className={`flip block w-full touch-pan-y select-none ${flipped ? 'is-flipped' : ''}`}
+          aria-label={
+            flipped ? `${w.word}: ${w.meaning}. Bấm để lật lại` : `${w.word}. Bấm để lật xem nghĩa`
+          }
+        >
+          <span className="flip-inner block h-[290px] sm:h-[380px]">
+            <span className={face}>
+              <span>
+                <span
+                  className="block font-display text-[42px] leading-tight font-extrabold text-brand-ink sm:text-[54px] wrap-anywhere"
+                  lang="en"
+                >
+                  {w.word}
+                </span>
+                <span className="mt-2 block text-[19px] text-body">{w.ipa}</span>
+              </span>
+              {hint}
+            </span>
+            <span className={`${face} flip-back`}>
+              <span>
+                <span className="block text-[20px] font-extrabold text-brand" lang="en">
+                  {w.word}
+                </span>
+                <span className="mt-1 block font-display text-[30px] leading-tight font-extrabold text-brand-ink sm:text-[36px]">
+                  {w.meaning}
+                </span>
+                {w.family && (
+                  <span className="mt-2 block text-[14px] text-body">Họ của từ: {w.family}</span>
+                )}
+                {w.example && (
+                  <span className="mt-4 block text-[16px] italic text-body">“{w.example}”</span>
+                )}
+              </span>
+              {hint}
+            </span>
+          </span>
+        </button>
+        <span className="absolute top-4 left-4 rounded-lg bg-brand-sky px-3 py-1 text-[13px] font-bold text-brand-ink">
+          {PART[w.part_of_speech] ?? w.part_of_speech}
+        </span>
+        <button
+          onClick={() => speak(w.word)}
+          aria-label={`Nghe phát âm ${w.word}`}
+          className="absolute top-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-brand-sky text-brand"
+        >
+          <Icon name="speaker" className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <button
+          onClick={() => rate(false)}
+          className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-brand-accent/40 bg-tint-peach text-[16px] font-extrabold text-brand-accent"
+        >
+          <Icon name="rotate" className="h-5 w-5" /> Cần ôn
+        </button>
+        <button
+          onClick={undo}
+          disabled={!turns.length}
+          aria-label="Quay lại thẻ trước"
+          title="Quay lại thẻ trước"
+          className="grid h-12 w-12 place-items-center rounded-full border border-gray-300 bg-white text-brand-ink disabled:opacity-40"
+        >
+          <Icon name="undo" className="h-5 w-5" />
+        </button>
+        <button
+          onClick={() => rate(true)}
+          className="inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-brand text-[16px] font-extrabold text-white hover:bg-brand-dark"
+        >
+          <Icon name="check" className="h-5 w-5" strokeWidth={2.6} /> Đã nhớ
+        </button>
+      </div>
+      <p className="mt-4 text-center text-[13px] font-semibold text-body">
+        <span className="lg:hidden">Vuốt trái để ôn lại, vuốt phải nếu đã nhớ</span>
+        <span className="hidden lg:inline">
+          Phím <b>←</b> Cần ôn · <b>Space</b> Lật thẻ · <b>→</b> Đã nhớ
+        </span>
+      </p>
     </div>
   );
 }
 
 function WordList({ words, known, toggle }: KnownProps) {
   return (
-    <div className="mt-8 overflow-x-auto rounded-xl border border-gray-200">
+    <div className="mt-8 overflow-x-auto rounded-xl border border-gray-200 bg-white">
       <table className="w-full text-[14px]">
         <thead className="bg-brand-soft text-left text-brand-ink">
           <tr>
@@ -251,7 +439,7 @@ function WordList({ words, known, toggle }: KnownProps) {
               <td className="p-3">
                 <button
                   onClick={() => speak(w.word)}
-                  className="font-extrabold text-brand inline-flex items-center gap-1.5"
+                  className="min-h-11 font-extrabold text-brand inline-flex items-center gap-1.5"
                 >
                   <Icon name="speaker" className="w-4 h-4" strokeWidth={1.9} />
                   {w.word}
@@ -268,7 +456,7 @@ function WordList({ words, known, toggle }: KnownProps) {
                   aria-label={`Đã thuộc ${w.word}`}
                   checked={known.has(w.id)}
                   onChange={(e) => toggle(w.id, e.target.checked)}
-                  className="w-4 h-4 accent-brand"
+                  className="w-6 h-6 accent-brand"
                 />
               </td>
             </tr>
@@ -301,8 +489,8 @@ function Quiz({ words, onCorrect }: { words: Word[]; onCorrect: (id: number) => 
 
   if (qi >= quiz.length)
     return (
-      <div className="mt-8 max-w-[640px] mx-auto rounded-2xl bg-brand-soft p-10 text-center">
-        <div className="mx-auto w-16 h-16 rounded-full bg-white text-brand grid place-items-center shadow">
+      <div className="mt-8 max-w-[640px] mx-auto rounded-2xl border border-gray-200 bg-white p-10 text-center">
+        <div className="mx-auto w-16 h-16 rounded-full bg-brand-sky text-brand grid place-items-center">
           <Icon name="trophy" className="w-8 h-8" strokeWidth={1.9} />
         </div>
         <p className="mt-3 text-[26px] font-extrabold text-brand-ink">
@@ -335,14 +523,14 @@ function Quiz({ words, onCorrect }: { words: Word[]; onCorrect: (id: number) => 
       </div>
       <div className="mt-5 grid sm:grid-cols-2 gap-3">
         {q.opts.map((o, k) => {
-          let c = 'border-gray-200 hover:border-brand/60 text-brand-ink';
+          let c = 'border-gray-200 bg-white hover:border-brand/60 text-brand-ink';
           if (picked !== null)
             c =
               o === q.w.meaning
                 ? 'border-green-500 bg-green-50 text-green-800'
                 : o === picked
                   ? 'border-red-400 bg-red-50 text-red-700'
-                  : 'border-gray-200 text-body opacity-60';
+                  : 'border-gray-200 bg-white text-body';
           return (
             <button
               key={k}
@@ -355,7 +543,7 @@ function Quiz({ words, onCorrect }: { words: Word[]; onCorrect: (id: number) => 
                 speak(q.w.word);
                 setPicked(o);
               }}
-              className={`rounded-xl border-2 px-4 py-3 text-left font-semibold ${c}`}
+              className={`rounded-xl border-2 min-h-14 px-4 py-3 text-left font-semibold ${c}`}
             >
               {o}
             </button>
@@ -369,7 +557,7 @@ function Quiz({ words, onCorrect }: { words: Word[]; onCorrect: (id: number) => 
               setQi((x) => x + 1);
               setPicked(null);
             }}
-            className="h-10 px-5 rounded-md bg-brand text-white font-bold text-[14px]"
+            className="h-12 px-6 rounded-md bg-brand text-white font-bold text-[14px]"
           >
             Tiếp ›
           </button>

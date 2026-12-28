@@ -48,7 +48,7 @@ export function OrderView({ code }: { code: string }) {
   if (!order) {
     if (failed === 401 || failed === 404)
       return (
-        <div className="mx-auto max-w-[520px] rounded-2xl bg-brand-soft p-10 text-center">
+        <div className="mx-auto max-w-[520px] rounded-2xl border border-gray-200 bg-white p-8 text-center">
           <p className="font-bold text-brand-ink">
             {failed === 401 ? 'Đăng nhập để xem đơn hàng.' : 'Không tìm thấy đơn hàng này.'}
           </p>
@@ -67,7 +67,7 @@ export function OrderView({ code }: { code: string }) {
     return (
       <>
         {failed > 0 && <p className="mb-4 text-body">Máy chủ đang bận, trang sẽ tự thử lại…</p>}
-        <div className="h-80 rounded-2xl bg-gray-50 animate-pulse" />
+        <div className="h-80 rounded-2xl bg-gray-100 animate-pulse" />
       </>
     );
   }
@@ -104,7 +104,7 @@ export function OrderView({ code }: { code: string }) {
       )}
 
       {order.status === 'pending' && pay && (
-        <div className="mt-6 grid gap-6 rounded-2xl border border-gray-200 p-5 md:grid-cols-[280px_1fr] md:p-6">
+        <div className="mt-6 grid gap-6 rounded-2xl border border-gray-200 bg-white p-5 md:grid-cols-[280px_1fr] md:p-6">
           <div className="text-center">
             {/* eslint-disable-next-line @next/next/no-img-element -- made per order by the QR service */}
             <img
@@ -113,7 +113,7 @@ export function OrderView({ code }: { code: string }) {
               width={280}
               height={280}
               referrerPolicy="no-referrer"
-              className="mx-auto h-auto w-full max-w-[280px]"
+              className="mx-auto h-auto w-full max-w-[280px] bg-[white] p-2"
             />
             <p className="mt-2 text-[13px] text-body">Mở app ngân hàng và quét mã này.</p>
           </div>

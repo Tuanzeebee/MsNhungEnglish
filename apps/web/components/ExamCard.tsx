@@ -35,7 +35,7 @@ export function ExamCard({ exam }: { exam: ExamSummary }) {
         </span>
       </div>
       <div className="p-4 flex-1 flex flex-col">
-        <h3 className="text-[17px] font-bold leading-snug text-brand-ink line-clamp-2 min-h-[46px]">
+        <h3 className="text-[17px] font-bold leading-snug text-brand-ink line-clamp-2 sm:min-h-[46px]">
           {exam.title}
         </h3>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-body">

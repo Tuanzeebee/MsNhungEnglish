@@ -17,10 +17,10 @@ export function AttemptHistory() {
     });
   }, []);
 
-  if (!rows) return <div className="h-20 rounded-lg bg-gray-50 animate-pulse" />;
+  if (!rows) return <div className="h-20 rounded-lg bg-gray-100 animate-pulse" />;
   if (guest)
     return (
-      <p className="text-body text-[14px] rounded-lg bg-brand-soft p-5">
+      <p className="text-body text-[14px] rounded-xl border border-gray-200 bg-white p-5">
         <Link href="/dang-nhap?next=/phong-thi" className="font-bold text-brand underline">
           Đăng nhập
         </Link>{' '}
@@ -29,13 +29,13 @@ export function AttemptHistory() {
     );
   if (!rows.length)
     return (
-      <p className="text-body text-[14px] rounded-lg bg-brand-soft p-5">
+      <p className="text-body text-[14px] rounded-xl border border-gray-200 bg-white p-5">
         Bạn chưa làm đề nào. Chọn một đề ở trên để bắt đầu nhé!
       </p>
     );
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
+    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
       <table className="w-full text-[14px]">
         <thead className="bg-gray-50 text-left text-brand-ink">
           <tr>

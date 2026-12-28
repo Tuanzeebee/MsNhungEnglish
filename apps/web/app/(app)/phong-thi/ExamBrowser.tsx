@@ -31,72 +31,67 @@ export function ExamBrowser({ exams: initial }: { exams: ExamSummary[] }) {
       (!q || e.title.toLowerCase().includes(q.toLowerCase())),
   );
 
-  const radios = (name: string, values: string[], value: string, set: (v: string) => void) =>
-    values.map((v) => (
-      <label key={v} className="flex items-center gap-2 cursor-pointer">
-        <input
-          type="radio"
-          name={name}
-          value={v}
-          checked={value === v}
-          onChange={() => set(v)}
-          className="accent-brand w-4 h-4"
-        />
-        {v}
-      </label>
-    ));
+  const pills = (
+    label: string,
+    name: string,
+    values: string[],
+    value: string,
+    set: (v: string) => void,
+  ) => (
+    <fieldset className="flex flex-wrap items-center gap-2">
+      <legend className="sr-only">{label}</legend>
+      <span className="w-[72px] text-[14px] font-bold text-body" aria-hidden="true">
+        {label}
+      </span>
+      {['', ...values].map((v) => (
+        <label
+          key={v}
+          className="inline-flex h-11 cursor-pointer items-center rounded-full border border-gray-300 bg-white px-4 text-[14px] font-bold text-brand-ink hover:border-brand has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+        >
+          <input
+            type="radio"
+            name={name}
+            value={v}
+            checked={value === v}
+            onChange={() => set(v)}
+            className="sr-only"
+          />
+          {v || 'Tất cả'}
+        </label>
+      ))}
+    </fieldset>
+  );
 
   return (
-    <div className="grid md:grid-cols-[200px_1fr] gap-8">
-      <aside className="space-y-5">
-        <button
-          onClick={() => {
-            setSkill('');
-            setLevel('');
-          }}
-          className="w-full text-left px-3 py-2 rounded-lg border border-brand bg-brand-soft font-bold text-[14px] text-brand-ink"
-        >
-          Tất cả đề
-        </button>
-        <div className="rounded-lg border border-gray-200 overflow-hidden">
-          <p className="px-3 py-2.5 bg-gray-50 font-bold text-[14px] text-brand-ink">Kỹ năng</p>
-          <div className="p-3 space-y-2 text-[14px] font-semibold text-brand-ink">
-            {radios('skill', skills, skill, setSkill)}
-          </div>
+    <>
+      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+        <div className="space-y-3">
+          {pills('Kỹ năng', 'skill', skills, skill, setSkill)}
+          {pills('Trình độ', 'level', levels, level, setLevel)}
         </div>
-        <div className="rounded-lg border border-gray-200 overflow-hidden">
-          <p className="px-3 py-2.5 bg-gray-50 font-bold text-[14px] text-brand-ink">Trình độ</p>
-          <div className="p-3 space-y-2 text-[14px] font-semibold text-brand-ink">
-            {radios('level', levels, level, setLevel)}
-          </div>
+        <div className="relative lg:w-[280px]">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm tên đề thi..."
+            aria-label="Tìm tên đề thi"
+            className="h-11 w-full rounded-md border border-gray-300 bg-white pr-10 pl-4 text-[15px] focus:border-brand focus:outline-none"
+          />
+          <Icon
+            name="search"
+            className="absolute top-3.5 right-3.5 h-4 w-4 text-gray-400"
+            strokeWidth={2}
+          />
         </div>
-      </aside>
-      <div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h2 className="text-[26px] font-extrabold text-brand-ink">Đề thi miễn phí</h2>
-          <div className="relative sm:w-[260px]">
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm tên đề thi..."
-              aria-label="Tìm tên đề thi"
-              className="w-full h-9 rounded-md border border-gray-200 pl-3 pr-9 text-[13px] focus:outline-none focus:border-brand"
-            />
-            <Icon
-              name="search"
-              className="w-4 h-4 absolute right-3 top-2.5 text-gray-400"
-              strokeWidth={2}
-            />
-          </div>
-        </div>
-        <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {list.map((e) => (
-            <ExamCard key={e.id} exam={e} />
-          ))}
-        </div>
-        {!list.length && <p className="mt-10 text-center text-body">Không tìm thấy đề phù hợp.</p>}
       </div>
-    </div>
+      <h2 className="sr-only">Đề thi miễn phí</h2>
+      <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {list.map((e) => (
+          <ExamCard key={e.id} exam={e} />
+        ))}
+      </div>
+      {!list.length && <p className="mt-10 text-center text-body">Không tìm thấy đề phù hợp.</p>}
+    </>
   );
 }

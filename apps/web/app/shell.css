@@ -76,7 +76,7 @@
 .look-thumb[data-bg='lavender'] {
   background-image: linear-gradient(
     160deg,
-    color-mix(in srgb, #a88bff 28%, var(--color-page)),
+    color-mix(in srgb, #a88bff 20%, var(--color-page)),
     color-mix(in srgb, #f0a8d8 18%, var(--color-page)) 55%,
     var(--color-page)
   );
@@ -101,9 +101,6 @@
   );
 }
 /* Exams and results: the picture is barely there. */
-.app.app-calm {
-  padding-bottom: 0;
-}
 .app.app-calm > .app-bg::after {
   background: color-mix(in srgb, var(--color-page) 93%, transparent) !important;
 }
@@ -323,12 +320,14 @@
   padding-block: 36px 64px;
 }
 /* Main buttons look pressable in the two playful themes. */
-.app:not([data-theme='tide']) .app-main :is(a, button).bg-brand:not(.rounded-full, :disabled) {
+.app:not([data-theme='tide'])
+  .app-main
+  :is(a, button).bg-brand:not(.rounded-full, :disabled, [aria-pressed], [role='tab']) {
   box-shadow: 0 4px 0 color-mix(in srgb, var(--color-brand) 62%, #000);
 }
 .app:not([data-theme='tide'])
   .app-main
-  :is(a, button).bg-brand:not(.rounded-full, :disabled):active {
+  :is(a, button).bg-brand:not(.rounded-full, :disabled, [aria-pressed], [role='tab']):active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 color-mix(in srgb, var(--color-brand) 62%, #000);
 }
@@ -439,7 +438,9 @@
 @media (max-width: 1099px) {
   .app {
     --bar: 66px;
-    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .app-footer {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom)); /* the bottom bar covers this */
   }
   .app-header-in {
     width: calc(100% - 28px);

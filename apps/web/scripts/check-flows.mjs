@@ -96,4 +96,69 @@ await step(
     assert.equal(await page.locator('#app').getAttribute('data-theme'), 'atlas');
   },
 );
+await step(
+  'flashcards: rate, undo, study the hard ones again, kept after a reload',
+  async (page) => {
+    await signIn(page, 'moi', '?next=/tu-vung');
+    const card = page.locator('.flip');
+    const wait = () => page.waitForLoadState('networkidle');
+    const total = Number((await page.getByText(/^Thẻ 1 \/ /).textContent()).match(/\/ (\d+)/)[1]);
+    await page.keyboard.press(' ');
+    await page.locator('.flip.is-flipped').waitFor();
+    await page.keyboard.press('ArrowRight');
+    await page.getByText(/^Thẻ 2 /).waitFor();
+    await page.getByRole('button', { name: 'Quay lại thẻ trước' }).click();
+    await page.getByText(/^Thẻ 1 /).waitFor();
+    await page.getByText(`Đã thuộc 0/${total}`).waitFor();
+    // Swipe left, then right.
+    const box = await card.boundingBox();
+    for (const to of [-150, 150]) {
+      await page.mouse.move(box.x + box.width / 2, box.y + 60);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + to, box.y + 65, { steps: 4 });
+      await page.mouse.up();
+    }
+    await page.getByText(/^Thẻ 3 /).waitFor();
+    assert.equal(
+      await page.locator('.flip.is-flipped').count(),
+      0,
+      'a swipe must not flip the card',
+    );
+    for (let i = 2; i < total; i++) await page.getByRole('button', { name: 'Đã nhớ' }).click();
+    await page.getByText(`Đã nhớ ${total - 1}/${total} từ`).waitFor();
+    await page.getByRole('button', { name: 'Ôn lại 1 từ' }).click();
+    await page.getByText('Thẻ 1 / 1').waitFor();
+    await wait();
+    await page.waitForTimeout(500);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByText(`Đã thuộc ${total - 1}/${total}`).waitFor();
+    assert.match(
+      await page.locator('.app-xp').textContent(),
+      new RegExp(`${2 * total} XP|${2 * total - 2} XP`),
+    );
+  },
+);
+await step('guest flashcards are kept in this browser', async (page) => {
+  await page.goto(`${base}/tu-vung`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Đã nhớ' }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByText('Đã thuộc 1/').first().waitFor();
+});
+await step('exam: answer, reload, resume, submit, result', async (page) => {
+  await signIn(page, 'hocsinh', '?next=/lam-bai/1');
+  await page
+    .getByRole('button', { name: /Bắt đầu|Vào làm/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Nộp bài' }).first().waitFor();
+  await page.locator('main button:has(span.rounded-full)').first().click();
+  await page.getByText('Đã làm 1/').waitFor();
+  page.on('dialog', (d) => d.accept());
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Làm tiếp' }).click();
+  await page.getByText('Đã làm 1/').waitFor();
+  await page.getByRole('button', { name: 'Nộp bài' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Nộp bài' }).click();
+  await page.waitForURL('**/ket-qua/*');
+});
 await browser.close();

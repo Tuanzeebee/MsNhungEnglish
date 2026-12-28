@@ -62,7 +62,7 @@ export function AttemptReview({ id }: { id: number }) {
             >
               <Link
                 href={`/dang-nhap?next=/ket-qua/${id}`}
-                className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
               >
                 Đăng nhập
               </Link>
@@ -74,7 +74,7 @@ export function AttemptReview({ id }: { id: number }) {
             >
               <Link
                 href="/phong-thi"
-                className="mt-6 inline-flex h-10 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
               >
                 Về phòng thi
               </Link>
@@ -170,7 +170,7 @@ export function AttemptReview({ id }: { id: number }) {
                 {result.student_name ? (
                   <Link
                     href={`/quan-tri/ket-qua/${result.exam_id}`}
-                    className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                    className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
                   >
                     ← Kết quả của đề
                   </Link>
@@ -178,13 +178,13 @@ export function AttemptReview({ id }: { id: number }) {
                   <>
                     <Link
                       href={`/lam-bai/${result.exam_id}`}
-                      className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                      className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
                     >
                       Làm lại
                     </Link>
                     <Link
                       href="/phong-thi"
-                      className="h-10 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                      className="h-11 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
                     >
                       Làm đề khác
                     </Link>
@@ -264,7 +264,7 @@ export function AttemptReview({ id }: { id: number }) {
                   type="button"
                   aria-pressed={onlyWrong === value}
                   onClick={() => setOnlyWrong(value)}
-                  className={`h-9 px-4 rounded-md border font-bold ${onlyWrong === value ? 'border-brand bg-brand text-white' : 'border-gray-300 text-brand-ink'}`}
+                  className={`h-11 px-4 rounded-md border font-bold ${onlyWrong === value ? 'border-brand bg-brand text-white' : 'border-gray-300 text-brand-ink'}`}
                 >
                   {label}
                 </button>
@@ -274,7 +274,7 @@ export function AttemptReview({ id }: { id: number }) {
                   aria-label="Lọc theo Part"
                   value={part}
                   onChange={(e) => setPart(Number(e.target.value))}
-                  className="h-9 rounded-md border border-gray-300 bg-white px-3 font-semibold text-brand-ink"
+                  className="h-11 rounded-md border border-gray-300 bg-white px-3 font-semibold text-brand-ink"
                 >
                   <option value={0}>Mọi Part</option>
                   {result.part_scores.map((p) => (
@@ -305,7 +305,7 @@ export function AttemptReview({ id }: { id: number }) {
                     </div>
                   )}
                   {s.transcript && (
-                    <details className="rounded-xl border border-gray-200 p-4">
+                    <details className="rounded-xl border border-gray-200 bg-white p-4">
                       <summary className="cursor-pointer font-bold text-brand text-[14px]">
                         Transcript (lời thoại)
                       </summary>
@@ -322,7 +322,7 @@ export function AttemptReview({ id }: { id: number }) {
                       >
                         <div className="flex items-start gap-3">
                           <span
-                            className={`shrink-0 min-w-7 h-7 px-1.5 rounded-full grid place-items-center text-[13px] font-extrabold text-white ${q.is_correct ? 'bg-green-500' : 'bg-red-500'}`}
+                            className={`shrink-0 min-w-7 h-7 px-1.5 rounded-full grid place-items-center text-[13px] font-extrabold ${q.is_correct ? 'bg-green-100 text-green-800' : 'bg-red-50 text-red-700'}`}
                           >
                             {q.number}
                           </span>

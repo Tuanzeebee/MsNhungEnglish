@@ -83,13 +83,13 @@ export function ExamIntro({
             <div className="mt-3 flex justify-center gap-3">
               <Link
                 href={`/dang-nhap?next=/lam-bai/${exam.id}`}
-                className="h-10 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="h-11 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
               >
                 Đăng nhập
               </Link>
               <Link
                 href={`/dang-ky?next=/lam-bai/${exam.id}`}
-                className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
               >
                 Đăng ký
               </Link>

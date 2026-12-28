@@ -17,10 +17,7 @@ async function Trainer() {
 
 export default function VocabPage() {
   return (
-    <AppPage
-      title="Từ vựng"
-      intro="Chọn chủ đề, lật thẻ để xem nghĩa và nghe phát âm. Từ nào chưa chắc thì để vào nhóm cần ôn."
-    >
+    <AppPage title="Từ vựng">
       <Suspense fallback={<div className="h-[420px] rounded-2xl bg-gray-100 animate-pulse" />}>
         <Trainer />
       </Suspense>

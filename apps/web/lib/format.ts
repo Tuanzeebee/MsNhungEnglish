@@ -13,5 +13,5 @@ export function formatClock(seconds: number): string {
 
 export function scoreColor(correct: number, total: number): string {
   const p = total ? correct / total : 0;
-  return p >= 0.7 ? 'text-green-600' : p >= 0.5 ? 'text-amber-600' : 'text-red-600';
+  return p >= 0.7 ? 'text-green-700' : p >= 0.5 ? 'text-amber-800' : 'text-red-600';
 }

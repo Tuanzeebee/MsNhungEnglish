@@ -90,7 +90,7 @@ export function CartView({ shop }: { shop: Schemas['ShopWindow'] }) {
     return (
       <>
         {notices}
-        <div className="mt-6 rounded-2xl bg-brand-soft p-10 text-center">
+        <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-8 text-center">
           <p className="font-bold text-brand-ink">Giỏ hàng đang trống.</p>
           <Link href="/de-chon-loc" className={`${main} mt-6 sm:w-auto`}>
             Xem đề chọn lọc
@@ -106,13 +106,13 @@ export function CartView({ shop }: { shop: Schemas['ShopWindow'] }) {
         .map((e) => ({ kind: 'exam', id: e.id, title: e.title, price_vnd: e.price_vnd }))
     : quote?.lines;
   if (!lines)
-    return error ? notices : <div className="mt-6 h-60 rounded-2xl bg-gray-50 animate-pulse" />;
+    return error ? notices : <div className="mt-6 h-60 rounded-2xl bg-gray-100 animate-pulse" />;
   const total = guest ? lines.reduce((n, l) => n + l.price_vnd, 0) : quote!.total_vnd;
 
   return (
     <>
       {notices}
-      <ul className="mt-6 divide-y divide-gray-100 rounded-2xl border border-gray-200">
+      <ul className="mt-6 divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
         {lines.map((l) => (
           <li key={`${l.kind}${l.id}`} className="flex items-center gap-3 p-4">
             <span className="min-w-0 flex-1 text-[15px] font-bold text-brand-ink wrap-anywhere">
