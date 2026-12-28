@@ -33,7 +33,7 @@ export function Modal({
       onClose={() => !ref.current?.open && onClose()}
       onCancel={(e) => locked && e.preventDefault()}
       aria-labelledby={titleId}
-      className={`m-auto w-[calc(100%-1.5rem)] ${narrow ? 'max-w-[460px]' : 'max-w-[640px]'} rounded-2xl bg-white p-5 text-left md:p-6 backdrop:bg-brand-ink/50`}
+      className={`m-auto w-[calc(100%-1.5rem)] ${narrow ? 'max-w-[460px]' : 'max-w-[640px]'} rounded-2xl bg-white p-5 text-left md:p-6 backdrop:bg-solid/60`}
     >
       <h2 id={titleId} className="text-[20px] font-extrabold text-brand-ink wrap-anywhere">
         {title}

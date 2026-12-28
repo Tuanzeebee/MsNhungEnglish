@@ -69,7 +69,7 @@ export function SourcePicker({
       ref={ref}
       onClose={onClose}
       aria-labelledby="source-title"
-      className="m-0 sm:m-auto w-full h-full max-w-none max-h-none sm:h-auto sm:max-h-[85vh] sm:max-w-[720px] sm:rounded-2xl bg-white p-0 backdrop:bg-brand-ink/50"
+      className="m-0 sm:m-auto w-full h-full max-w-none max-h-none sm:h-auto sm:max-h-[85vh] sm:max-w-[720px] sm:rounded-2xl bg-white p-0 backdrop:bg-solid/60"
     >
       <div className="flex h-full flex-col sm:max-h-[85vh]">
         <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-4">

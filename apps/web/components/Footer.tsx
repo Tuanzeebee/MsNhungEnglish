@@ -12,7 +12,7 @@ function Column({ title, items }: { title: string; items: [string, string][] }) 
       <ul className="space-y-3 text-[13px] font-semibold">
         {items.map(([label, href]) => (
           <li key={label}>
-            <Link href={href} className="hover:text-brand-accent">
+            <Link href={href} className="hover:text-sun">
               {label}
             </Link>
           </li>
@@ -62,7 +62,7 @@ async function Year() {
 
 export function Footer() {
   return (
-    <footer className="bg-brand-ink text-white">
+    <footer className="bg-solid text-white">
       <div className="mx-auto max-w-site px-4 pt-12 pb-10">
         <Link href="/" className="inline-block mb-8" aria-label={SITE.brand}>
           <Logo light />

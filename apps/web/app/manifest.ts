@@ -14,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    theme_color: tokens.colors.brand.DEFAULT,
-    background_color: '#ffffff',
+    theme_color: tokens.themes.atlas.page,
+    background_color: tokens.themes.atlas.page,
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

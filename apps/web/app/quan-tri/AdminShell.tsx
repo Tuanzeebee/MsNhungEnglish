@@ -163,7 +163,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-brand-soft">
+    <div data-theme="tide" className="min-h-screen bg-page">
       <aside className="hidden md:block fixed inset-y-0 left-0 w-60 z-40">{sidebar}</aside>
 
       <div className="md:hidden sticky top-0 z-40 flex items-center justify-between bg-brand-ink px-4 h-14">
