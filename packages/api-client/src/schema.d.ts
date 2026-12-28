@@ -109,6 +109,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Đổi giao diện và hình nền của web app */
+        put: operations["putLook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * XP, cấp, chuỗi ngày học, nhiệm vụ hôm nay và huy hiệu
+         * @description Tính từ bài đã nộp và từ đã thuộc, theo ngày Việt Nam. 1 XP mỗi câu đúng (mỗi đề một lần mỗi ngày, lấy lần cao điểm nhất), 2 XP mỗi từ mới thuộc, 150 XP một cấp.
+         */
+        get: operations["getProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/attempts": {
         parameters: {
             query?: never;
@@ -1226,6 +1263,54 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Format: date-time */
             created_at: string;
+            theme: components["schemas"]["Theme"];
+            background: components["schemas"]["Background"];
+        };
+        /** @enum {string} */
+        Theme: "atlas" | "orbit" | "tide";
+        /**
+         * @description default = ảnh của chính giao diện đang chọn
+         * @enum {string}
+         */
+        Background: "default" | "atlas" | "orbit" | "tide" | "summit" | "whale" | "plain" | "dawn" | "mint" | "lavender";
+        Look: {
+            theme: components["schemas"]["Theme"];
+            background: components["schemas"]["Background"];
+        };
+        Progress: {
+            xp: number;
+            level: number;
+            /** @description XP đã có trong cấp hiện tại */
+            level_xp: number;
+            /** @description XP cần cho mỗi cấp */
+            level_size: number;
+            /** @description Số ngày học liên tiếp; hôm nay chưa học thì tính đến hôm qua */
+            streak: number;
+            studied_today: boolean;
+            /** @description Số từ từng thuộc */
+            word_count: number;
+            /** @description Số đề khác nhau đã nộp */
+            exam_count: number;
+            /** @description Tuần này, thứ Hai đến Chủ nhật */
+            week: {
+                /** Format: date */
+                date: string;
+                xp: number;
+            }[];
+            /** @description Nhiệm vụ hôm nay, xong khi value >= goal */
+            tasks: {
+                /** @enum {string} */
+                id: "words" | "exam" | "streak";
+                value: number;
+                goal: number;
+            }[];
+            /** @description Huy hiệu, đạt khi value >= goal */
+            badges: {
+                /** @enum {string} */
+                id: "first_exam" | "words_50" | "streak_7" | "exams_10";
+                value: number;
+                goal: number;
+            }[];
         };
         Tokens: {
             access_token: string;
@@ -2338,6 +2423,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    putLook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Look"];
+            };
+        };
+        responses: {
+            /** @description Tài khoản sau khi lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

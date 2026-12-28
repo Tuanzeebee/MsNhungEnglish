@@ -28,6 +28,7 @@ import (
 	"msnhung/api/internal/httpx"
 	"msnhung/api/internal/importer"
 	"msnhung/api/internal/lead"
+	"msnhung/api/internal/progress"
 	"msnhung/api/internal/shop"
 	"msnhung/api/internal/showcase"
 	"msnhung/api/internal/storage"
@@ -85,6 +86,7 @@ func (a *App) Router() (http.Handler, error) {
 	shopH := shop.NewHandler(a.Shop)
 	leadH := lead.NewHandler(store.New(a.Pool), a.Config.SMTP)
 	showcaseH := showcase.NewHandler(store.New(a.Pool), uploads)
+	progressH := progress.NewHandler(store.New(a.Pool))
 	staff := auth.Require(user.RoleTeacher, user.RoleAdmin)
 	signedIn := auth.Require()
 
@@ -131,6 +133,8 @@ func (a *App) Router() (http.Handler, error) {
 		r.Group(func(r chi.Router) {
 			r.Use(signedIn)
 			r.Get("/me", a.Users.Me)
+			r.Put("/me/look", a.Users.SetLook)
+			r.Get("/me/progress", progressH.Get)
 			r.Get("/me/attempts", attemptH.ListMine)
 			r.Get("/me/known-words", a.Vocab.GetKnown)
 			r.Put("/me/known-words", a.Vocab.PutKnown)

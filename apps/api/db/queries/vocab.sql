@@ -19,17 +19,21 @@ INSERT INTO vocab_words (set_id, position, word, ipa, part_of_speech, meaning, e
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: ListKnownWordIDs :many
-SELECT word_id FROM user_known_words WHERE user_id = $1 ORDER BY word_id;
+SELECT word_id FROM user_known_words WHERE user_id = $1 AND removed_at IS NULL ORDER BY word_id;
 
--- name: DeleteKnownWords :exec
-DELETE FROM user_known_words WHERE user_id = $1;
+-- name: UnmarkKnownWords :exec
+-- Everything that is not in the new list. The rows stay: see migration 00019.
+UPDATE user_known_words SET removed_at = now()
+WHERE user_id = sqlc.arg(user_id) AND removed_at IS NULL
+  AND NOT word_id = ANY (sqlc.arg(word_ids)::bigint[]);
 
 -- name: AddKnownWords :exec
 INSERT INTO user_known_words (user_id, word_id)
 SELECT sqlc.arg(user_id)::bigint, w.id
 FROM vocab_words w
 WHERE w.id = ANY (sqlc.arg(word_ids)::bigint[])
-ON CONFLICT DO NOTHING;
+ON CONFLICT (user_id, word_id) DO UPDATE SET removed_at = NULL
+WHERE user_known_words.removed_at IS NOT NULL;
 
 -- name: ListDecks :many
 SELECT s.id, s.title, s.public,

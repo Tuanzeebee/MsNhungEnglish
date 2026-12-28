@@ -256,7 +256,7 @@ vocab
   .slice(0, 9)
   .forEach((w, i) => known.student.set(w.id, { at: ago((i < 3 ? 0 : i - 2) * DAY), off: false }));
 
-// Same rules as apps/api/internal/progress.
+// Close to apps/api/internal/progress (the streak badge there counts the best streak ever).
 function progress(user) {
   const xpByDay = new Map();
   const add = (day, xp) => xpByDay.set(day, (xpByDay.get(day) ?? 0) + xp);

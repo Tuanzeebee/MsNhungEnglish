@@ -295,12 +295,15 @@ type User struct {
 	Role         string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Theme        string
+	Background   string
 }
 
 type UserKnownWord struct {
 	UserID    int64
 	WordID    int64
 	CreatedAt time.Time
+	RemovedAt *time.Time
 }
 
 type VocabSet struct {

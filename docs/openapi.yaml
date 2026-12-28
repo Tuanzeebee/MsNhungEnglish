@@ -146,6 +146,42 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
 
+  /v1/me/look:
+    put:
+      tags: [auth]
+      operationId: putLook
+      summary: Đổi giao diện và hình nền của web app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Look' }
+      responses:
+        '200':
+          description: Tài khoản sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/progress:
+    get:
+      tags: [auth]
+      operationId: getProgress
+      summary: XP, cấp, chuỗi ngày học, nhiệm vụ hôm nay và huy hiệu
+      description: >-
+        Tính từ bài đã nộp và từ đã thuộc, theo ngày Việt Nam. 1 XP mỗi câu đúng (mỗi đề một lần mỗi ngày, lấy lần
+        cao điểm nhất), 2 XP mỗi từ mới thuộc, 150 XP một cấp.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Progress' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
   /v1/me/attempts:
     get:
       tags: [attempts]
@@ -1599,13 +1635,89 @@ components:
 
     User:
       type: object
-      required: [id, email, name, role, created_at]
+      required: [id, email, name, role, created_at, theme, background]
       properties:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
         name: { type: string }
         role: { $ref: '#/components/schemas/Role' }
         created_at: { type: string, format: date-time }
+        theme: { $ref: '#/components/schemas/Theme' }
+        background: { $ref: '#/components/schemas/Background' }
+
+    Theme:
+      type: string
+      enum: [atlas, orbit, tide]
+    Background:
+      type: string
+      description: 'default = ảnh của chính giao diện đang chọn'
+      enum: [default, atlas, orbit, tide, summit, whale, plain, dawn, mint, lavender]
+    Look:
+      type: object
+      required: [theme, background]
+      additionalProperties: false
+      properties:
+        theme: { $ref: '#/components/schemas/Theme' }
+        background: { $ref: '#/components/schemas/Background' }
+
+    Progress:
+      type: object
+      required:
+        [
+          xp,
+          level,
+          level_xp,
+          level_size,
+          streak,
+          studied_today,
+          word_count,
+          exam_count,
+          week,
+          tasks,
+          badges,
+        ]
+      properties:
+        xp: { type: integer }
+        level: { type: integer, minimum: 1 }
+        level_xp: { type: integer, description: 'XP đã có trong cấp hiện tại' }
+        level_size: { type: integer, description: 'XP cần cho mỗi cấp' }
+        streak:
+          {
+            type: integer,
+            description: 'Số ngày học liên tiếp; hôm nay chưa học thì tính đến hôm qua',
+          }
+        studied_today: { type: boolean }
+        word_count: { type: integer, description: 'Số từ từng thuộc' }
+        exam_count: { type: integer, description: 'Số đề khác nhau đã nộp' }
+        week:
+          type: array
+          description: 'Tuần này, thứ Hai đến Chủ nhật'
+          items:
+            type: object
+            required: [date, xp]
+            properties:
+              date: { type: string, format: date }
+              xp: { type: integer }
+        tasks:
+          type: array
+          description: 'Nhiệm vụ hôm nay, xong khi value >= goal'
+          items:
+            type: object
+            required: [id, value, goal]
+            properties:
+              id: { type: string, enum: [words, exam, streak] }
+              value: { type: integer }
+              goal: { type: integer }
+        badges:
+          type: array
+          description: 'Huy hiệu, đạt khi value >= goal'
+          items:
+            type: object
+            required: [id, value, goal]
+            properties:
+              id: { type: string, enum: [first_exam, words_50, streak_7, exams_10] }
+              value: { type: integer }
+              goal: { type: integer }
 
     Tokens:
       type: object

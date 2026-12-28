@@ -12,7 +12,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, name, password_hash, role)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, name, password_hash, role, created_at, updated_at
+RETURNING id, email, name, password_hash, role, created_at, updated_at, theme, background
 `
 
 type CreateUserParams struct {
@@ -38,12 +38,14 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Theme,
+		&i.Background,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, password_hash, role, created_at, updated_at FROM users WHERE email = $1
+SELECT id, email, name, password_hash, role, created_at, updated_at, theme, background FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -57,12 +59,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Theme,
+		&i.Background,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, name, password_hash, role, created_at, updated_at FROM users WHERE id = $1
+SELECT id, email, name, password_hash, role, created_at, updated_at, theme, background FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -76,6 +80,37 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Theme,
+		&i.Background,
+	)
+	return i, err
+}
+
+const setUserLook = `-- name: SetUserLook :one
+UPDATE users SET theme = $2, background = $3, updated_at = now()
+WHERE id = $1
+RETURNING id, email, name, password_hash, role, created_at, updated_at, theme, background
+`
+
+type SetUserLookParams struct {
+	ID         int64
+	Theme      string
+	Background string
+}
+
+func (q *Queries) SetUserLook(ctx context.Context, arg SetUserLookParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserLook, arg.ID, arg.Theme, arg.Background)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Theme,
+		&i.Background,
 	)
 	return i, err
 }
@@ -85,7 +120,7 @@ INSERT INTO users (email, name, password_hash, role)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (email) DO UPDATE
 SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash, role = EXCLUDED.role, updated_at = now()
-RETURNING id, email, name, password_hash, role, created_at, updated_at
+RETURNING id, email, name, password_hash, role, created_at, updated_at, theme, background
 `
 
 type UpsertUserByEmailParams struct {
@@ -111,6 +146,8 @@ func (q *Queries) UpsertUserByEmail(ctx context.Context, arg UpsertUserByEmailPa
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Theme,
+		&i.Background,
 	)
 	return i, err
 }

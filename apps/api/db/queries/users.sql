@@ -15,3 +15,8 @@ VALUES ($1, $2, $3, $4)
 ON CONFLICT (email) DO UPDATE
 SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash, role = EXCLUDED.role, updated_at = now()
 RETURNING *;
+
+-- name: SetUserLook :one
+UPDATE users SET theme = $2, background = $3, updated_at = now()
+WHERE id = $1
+RETURNING *;

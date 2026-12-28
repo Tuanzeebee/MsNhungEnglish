@@ -14,7 +14,8 @@ INSERT INTO user_known_words (user_id, word_id)
 SELECT $1::bigint, w.id
 FROM vocab_words w
 WHERE w.id = ANY ($2::bigint[])
-ON CONFLICT DO NOTHING
+ON CONFLICT (user_id, word_id) DO UPDATE SET removed_at = NULL
+WHERE user_known_words.removed_at IS NOT NULL
 `
 
 type AddKnownWordsParams struct {
@@ -123,15 +124,6 @@ func (q *Queries) DeleteDeck(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const deleteKnownWords = `-- name: DeleteKnownWords :exec
-DELETE FROM user_known_words WHERE user_id = $1
-`
-
-func (q *Queries) DeleteKnownWords(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, deleteKnownWords, userID)
-	return err
-}
-
 const getVocabSetIDBySlug = `-- name: GetVocabSetIDBySlug :one
 SELECT id FROM vocab_sets WHERE slug = $1
 `
@@ -220,7 +212,7 @@ func (q *Queries) ListDecks(ctx context.Context) ([]ListDecksRow, error) {
 }
 
 const listKnownWordIDs = `-- name: ListKnownWordIDs :many
-SELECT word_id FROM user_known_words WHERE user_id = $1 ORDER BY word_id
+SELECT word_id FROM user_known_words WHERE user_id = $1 AND removed_at IS NULL ORDER BY word_id
 `
 
 func (q *Queries) ListKnownWordIDs(ctx context.Context, userID int64) ([]int64, error) {
@@ -332,4 +324,21 @@ func (q *Queries) MaxWordPosition(ctx context.Context, setID int64) (int32, erro
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const unmarkKnownWords = `-- name: UnmarkKnownWords :exec
+UPDATE user_known_words SET removed_at = now()
+WHERE user_id = $1 AND removed_at IS NULL
+  AND NOT word_id = ANY ($2::bigint[])
+`
+
+type UnmarkKnownWordsParams struct {
+	UserID  int64
+	WordIds []int64
+}
+
+// Everything that is not in the new list. The rows stay: see migration 00019.
+func (q *Queries) UnmarkKnownWords(ctx context.Context, arg UnmarkKnownWordsParams) error {
+	_, err := q.db.Exec(ctx, unmarkKnownWords, arg.UserID, arg.WordIds)
+	return err
 }

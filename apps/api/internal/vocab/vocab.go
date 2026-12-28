@@ -82,11 +82,12 @@ func (s *Service) Known(ctx context.Context, userID int64) ([]int64, error) {
 	return s.q.ListKnownWordIDs(ctx, userID)
 }
 
-// SetKnown replaces the user's known words. Unknown word ids are ignored.
+// SetKnown replaces the user's known words. Unknown word ids are ignored. Words that stay known keep the day
+// they were learned, which the XP and the streak are counted from.
 func (s *Service) SetKnown(ctx context.Context, userID int64, wordIDs []int64) ([]int64, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.DeleteKnownWords(ctx, userID); err != nil {
+		if err := q.UnmarkKnownWords(ctx, store.UnmarkKnownWordsParams{UserID: userID, WordIds: wordIDs}); err != nil {
 			return err
 		}
 		return q.AddKnownWords(ctx, store.AddKnownWordsParams{UserID: userID, WordIds: wordIDs})

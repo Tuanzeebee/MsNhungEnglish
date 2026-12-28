@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +35,30 @@ type User struct {
 	Name      string    `json:"name"`
 	Role      string    `json:"role"`
 	CreatedAt time.Time `json:"created_at"`
+	Look
+}
+
+// Look is how the student wants the web app to look.
+type Look struct {
+	Theme      string `json:"theme"`
+	Background string `json:"background"`
+}
+
+// Same lists as the Theme and Background enums in docs/openapi.yaml. "default" = the theme's own picture.
+var (
+	themes      = []string{"atlas", "orbit", "tide"}
+	backgrounds = []string{"default", "atlas", "orbit", "tide", "summit", "whale", "plain", "dawn", "mint", "lavender"}
+)
+
+func (l Look) validate() map[string]string {
+	details := map[string]string{}
+	if !slices.Contains(themes, l.Theme) {
+		details["theme"] = "Giao diện không có trong danh sách."
+	}
+	if !slices.Contains(backgrounds, l.Background) {
+		details["background"] = "Hình nền không có trong danh sách."
+	}
+	return details
 }
 
 // Account is a User plus its password hash, for authentication only.
@@ -44,7 +69,10 @@ type Account struct {
 
 func fromStore(u store.User) Account {
 	return Account{
-		User:         User{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, CreatedAt: u.CreatedAt},
+		User: User{
+			ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, CreatedAt: u.CreatedAt,
+			Look: Look{Theme: u.Theme, Background: u.Background},
+		},
 		PasswordHash: u.PasswordHash,
 	}
 }
@@ -110,4 +138,28 @@ func (s *Service) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, u)
+}
+
+// SetLook handles PUT /v1/me/look.
+func (s *Service) SetLook(w http.ResponseWriter, r *http.Request) {
+	var look Look
+	if !httpx.Decode(w, r, &look) {
+		return
+	}
+	if details := look.validate(); len(details) > 0 {
+		httpx.ValidationError(w, details)
+		return
+	}
+	u, err := s.q.SetUserLook(r.Context(), store.SetUserLookParams{
+		ID: principal.From(r.Context()).UserID, Theme: look.Theme, Background: look.Background,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.Error(w, http.StatusUnauthorized, "unauthenticated", "Phiên đăng nhập không còn hợp lệ.")
+		return
+	}
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, fromStore(u).User)
 }
