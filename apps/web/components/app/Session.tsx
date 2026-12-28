@@ -52,12 +52,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<User | null | undefined>(undefined);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [progressFailed, setProgressFailed] = useState(false);
+  const savedLook = useRef(DEFAULT_LOOK); // what the account has: a failed save goes back to it
   const signedIn = !!me;
 
   useEffect(() => {
     browserApi
       .GET('/v1/me')
-      .then(({ data }) => setMe(data ?? null))
+      .then(({ data }) => {
+        if (data) savedLook.current = { theme: data.theme, background: data.background };
+        setMe(data ?? null);
+      })
       .catch(() => setMe(null));
   }, []);
 
@@ -88,24 +92,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // One after another: with quick taps the last pick must also be the last one saved.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const newest = useRef<Look>(null);
-  const setLook = useCallback(
-    (next: Look) => {
-      const wear = (l: Look) => setMe((m) => m && { ...m, ...l });
-      newest.current = next;
-      wear(next);
-      const saved = saving.current.then(async () => {
-        if (newest.current !== next) return true; // a newer pick is waiting
-        const { data } = await browserApi
-          .PUT('/v1/me/look', { body: next })
-          .catch(() => ({ data: undefined }));
-        if (!data && newest.current === next) wear(look);
-        return !!data;
-      });
-      saving.current = saved;
-      return saved;
-    },
-    [look],
-  );
+  const setLook = useCallback((next: Look) => {
+    const wear = (l: Look) => setMe((m) => m && { ...m, ...l });
+    newest.current = next;
+    wear(next);
+    const saved = saving.current.then(async () => {
+      if (newest.current !== next) return true; // a newer pick is waiting
+      const { data } = await browserApi
+        .PUT('/v1/me/look', { body: next })
+        .catch(() => ({ data: undefined }));
+      if (data) savedLook.current = next;
+      else if (newest.current !== next)
+        return true; // the newer pick decides
+      else wear(savedLook.current);
+      return !!data;
+    });
+    saving.current = saved;
+    return saved;
+  }, []);
 
   return (
     <Context

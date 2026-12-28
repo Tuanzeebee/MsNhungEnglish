@@ -7,10 +7,24 @@ const base = process.env.BASE_URL ?? 'http://localhost:3100';
 const browser = await chromium.launch({ channel: 'chrome' });
 const at = (page) => new URL(page.url()).pathname + new URL(page.url()).search;
 
+// Not 'networkidle': in a production build Chrome keeps prefetches answered from its cache open for about 28 s.
+const settle = async (page) => {
+  await page.waitForLoadState();
+  await page.waitForTimeout(1500);
+};
+const open = async (page, url) => {
+  await page.goto(url);
+  await settle(page);
+};
+
 async function step(name, run) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
-    await run(await context.newPage(), context);
+    const page = await context.newPage();
+    let crashed = false;
+    page.on('crash', () => (crashed = true));
+    await run(page, context);
+    assert.ok(!crashed, 'the tab crashed');
     console.log('ok  ', name);
   } catch (e) {
     process.exitCode = 1;
@@ -19,26 +33,26 @@ async function step(name, run) {
   await context.close();
 }
 async function signIn(page, who, query = '') {
-  await page.goto(`${base}/dang-nhap${query}`, { waitUntil: 'networkidle' });
+  await open(page, `${base}/dang-nhap${query}`);
   await page.fill('input[type=email]', `${who}@example.com`);
   await page.fill('input[type=password]', 'mat-khau-mau');
   await Promise.all([
     page.waitForURL((u) => u.pathname !== '/dang-nhap'),
     page.press('input[type=password]', 'Enter'),
   ]);
-  await page.waitForLoadState('networkidle');
+  await settle(page);
 }
 
 await step('guest: / is the landing page', async (page) => {
-  await page.goto(base, { waitUntil: 'networkidle' });
+  await open(page, base);
   assert.equal(at(page), '/');
 });
 await step('student: signs in to /hoc, / goes there too, landing at /gioi-thieu', async (page) => {
   await signIn(page, 'hocsinh');
   assert.equal(at(page), '/hoc');
-  await page.goto(base, { waitUntil: 'networkidle' });
+  await open(page, base);
   assert.equal(at(page), '/hoc');
-  await page.goto(`${base}/gioi-thieu`, { waitUntil: 'networkidle' });
+  await open(page, `${base}/gioi-thieu`);
   assert.equal(at(page), '/gioi-thieu');
   await page.getByRole('link', { name: 'Vào học' }).first().waitFor();
 });
@@ -55,13 +69,13 @@ await step(
     assert.equal(at(page), '/quan-tri');
     await page.goto(base);
     await page.waitForURL('**/quan-tri');
-    await page.goto(`${base}/hoc`, { waitUntil: 'networkidle' });
+    await open(page, `${base}/hoc`);
     assert.equal(at(page), '/hoc');
   },
 );
 await step('dead session cookie: no redirect loop, offers to sign in', async (page, context) => {
   await context.addCookies([{ name: 'refresh_token', value: 'dead', url: base }]);
-  await page.goto(base, { waitUntil: 'networkidle' });
+  await open(page, base);
   assert.equal(new URL(page.url()).pathname, '/hoc');
   await page.getByRole('heading', { name: 'Đăng nhập để vào học' }).waitFor();
 });
@@ -73,7 +87,7 @@ await step(
     await page.getByRole('button', { name: 'Giao diện và hình nền' }).click();
     await page.getByRole('button', { name: /^Orbit/ }).click();
     await page.getByRole('button', { name: 'Cá voi' }).click();
-    await page.waitForLoadState('networkidle');
+    await settle(page);
     // Record every theme the page has had from its first paint on.
     await page.addInitScript(() => {
       window.seen = [];
@@ -88,12 +102,12 @@ await step(
         attributes: true,
       });
     });
-    await page.goto(`${base}/phong-thi`, { waitUntil: 'networkidle' });
+    await open(page, `${base}/phong-thi`);
     assert.deepEqual(await page.evaluate(() => [...new Set(window.seen)]), ['orbit/whale']);
     await page.click('.app-avatar');
     await page.getByRole('button', { name: 'Đăng xuất' }).click();
     await page.waitForURL(base + '/');
-    await page.goto(`${base}/phong-thi`, { waitUntil: 'networkidle' });
+    await open(page, `${base}/phong-thi`);
     assert.equal(await page.locator('#app').getAttribute('data-theme'), 'atlas');
   },
 );
@@ -102,7 +116,7 @@ await step(
   async (page) => {
     await signIn(page, 'moi', '?next=/tu-vung');
     const card = page.locator('.flip');
-    const wait = () => page.waitForLoadState('networkidle');
+    const wait = () => settle(page);
     const total = Number((await page.getByText(/^Thẻ 1 \/ /).textContent()).match(/\/ (\d+)/)[1]);
     await page.keyboard.press(' ');
     await page.locator('.flip.is-flipped').waitFor();
@@ -131,7 +145,7 @@ await step(
     await page.getByText('Thẻ 1 / 1').waitFor();
     await wait();
     await page.waitForTimeout(500);
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload();
     await page.getByText(`Đã thuộc ${total - 1}/${total}`).waitFor();
     assert.match(
       await page.locator('.app-xp').textContent(),
@@ -140,9 +154,9 @@ await step(
   },
 );
 await step('guest flashcards are kept in this browser', async (page) => {
-  await page.goto(`${base}/tu-vung`, { waitUntil: 'networkidle' });
+  await open(page, `${base}/tu-vung`);
   await page.getByRole('button', { name: 'Đã nhớ' }).click();
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload();
   await page.getByText('Đã thuộc 1/').first().waitFor();
 });
 await step('exam: answer, reload, resume, submit, result', async (page) => {
@@ -155,7 +169,7 @@ await step('exam: answer, reload, resume, submit, result', async (page) => {
   await page.locator('main button:has(span.rounded-full)').first().click();
   await page.getByText('Đã làm 1/').waitFor();
   page.on('dialog', (d) => d.accept());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload();
   await page.getByRole('button', { name: 'Làm tiếp' }).click();
   await page.getByText('Đã làm 1/').waitFor();
   await page.getByRole('button', { name: 'Nộp bài' }).first().click();
