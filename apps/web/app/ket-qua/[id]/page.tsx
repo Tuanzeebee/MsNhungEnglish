@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Kết quả bài làm', robots: { in
 
 export default function Page({ params }: PageProps<'/ket-qua/[id]'>) {
   return (
-    <div className="bg-brand-soft min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <Suspense>
         {params.then(({ id }) => (
           <AttemptReview id={Number(id) || 0} />

@@ -30,7 +30,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     setBusy(true);
     setError('');
     setFieldErrors({});
-    const { error } = isLogin
+    const { data, error } = isLogin
       ? await browserApi.POST('/v1/auth/login', { body: { email: f.email, password: f.password } })
       : await browserApi.POST('/v1/auth/register', {
           body: { email: f.email, name: f.name, password: f.password },
@@ -42,7 +42,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       return;
     }
     // Full page load: Next keeps the state of visited routes, which still show the signed-out view.
-    window.location.assign(next);
+    const home = data.user.role === 'student' ? '/hoc' : '/quan-tri';
+    window.location.assign(next === '/' ? home : next);
   }
 
   const field = (

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Làm bài thi thử' };
 
 export default function Page({ params }: PageProps<'/lam-bai/[id]'>) {
   return (
-    <div className="bg-brand-soft min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <Suspense>
         {params.then(({ id }) => (
           <ExamRunner id={Number(id) || 0} />

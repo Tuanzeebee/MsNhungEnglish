@@ -21,11 +21,11 @@ export const SITE = {
 } as const;
 
 export const NAV = [
-  { label: 'Giới thiệu', href: '/#gioi-thieu' },
-  { label: 'Khóa học', href: '/#khoa-hoc' },
+  { label: 'Giới thiệu', href: '/gioi-thieu#gioi-thieu' },
+  { label: 'Khóa học', href: '/gioi-thieu#khoa-hoc' },
   { label: 'Phòng thi thử', href: '/phong-thi' },
   { label: 'Học từ vựng', href: '/tu-vung' },
-  { label: 'Giáo viên', href: '/#giao-vien' },
+  { label: 'Giáo viên', href: '/gioi-thieu#giao-vien' },
   { label: 'Học viên', href: '/thanh-tich' },
   { label: 'Đề chọn lọc', href: '/de-chon-loc' },
 ] as const;
