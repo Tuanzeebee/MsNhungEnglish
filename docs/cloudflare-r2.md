@@ -31,6 +31,8 @@ Audio, ảnh và PDF nằm trên R2, không nằm trên VPS. Trình duyệt củ
 
 ## Biến môi trường trên VPS
 
+Điền vào `/opt/msnhung/.env` (xem [deploy.md](deploy.md)):
+
 ```
 # không có https://
 S3_ENDPOINT=<account-id>.r2.cloudflarestorage.com

@@ -220,6 +220,14 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
   - Kiểm: `TestCheck`, `TestPrivateBucketIsClosed` và chạy lệnh thật trên SeaweedFS
   - Chưa kiểm: R2 thật (chưa có tài khoản và tên miền), gồm cả phần tải lên của `ocr-worker`
 
+## Tự động deploy lên VPS (2026-12-28)
+
+- [x] CI xanh trên `main` → image lên GHCR → SSH vào VPS → backup, migrate, chạy bản mới, lỗi thì quay về image cũ. Chưa đặt `VPS_HOST` thì bỏ qua deploy
+- [x] Caddy sau Cloudflare, script dựng VPS, backup hằng đêm lên R2, script khôi phục. Hướng dẫn: `docs/deploy.md`
+- [x] Gửi email qua SMTP có đăng nhập (STARTTLS); `seed` trên production chỉ tạo tài khoản cô; tên miền `msnhungenglish.com`
+  - Kiểm: test Go cho email, chạy Caddy thật với web giả (IP khách, `www`, chặn đi vòng Cloudflare), build web với tên miền thật, actionlint
+  - Chưa kiểm: chạy cả stack bằng Docker, backup và khôi phục, `setup-vps.sh` trên VPS thật, SSH từ GitHub Actions
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")
