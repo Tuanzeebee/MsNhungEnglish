@@ -220,6 +220,17 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
   - Kiểm: `TestCheck`, `TestPrivateBucketIsClosed` và chạy lệnh thật trên SeaweedFS
   - Chưa kiểm: R2 thật (chưa có tài khoản và tên miền), gồm cả phần tải lên của `ocr-worker`
 
+## Giao diện mới sau đăng nhập (2026-12-29)
+
+Kế hoạch và báo cáo: `docs/superpowers/plans/2026-12-28-web-app-ui.md`. Quyết định: ADR 0004.
+
+- [x] Ba giao diện Atlas (mặc định), Orbit, Tide và 10 lựa chọn nền; lưu vào tài khoản (migration 00019). Logo và font mới
+- [x] `/hoc` là trang đầu của học sinh: nhiệm vụ hôm nay, XP, cấp, chuỗi ngày; `/huy-hieu`. Mọi trang học sinh dùng khung mới
+- [x] Từ vựng: Cần ôn / Đã nhớ, vuốt, phím tắt, học lại nhóm cần ôn
+- [x] Quản trị theo Tide, nút "Xem như học sinh", sửa các chỗ chật và khó bấm trên điện thoại
+  - Kiểm: unit test Go, lint, build; trình duyệt ở 390px và 1440px với API giả (Docker tắt)
+  - Chưa kiểm: migration 00019, SQL mới và integration test trên Postgres; API thật; iPhone và Android thật
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

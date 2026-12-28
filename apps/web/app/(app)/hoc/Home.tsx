@@ -19,7 +19,7 @@ type Props = Data & { name: string; progress: Progress; theme: (typeof THEMES)[n
 
 /** The first screen after signing in: three layouts, one per theme, over the same numbers. */
 export function Home() {
-  const { me, progress, look } = useSession();
+  const { me, progress, progressFailed, look } = useSession();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const signedIn = !!me;
@@ -69,7 +69,7 @@ export function Home() {
         </section>
       </div>
     );
-  if (failed)
+  if (failed || (progressFailed && !progress))
     return (
       <div className="app-page text-center">
         <p className="mx-auto max-w-[520px] rounded-2xl bg-white p-8 font-bold text-brand-ink">

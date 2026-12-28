@@ -1,3 +1,4 @@
+// Needs a freshly started mock-api.mjs (the new account must have no known words).
 // Where people land after signing in, against scripts/mock-api.mjs: node apps/web/scripts/check-flows.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';

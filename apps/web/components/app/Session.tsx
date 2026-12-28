@@ -8,6 +8,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -20,6 +21,8 @@ type Session = {
   /** undefined = still loading, null = guest */
   me: User | null | undefined;
   progress: Progress | null;
+  /** The numbers could not be loaded. */
+  progressFailed: boolean;
   look: Look;
   /** Call after something that earns XP. */
   refresh: () => void;
@@ -48,6 +51,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [me, setMe] = useState<User | null | undefined>(undefined);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [progressFailed, setProgressFailed] = useState(false);
   const signedIn = !!me;
 
   useEffect(() => {
@@ -71,31 +75,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => {
     browserApi
       .GET('/v1/me/progress')
-      .then(({ data }) => data && setProgress(data))
-      .catch(() => {});
+      .then(({ data }) => {
+        if (data) setProgress(data);
+        setProgressFailed(!data);
+      })
+      .catch(() => setProgressFailed(true));
   }, []);
   useEffect(() => {
     if (signedIn) refresh();
   }, [signedIn, pathname, refresh]);
 
+  // One after another: with quick taps the last pick must also be the last one saved.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const newest = useRef<Look>(null);
   const setLook = useCallback(
-    async (next: Look) => {
-      if (!me) return false;
-      setMe({ ...me, ...next });
-      const { data } = await browserApi
-        .PUT('/v1/me/look', { body: next })
-        .catch(() => ({ data: undefined }));
-      if (!data) setMe(me);
-      return !!data;
+    (next: Look) => {
+      const wear = (l: Look) => setMe((m) => m && { ...m, ...l });
+      newest.current = next;
+      wear(next);
+      const saved = saving.current.then(async () => {
+        if (newest.current !== next) return true; // a newer pick is waiting
+        const { data } = await browserApi
+          .PUT('/v1/me/look', { body: next })
+          .catch(() => ({ data: undefined }));
+        if (!data && newest.current === next) wear(look);
+        return !!data;
+      });
+      saving.current = saved;
+      return saved;
     },
-    [me],
+    [look],
   );
 
   return (
     <Context
       value={useMemo(
-        () => ({ me, progress, look, refresh, setLook }),
-        [me, progress, look, refresh, setLook],
+        () => ({ me, progress, progressFailed, look, refresh, setLook }),
+        [me, progress, progressFailed, look, refresh, setLook],
       )}
     >
       {children}

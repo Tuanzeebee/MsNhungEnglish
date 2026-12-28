@@ -20,7 +20,8 @@ packages/api-client TS types generated from docs/openapi.yaml + openapi-fetch cl
 packages/tokens     Design tokens (colors, font, container) shared by web + mobile
 docs/               openapi.yaml (API contract) · architecture.md · decisions/ (ADRs) · progress.md
 infra/docker        Dockerfiles + postgres init
-legacy-html/        Approved HTML design. Read-only source of truth for UI
+legacy-html/        Approved HTML design. Read-only source of truth for the landing page's content and layout
+brand-logos/        01-n-dan-loi.svg is the logo; the site uses apps/web/public/logo.svg
 ```
 
 Infra: PostgreSQL, S3-compatible storage (SeaweedFS in dev because MinIO images are gone, see ADR 0002; S3/R2 in prod), Mailpit (dev SMTP), Docker Compose, GitHub Actions.
@@ -50,9 +51,19 @@ Single Go test: `cd apps/api && go test ./internal/exam -run TestParseImport -v`
 - Use only the Bộ Công Thương / center info config files: `apps/web/lib/site.ts` (web) and `packages/tokens` (colors). Don't hard-code hotline, tax code or hex colors in components.
 - Mark seed and sample data clearly as sample data (`[Dữ liệu mẫu]`).
 
-## Design tokens (from legacy-html, defined in packages/tokens)
+## Design tokens (packages/tokens)
 
-brand `#0E4D8C` · brand-dark `#0A3B6C` · brand-ink `#001B38` · brand-soft `#F1F8FF` · brand-sky `#E2F1FF` · brand-accent `#F28C28` · tint mint `#E4F6DD` / peach `#FDE8D8` / cream `#FFF6DD` / blue `#D6E8FB` · body text `#575757` · font **Nunito** (latin + vietnamese subsets) · container `max-w-site` = 1140px.
+The website has three looks, picked per student and saved in the account (ADR 0004):
+
+| Theme   | Where                                           | Fonts                         |
+| ------- | ----------------------------------------------- | ----------------------------- |
+| `atlas` | Default: landing, public pages, guests          | Baloo 2 headings, Nunito text |
+| `orbit` | Students who pick it. Dark                      | Nunito                        |
+| `tide`  | Students who pick it, and always in `/quan-tri` | Manrope                       |
+
+- `themes` in `packages/tokens/tokens.js` holds their colors; `pnpm --filter @msnhung/tokens build` writes `tokens.css`. The class names are the same in every theme (`bg-brand`, `text-brand-ink`, `bg-tint-mint`, `text-body`, …), only the values change.
+- `colors` in the same file is the old palette (brand `#0E4D8C`). Only the mobile app uses it.
+- Container `max-w-site` = 1140px.
 
 ## Working rules
 

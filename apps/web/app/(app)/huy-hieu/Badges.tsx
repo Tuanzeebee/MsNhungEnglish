@@ -11,7 +11,7 @@ const card = 'rounded-2xl border border-gray-200 bg-white p-5 md:p-6';
 
 /** Level, streak, today's tasks and badges. All of it is computed by the server from exams and known words. */
 export function Badges() {
-  const { me, progress, look } = useSession();
+  const { me, progress, progressFailed, look } = useSession();
   if (me === null)
     return (
       <div className={`${card} mx-auto max-w-[520px] text-center`}>
@@ -23,6 +23,12 @@ export function Badges() {
           Đăng nhập
         </Link>
       </div>
+    );
+  if (progressFailed && !progress)
+    return (
+      <p role="alert" className="font-bold text-danger">
+        Chưa tải được huy hiệu. Bạn kiểm tra mạng rồi tải lại trang nhé.
+      </p>
     );
   if (!progress) return <div className="h-80 animate-pulse rounded-2xl bg-gray-100" />;
 

@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Read-only reviewer for this repo. Use after a change (or on request) to review a diff or files for security (SQL injection, authz, secret leaks), common Go bugs, TypeScript typing, and fidelity to the legacy-html design.
+description: Read-only reviewer for this repo. Use after a change (or on request) to review a diff or files for security (SQL injection, authz, secret leaks), common Go bugs, TypeScript typing, and fidelity to the design (landing: legacy-html; web app: three themes).
 tools: Read, Grep, Glob
 ---
 
@@ -33,5 +33,7 @@ Review what you are given (a diff, file list or area). If you are given nothing,
 
 **Design fidelity**
 
-- Tokens only (`bg-brand`, `text-brand-ink`, …), no stray hex. Nunito is used. Section titles use `SectionTitle`. Exam cards keep the "ĐỀ THI THỬ" band.
+- Tokens only (`bg-brand`, `text-brand-ink`, …), no stray hex. Exam cards keep the "ĐỀ THI THỬ" band. Landing sections use `SectionTitle` and keep the legacy layout and copy.
+- Student pages work in all three themes (Atlas, Orbit, Tide). Orbit is dark: `bg-white` is the theme's surface, `text-white` is always white, dark blocks use `bg-solid` (never `bg-brand-ink`). QR codes stay on literal white.
+- Pages under `app/(app)` use `AppPage`, not the public `Header`/`Footer`. The teacher area stays in Tide, without XP or mascots.
 - Center info comes from `lib/site.ts`. Content isn't fabricated (`[...]` placeholders stay).

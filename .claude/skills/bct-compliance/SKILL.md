@@ -7,7 +7,9 @@ description: Use when editing the footer, company/owner info, policy pages (priv
 
 The site must be notified to Bộ Công Thương (online.gov.vn) before selling courses. Check every item that your change touches.
 
-## Footer (`apps/web/components/Footer.tsx`, data in `apps/web/lib/site.ts`)
+## Footers (`apps/web/components/Footer.tsx` on public pages, `apps/web/components/app/AppFooter.tsx` in the web app, data in `apps/web/lib/site.ts`)
+
+Both must show the same facts: change them together.
 
 - [ ] Legal name of the owner (hộ kinh doanh / công ty), exactly as on the business registration.
 - [ ] Tax code (MST) and business registration number, with issuing authority and date.

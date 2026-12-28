@@ -229,11 +229,11 @@ export default function HomePage() {
           <div className="relative h-[320px] sm:h-[350px]">
             <div className="absolute left-0 top-0 w-[47%] h-[46%] rounded-xl overflow-hidden shadow-md bg-brand-sky">
               <Photo k="girlWriting" sizes="260px" className="" />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-brand-ink/85 to-transparent p-3 pt-8">
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-brand-ink via-brand-ink/80 via-60% to-transparent p-3 pt-8">
                 <p className="text-white text-[12px] font-bold leading-tight">
                   Lộ trình cá nhân hóa
                   <br />
-                  <span className="font-semibold text-white/80">theo mục tiêu từng học viên</span>
+                  <span className="font-semibold">theo mục tiêu từng học viên</span>
                 </p>
               </div>
             </div>
@@ -277,9 +277,9 @@ export default function HomePage() {
             <div className="absolute right-0 top-[12%] w-[44%] h-[74%] rounded-xl overflow-hidden shadow-md">
               {/* THAY ẢNH: ảnh lớp học thật của trung tâm */}
               <Photo k="teacherKids" alt="Lớp học" sizes="260px" className="" />
-              <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-white/95 to-white/0 p-3 pb-8 text-center">
+              <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-white via-white/90 via-60% to-white/0 p-3 pb-8 text-center">
                 <p className="text-[12px] font-extrabold text-brand-ink">Giáo viên tận tâm</p>
-                <p className="text-[10px] font-semibold text-brand">
+                <p className="text-[10px] font-semibold text-brand-ink">
                   Lớp nhỏ · kèm sát từng học viên
                 </p>
               </div>
