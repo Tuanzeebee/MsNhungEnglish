@@ -3,6 +3,7 @@
 #   infra/deploy/restore.sh --check backups/x.dump   # try the file, then throw the copy away
 #   infra/deploy/restore.sh backups/x.dump           # switch the site to it; the old data stays as msnhung_old_<time>
 # To fetch one from R2: docker compose -f docker-compose.prod.yml run --rm rclone copy r2:<bucket>/<file> /backups
+# shellcheck disable=SC2016 # $U and $D are expanded inside the container
 set -euo pipefail
 check=
 [ "${1:-}" != --check ] || { check=1; shift; }

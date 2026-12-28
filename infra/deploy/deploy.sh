@@ -18,7 +18,10 @@ export IMAGE_TAG=${1:-$prev}
 
 echo "==> Checking configuration ($IMAGE_TAG)"
 compose config --quiet
-[ "$IMAGE_TAG" = local ] || compose pull --quiet
+# Only what is missing: CI logs the VPS out of GHCR, so running this by hand must work with the images already here.
+for image in $(compose config --images); do
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"
+done
 compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile
 
 echo "==> Backing up and migrating the database"

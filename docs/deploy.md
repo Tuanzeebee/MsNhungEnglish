@@ -90,6 +90,6 @@ Các lệnh dưới đây chạy trong `/opt/msnhung` trên VPS, bằng user `de
 - Đổi tên miền: sửa `SITE_HOST` ở GitHub **và** trong `.env`, rồi chạy lại workflow, vì địa chỉ web nằm sẵn trong image.
 - Backup: 2 giờ sáng, giữ 3 ngày trên VPS và 14 ngày trên R2. Mỗi lần deploy cũng tạo một bản trên VPS. File trên R2 (audio, ảnh) không nằm trong backup này.
 - Lấy backup từ R2 về: `docker compose -f docker-compose.prod.yml run --rm rclone copy r2:msnhung-backup/<file>.dump /backups`.
-- `deploy.sh` báo `denied` khi kéo image bằng tay: đăng nhập `docker login ghcr.io` bằng token GitHub có quyền `read:packages`, hoặc chạy lại workflow.
+- `deploy.sh` chỉ tải image chưa có trên máy. Báo `denied` nghĩa là image của bản đó đã bị dọn: đăng nhập `docker login ghcr.io` bằng token GitHub có quyền `read:packages`, hoặc chạy lại workflow.
 - Cloudflare đổi dải IP (rất hiếm): sửa `CLOUDFLARE_IPS` trong `docker-compose.prod.yml` theo <https://www.cloudflare.com/ips-v4>.
 - App mobile gọi API qua `https://msnhungenglish.com/api`, không cần mở thêm cổng.

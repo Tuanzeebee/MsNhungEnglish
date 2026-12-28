@@ -10,6 +10,7 @@ mkdir -p backups
 file=msnhung-$(date -u +%Y%m%dT%H%M%SZ).dump
 trap 'rm -f "backups/$file.part"' EXIT
 # To a temporary name first, so a dump that stops halfway is never kept or uploaded.
+# shellcheck disable=SC2016 # expanded inside the container
 compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' >"backups/$file.part"
 mv "backups/$file.part" "backups/$file"
 find backups -name 'msnhung-*.dump' -mtime +3 -delete
