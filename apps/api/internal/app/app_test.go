@@ -145,6 +145,23 @@ func TestExamFlow(t *testing.T) {
 		t.Fatalf("health = %v", health)
 	}
 
+	// In production only the teacher account is made, and never under the sample address.
+	prod := *a
+	prod.Config.Env = "production"
+	prod.Config.Seed.TeacherEmail = "co.nhung@example.com"
+	if _, err := prod.Seed(ctx); err == nil {
+		t.Fatal("production seed must refuse an @example.com teacher")
+	}
+	prod.Config.Seed.TeacherEmail = "real-teacher@school.test"
+	if _, err := prod.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var none []map[string]any
+	newClient(t, srv.URL, false).json("GET", "/v1/exams", nil, 200, &none)
+	if len(none) != 0 {
+		t.Fatalf("production seed added %d sample exams", len(none))
+	}
+
 	// Seed is idempotent and refuses to run without a password.
 	if _, err := a.Seed(ctx); err != nil {
 		t.Fatal(err)
