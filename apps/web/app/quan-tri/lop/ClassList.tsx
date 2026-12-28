@@ -73,7 +73,7 @@ export function ClassList() {
           <h2 className="text-[20px] font-extrabold text-brand-ink">
             Lớp chưa xếp lịch ({unscheduled.length})
           </h2>
-          <ul className="mt-3 divide-y divide-brand-sky rounded-2xl bg-white px-4 md:px-5">
+          <ul className="mt-3 divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white px-4 md:px-5">
             {unscheduled.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-3">
                 <Link href={`/quan-tri/lop/${c.id}`} className="min-w-0 hover:underline">
@@ -107,7 +107,7 @@ function Today({ classes }: { classes: ClassSummary[] }) {
     <section className="mt-6">
       <h2 className="text-[20px] font-extrabold text-brand-ink">Hôm nay · {DAY_NAMES[today]}</h2>
       {lessons.length === 0 ? (
-        <p className="mt-2 rounded-2xl bg-white p-5 text-[15px] text-body">
+        <p className="mt-2 rounded-2xl border border-gray-200 bg-white p-5 text-[15px] text-body">
           Hôm nay không có lớp nào.
         </p>
       ) : (

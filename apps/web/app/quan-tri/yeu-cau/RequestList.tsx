@@ -56,7 +56,7 @@ export function RequestList() {
               setRequests(null);
               setTab(key);
             }}
-            className={`h-10 px-5 rounded-full text-[14px] font-bold ${tab === key ? 'bg-brand text-white' : 'bg-white text-brand-ink'}`}
+            className={`h-11 px-5 rounded-full text-[14px] font-bold ${tab === key ? 'bg-brand text-white' : 'bg-white text-brand-ink'}`}
           >
             {label}
           </button>

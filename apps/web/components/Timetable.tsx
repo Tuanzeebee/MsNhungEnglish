@@ -88,7 +88,7 @@ function WeekGrid({ periods, today, onAdd }: Props) {
                       <button
                         onClick={() => onAdd({ weekday: d + 1, start: p.start, end: p.end })}
                         aria-label={`Tạo lớp ${p.name} ${DAY_NAMES[d]}`}
-                        className="min-h-7 flex-1 rounded-md text-[18px] text-brand/50 hover:bg-brand-sky hover:text-brand focus-visible:bg-brand-sky"
+                        className="min-h-11 flex-1 rounded-md text-[18px] text-brand/80 hover:bg-brand-sky hover:text-brand focus-visible:bg-brand-sky"
                       >
                         +
                       </button>

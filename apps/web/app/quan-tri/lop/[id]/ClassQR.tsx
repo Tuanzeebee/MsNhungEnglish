@@ -63,7 +63,7 @@ export function ClassQR({
               </button>
               <button
                 onClick={() => setBig(false)}
-                className="h-10 px-4 text-[14px] font-bold text-body"
+                className="h-11 px-4 text-[14px] font-bold text-body"
               >
                 Đóng
               </button>

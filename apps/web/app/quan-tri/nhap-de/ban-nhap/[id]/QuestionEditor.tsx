@@ -54,7 +54,7 @@ export function QuestionEditor({
             max={200}
             value={question.number ?? ''}
             onChange={(e) => set({ number: e.target.value ? Number(e.target.value) : null })}
-            className="ml-1 w-20 h-10 rounded-lg border border-gray-300 px-2 text-brand-ink"
+            className="ml-1 w-20 h-11 rounded-lg border border-gray-300 px-2 text-brand-ink"
           />
         </label>
       )}

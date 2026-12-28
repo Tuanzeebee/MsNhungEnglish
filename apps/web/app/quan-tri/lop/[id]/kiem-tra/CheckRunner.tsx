@@ -116,7 +116,10 @@ function Runner({
   const back = viFirst ? w.word : w.meaning;
 
   return (
-    <div ref={box} className="min-h-screen bg-brand-soft px-4 py-6 md:px-8 flex flex-col">
+    <div
+      ref={box}
+      className="min-h-[calc(100dvh-64px)] md:min-h-screen bg-page px-4 py-4 md:px-8 md:py-6 flex flex-col"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href={`/quan-tri/lop/${cls.id}`} className="text-[14px] font-bold text-brand">
@@ -143,7 +146,7 @@ function Runner({
                     setDeck((d) => ({ ...d, to: Math.min(from + n - 1, total), step: 0 }));
                 }}
                 onBlur={() => setCount(String(deck.to - deck.from + 1))}
-                className="h-10 w-20 rounded-md border border-gray-300 px-2 bg-white"
+                className="h-11 w-20 rounded-md border border-gray-300 px-2 bg-white"
               />
             </label>
           )}
@@ -165,7 +168,7 @@ function Runner({
           setFlipped((f) => !f);
           setStarted(true);
         }}
-        className="mt-6 flex-1 min-h-[320px] rounded-3xl bg-white shadow-sm px-6 py-10 flex flex-col items-center justify-center text-center"
+        className="mt-4 md:mt-6 flex-1 min-h-[280px] rounded-3xl border border-gray-200 bg-white px-6 py-10 flex flex-col items-center justify-center text-center"
       >
         <span className="text-[40px] md:text-[64px] font-extrabold leading-tight text-brand-ink break-words max-w-full">
           {front}
@@ -204,7 +207,7 @@ function Runner({
             setFlipped((f) => !f);
             setStarted(true);
           }}
-          className={btn}
+          className={`${btn} max-md:flex-1`}
         >
           Lật thẻ
         </button>
@@ -221,18 +224,18 @@ function Runner({
             setViFirst((v) => !v);
             setFlipped(false);
           }}
-          className={btn}
+          className={`${btn} max-md:w-full`}
         >
           {viFirst ? 'Đổi chiều: Việt → Anh' : 'Đổi chiều: Anh → Việt'}
         </button>
-        <button onClick={() => go(reset)} className={btn}>
-          Reset
+        <button onClick={() => go(reset)} className={`${btn} max-md:flex-1`}>
+          Về thẻ đầu
         </button>
-        <button onClick={() => go(reverse)} className={btn}>
+        <button onClick={() => go(reverse)} className={`${btn} max-md:flex-1`}>
           {deck.reversed ? 'Đọc xuôi' : 'Đọc ngược'}
         </button>
       </div>
-      <p className="mt-3 text-center text-[13px] text-body">
+      <p className="mt-3 hidden text-center text-[13px] text-body md:block">
         Phím tắt: ← → chuyển thẻ · Space lật thẻ · R về thẻ đầu
       </p>
 

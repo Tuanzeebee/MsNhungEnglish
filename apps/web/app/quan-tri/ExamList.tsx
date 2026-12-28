@@ -60,7 +60,7 @@ export function ExamList() {
     <main className="mx-auto max-w-site px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-[26px] font-extrabold text-brand-ink">Quản lý đề</h1>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 max-sm:w-full max-sm:*:flex-1">
           <Link href="/quan-tri/nhap-de" className={outline}>
             <Icon name="upload" /> Nhập đề từ file
           </Link>
@@ -77,7 +77,7 @@ export function ExamList() {
           onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))}
           placeholder="Tìm theo tên đề"
           aria-label="Tìm theo tên đề"
-          className={`${field} flex-1 min-w-[200px]`}
+          className={`${field} flex-1 min-w-[200px] max-sm:basis-full`}
         />
         <select
           value={filter.skill}
@@ -85,7 +85,7 @@ export function ExamList() {
             setFilter((f) => ({ ...f, skill: e.target.value as ExamFilter['skill'] }))
           }
           aria-label="Lọc theo kỹ năng"
-          className={field}
+          className={`${field} max-sm:flex-1`}
         >
           <option value="all">Mọi kỹ năng</option>
           {skills.map((s) => (
@@ -98,7 +98,7 @@ export function ExamList() {
             setFilter((f) => ({ ...f, status: e.target.value as ExamFilter['status'] }))
           }
           aria-label="Lọc theo trạng thái"
-          className={field}
+          className={`${field} max-sm:flex-1`}
         >
           {STATUS.map((s) => (
             <option key={s.v} value={s.v}>
@@ -163,7 +163,7 @@ export function ExamList() {
                       {e.skill} · {e.question_count} câu · {e.minutes} phút
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 max-sm:[&_svg]:hidden">
                     <Link href={`/quan-tri/de/${e.id}`} className={rowBtn}>
                       <Icon name="pencil" className="h-4 w-4" /> Sửa
                     </Link>

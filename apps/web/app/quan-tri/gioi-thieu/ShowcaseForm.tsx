@@ -98,7 +98,7 @@ export function ShowcaseForm({
               )}
             </div>
             <div className="flex flex-col items-start gap-3 text-[14px] font-bold">
-              <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-brand px-4 text-brand hover:bg-brand-soft has-focus-visible:outline-2">
+              <label className="inline-flex h-11 cursor-pointer items-center rounded-md border border-brand px-4 text-brand hover:bg-brand-soft has-focus-visible:outline-2">
                 {shown ? 'Chọn ảnh khác' : 'Chọn ảnh'}
                 <input
                   type="file"

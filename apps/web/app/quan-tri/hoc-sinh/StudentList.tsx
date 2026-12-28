@@ -109,7 +109,7 @@ export function StudentList() {
             setPage(1);
           }}
           aria-label="Lọc theo lớp"
-          className={`${field} max-w-full`}
+          className={`${field} max-w-full max-sm:w-full`}
         >
           <option value="">Tất cả học sinh</option>
           <option value="none">Chưa có lớp</option>

@@ -593,7 +593,7 @@ export function DraftReview({ id }: { id: number }) {
             );
           })}
           {!showAll && flags.length === 0 && Object.keys(errors).length === 0 && (
-            <p className="bg-white rounded-2xl p-6 text-[14px] text-body">
+            <p className="rounded-2xl border border-gray-200 bg-white p-6 text-[14px] text-body">
               Không còn chỗ nào bị đánh dấu. Bấm “Tạo đề” để đăng.
             </p>
           )}
@@ -610,7 +610,7 @@ export function DraftReview({ id }: { id: number }) {
           </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto text-[14px] text-body">
+          <span className="mr-auto text-[14px] text-body max-sm:w-full">
             Còn <strong className="text-brand-ink">{flags.length}</strong> chỗ cần xem
             {dirty && ' · chưa lưu'}
           </span>

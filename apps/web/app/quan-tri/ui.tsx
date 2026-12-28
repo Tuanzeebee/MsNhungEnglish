@@ -5,7 +5,7 @@ import { Icon } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
 import { LETTERS } from '@/lib/format';
 
-// Shared look of the admin pages. Every button is at least 40px high, so it is easy to hit on a phone.
+// Shared look of the admin pages. Every button is at least 44px high, so it is easy to hit on a phone.
 const base =
   'inline-flex items-center justify-center gap-2 rounded-lg font-bold text-[14px] text-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
@@ -13,17 +13,17 @@ export const field =
   'h-11 rounded-lg border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15';
 export const area =
   'w-full rounded-lg border border-gray-300 p-3 text-[14px] text-brand-ink bg-white focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15';
-export const card = 'rounded-2xl border border-brand-sky bg-white shadow-sm';
+export const card = 'rounded-2xl border border-gray-200 bg-white';
 
 export const primary = `${base} min-h-11 px-5 bg-brand text-white hover:bg-brand-dark`;
 export const outline = `${base} min-h-11 px-4 border border-brand/40 bg-white text-brand hover:border-brand hover:bg-brand-soft`;
 export const quiet = `${base} min-h-11 px-4 border border-gray-300 bg-white text-brand-ink hover:bg-gray-50`;
 /** Opens a confirmation: outlined, so it never looks like the main action. */
-export const danger = `${base} min-h-10 px-3 border border-danger/30 bg-white text-danger hover:border-danger hover:bg-danger/5`;
+export const danger = `${base} min-h-11 px-3 border border-danger/30 bg-white text-danger hover:border-danger hover:bg-danger/5`;
 const dangerSolid = `${base} min-h-11 px-5 bg-danger text-white hover:bg-danger/90`;
 
 /** Smaller buttons for the rows of a list. */
-export const rowBtn = `${base} min-h-10 px-3 border border-brand/30 bg-brand-soft text-brand hover:bg-brand-sky`;
+export const rowBtn = `${base} min-h-11 px-3 border border-brand/30 bg-brand-soft text-brand hover:bg-brand-sky`;
 
 type Question = {
   title: string;

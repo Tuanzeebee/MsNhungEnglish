@@ -61,7 +61,7 @@ export function CropEditor({
         <label className="block text-[13px] text-body">
           Trang gốc
           <select
-            className="ml-2 h-10 rounded-md border border-gray-300 px-2 text-[13px] text-brand-ink"
+            className="ml-2 h-11 rounded-md border border-gray-300 px-2 text-[13px] text-brand-ink"
             value={pageKey}
             onChange={(e) => {
               setPageKey(e.target.value);

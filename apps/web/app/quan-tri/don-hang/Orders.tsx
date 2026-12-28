@@ -263,7 +263,7 @@ function OrderTable() {
           value={status}
           onChange={(e) => setStatus(e.target.value as typeof status)}
           aria-label="Lọc theo trạng thái"
-          className={field}
+          className={`${field} max-sm:w-full`}
         >
           <option value="">Mọi trạng thái</option>
           <option value="pending">Chờ thanh toán</option>

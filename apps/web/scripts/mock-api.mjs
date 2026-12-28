@@ -426,7 +426,7 @@ const transfers = [
     amount_vnd: 40000,
     content: 'MAU0001 chuyen thieu',
     reference: 'FTMAU1',
-    bank_time: ago(HOUR),
+    bank_time: '2026-12-28 09:15:00',
     received_at: ago(HOUR),
     status: 'review',
     reason: 'amount',

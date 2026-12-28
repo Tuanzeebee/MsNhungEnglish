@@ -5,7 +5,7 @@ import { danger, rowBtn } from '../ui';
 import { DAYS, DAY_NAMES, PERIODS, type SlotGroup } from '@/lib/schedule';
 
 const time =
-  'h-10 rounded-md border border-gray-300 px-2 text-[14px] bg-white focus:outline-none focus:border-brand';
+  'h-11 rounded-md border border-gray-300 px-2 text-[14px] bg-white focus:outline-none focus:border-brand';
 
 /** "Lịch học" in the class form: tick days next to the standard hours; other hours get a line of their own.
  *  `value` comes from formGroups: one line per PERIODS entry first, then the other hours. */
@@ -82,7 +82,7 @@ export function SlotEditor({
                             : [...g.days, d + 1].sort((a, b) => a - b),
                         })
                       }
-                      className={`h-10 rounded-md border text-[14px] font-bold sm:w-10 ${
+                      className={`h-11 rounded-md border text-[14px] font-bold sm:w-11 ${
                         on
                           ? 'bg-brand border-brand text-white'
                           : 'bg-white border-gray-300 text-body hover:border-brand'
