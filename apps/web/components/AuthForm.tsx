@@ -5,9 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { errorMessage } from '@msnhung/api-client';
 import { browserApi } from '@/lib/api';
+import { rememberLook } from '@/lib/look';
 
 const input =
-  'mt-1 w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand';
+  'mt-1 w-full h-11 rounded-md border border-gray-300 px-3 text-[15px] focus:outline-none focus:border-brand';
 
 /** Only same-site paths, so ?next= can't send users to another site (`//x`, `/\x`, `/	x`...). */
 export function safeNext(next: string | null): string {
@@ -30,7 +31,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     setBusy(true);
     setError('');
     setFieldErrors({});
-    const { error } = isLogin
+    const { data, error } = isLogin
       ? await browserApi.POST('/v1/auth/login', { body: { email: f.email, password: f.password } })
       : await browserApi.POST('/v1/auth/register', {
           body: { email: f.email, name: f.name, password: f.password },
@@ -41,8 +42,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       setFieldErrors(error.error.details ?? {});
       return;
     }
+    rememberLook(data.user); // the first page already opens in the student's own look
     // Full page load: Next keeps the state of visited routes, which still show the signed-out view.
-    window.location.assign(next);
+    const home = data.user.role === 'student' ? '/hoc' : '/quan-tri';
+    window.location.assign(next === '/' ? home : next);
   }
 
   const field = (
@@ -51,10 +54,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     props: React.InputHTMLAttributes<HTMLInputElement>,
   ) => (
     <label className="block">
-      <span className="text-[13px] font-bold text-brand-ink">{label}</span>
+      <span className="text-[14px] font-bold text-brand-ink">{label}</span>
       <input name={name} required className={input} {...props} />
       {fieldErrors[name] && (
-        <span className="mt-1 block text-[12px] text-red-600">{fieldErrors[name]}</span>
+        <span className="mt-1 block text-[13px] text-red-600">{fieldErrors[name]}</span>
       )}
     </label>
   );
@@ -64,7 +67,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       <h1 className="text-[26px] font-extrabold text-brand-ink text-center">
         {isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}
       </h1>
-      <p className="mt-2 text-center text-[14px] text-body">
+      <p className="mt-2 text-center text-[15px] text-body">
         {isLogin
           ? 'Đăng nhập để làm bài và lưu kết quả.'
           : 'Miễn phí: làm đề, lưu lịch sử và từ đã thuộc.'}
@@ -78,7 +81,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           minLength: isLogin ? undefined : 8,
         })}
         {!isLogin && (
-          <label className="flex gap-2 text-[12px] text-body">
+          <label className="flex gap-2 text-[13px] text-body">
             <input required type="checkbox" className="mt-0.5 shrink-0 accent-brand" />
             <span>
               Tôi đồng ý với{' '}
@@ -94,7 +97,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </label>
         )}
         {error && (
-          <p role="alert" className="text-[13px] font-semibold text-red-600">
+          <p role="alert" className="text-[14px] font-semibold text-red-600">
             {error}
           </p>
         )}
@@ -105,7 +108,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           {busy ? 'Đang xử lý...' : isLogin ? 'Đăng nhập' : 'Đăng ký'}
         </button>
       </form>
-      <p className="mt-5 text-center text-[14px] text-body">
+      <p className="mt-5 text-center text-[15px] text-body">
         {isLogin ? 'Chưa có tài khoản? ' : 'Đã có tài khoản? '}
         <Link
           href={`${isLogin ? '/dang-ky' : '/dang-nhap'}?next=${encodeURIComponent(next)}`}

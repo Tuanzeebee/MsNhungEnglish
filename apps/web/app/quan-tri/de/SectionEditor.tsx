@@ -52,7 +52,7 @@ export function SectionEditor({
             <select
               value={section.part ?? ''}
               onChange={(e) => onChange({ part: e.target.value ? Number(e.target.value) : null })}
-              className="ml-1 h-10 rounded-lg border border-gray-300 bg-white px-2"
+              className="ml-1 h-11 rounded-lg border border-gray-300 bg-white px-2"
             >
               <option value="">–</option>
               {[1, 2, 3, 4, 5, 6, 7].map((p) => (

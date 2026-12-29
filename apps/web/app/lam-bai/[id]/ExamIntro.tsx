@@ -41,11 +41,11 @@ export function ExamIntro({
         <div className="absolute inset-0 bg-gradient-to-t from-white via-white/10 to-transparent" />
       </div>
       <div className="px-6 pb-8 sm:px-10 sm:pb-10 -mt-6 relative">
-        <span className="inline-block bg-brand-sky text-brand text-[12px] font-bold rounded px-2 py-1">
+        <span className="inline-block bg-brand-sky text-brand text-[13px] font-bold rounded px-2 py-1">
           {exam.skill}
         </span>
         {exam.is_sample && (
-          <span className="ml-2 inline-block bg-tint-cream text-tint-cream-ink text-[12px] font-bold rounded px-2 py-1">
+          <span className="ml-2 inline-block bg-tint-cream text-tint-cream-ink text-[13px] font-bold rounded px-2 py-1">
             Đề mẫu
           </span>
         )}
@@ -60,12 +60,12 @@ export function ExamIntro({
           ].map(([v, l]) => (
             <div key={l} className="rounded-xl bg-brand-soft p-4">
               <p className="text-[20px] sm:text-[24px] font-extrabold text-brand">{v}</p>
-              <p className="text-[13px]">{l}</p>
+              <p className="text-[14px]">{l}</p>
             </div>
           ))}
         </div>
         {!isToeic && (
-          <ul className="mt-6 text-left text-[14px] text-body space-y-2 bg-gray-50 rounded-xl p-4">
+          <ul className="mt-6 text-left text-[15px] text-body space-y-2 bg-gray-50 rounded-xl p-4">
             <li>
               • Đồng hồ bắt đầu chạy khi bấm <b>Bắt đầu làm bài</b>, hết giờ bài sẽ tự nộp.
             </li>
@@ -77,19 +77,19 @@ export function ExamIntro({
         )}
         {needLogin ? (
           <div className="mt-8 rounded-xl bg-brand-soft p-4">
-            <p className="text-[14px] font-semibold text-brand-ink">
+            <p className="text-[15px] font-semibold text-brand-ink">
               Đăng nhập (miễn phí) để làm bài và lưu kết quả.
             </p>
             <div className="mt-3 flex justify-center gap-3">
               <Link
                 href={`/dang-nhap?next=/lam-bai/${exam.id}`}
-                className="h-10 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="h-11 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[15px]"
               >
                 Đăng nhập
               </Link>
               <Link
                 href={`/dang-ky?next=/lam-bai/${exam.id}`}
-                className="h-10 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[15px]"
               >
                 Đăng ký
               </Link>
@@ -98,7 +98,7 @@ export function ExamIntro({
         ) : saved ? (
           <div className="mt-8 rounded-xl border-2 border-brand p-5">
             <p className="text-[18px] font-extrabold text-brand-ink">Bạn đang làm dở</p>
-            <p className="mt-1 text-[14px] text-body">
+            <p className="mt-1 text-[15px] text-body">
               {saved.mode === 'practice' && `Ôn luyện Part ${saved.parts.join(', ')} · `}
               Đã làm {Object.keys(saved.answers).length} câu
               {saved.mode === 'exam' && ` · còn ${formatClock(saved.secondsLeft)}`}
@@ -114,7 +114,7 @@ export function ExamIntro({
               <button
                 type="button"
                 onClick={onDiscard}
-                className="h-11 px-5 rounded-md border border-gray-300 text-body font-bold text-[14px]"
+                className="h-11 px-5 rounded-md border border-gray-300 text-body font-bold text-[15px]"
               >
                 Bỏ, làm lại từ đầu
               </button>
@@ -139,7 +139,7 @@ export function ExamIntro({
           </button>
         )}
         {error && (
-          <p role="alert" className="mt-4 text-[13px] font-semibold text-red-600">
+          <p role="alert" className="mt-4 text-[14px] font-semibold text-red-600">
             {error}
           </p>
         )}

@@ -203,7 +203,7 @@ export function BookOverview({ id }: { id: number }) {
                   )}
                   {d.error && <p className="mt-1.5 text-danger wrap-anywhere">{d.error}</p>}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-sm:[&_svg]:hidden">
                   {d.status === 'published' && d.exam_id != null && (
                     <Link href={`/lam-bai/${d.exam_id}`} className={rowBtn}>
                       <Icon name="eye" className="h-4 w-4" />

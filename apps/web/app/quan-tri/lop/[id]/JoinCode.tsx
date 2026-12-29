@@ -89,7 +89,7 @@ export function JoinCode({
                 onFocus={(e) => e.target.select()}
                 className={`${field} min-w-0 flex-1 basis-56`}
               />
-              <button onClick={copy} className={primary}>
+              <button onClick={copy} className={`${primary} max-sm:w-full`}>
                 {copied ? 'Đã copy' : 'Copy link'}
               </button>
             </div>

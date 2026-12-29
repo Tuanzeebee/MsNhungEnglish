@@ -426,7 +426,7 @@ const transfers = [
     amount_vnd: 40000,
     content: 'MAU0001 chuyen thieu',
     reference: 'FTMAU1',
-    bank_time: ago(HOUR),
+    bank_time: '2026-12-28 09:15:00',
     received_at: ago(HOUR),
     status: 'review',
     reason: 'amount',
@@ -606,7 +606,7 @@ const routes = {
   'GET /v1/attempts/:id': ({ me, id }) => {
     need(me);
     const a = byId(attempts, id);
-    if (!a.submitted_at) throw new Fail(404, 'not_found', 'Bài này chưa nộp.');
+    if (!a.submitted_at) throw new Fail(409, 'conflict', 'Bài này chưa nộp.');
     return {
       ...attemptSummary(a),
       ...only(a, 'mode parts part_scores sections'),

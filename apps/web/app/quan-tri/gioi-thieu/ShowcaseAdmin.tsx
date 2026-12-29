@@ -99,7 +99,9 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
       {items === null ? (
         !error && <div className="mt-6 h-64 rounded-2xl bg-white/70 animate-pulse" />
       ) : items.length === 0 ? (
-        <p className="mt-6 rounded-2xl bg-white p-6 text-[14px] text-body">{config.empty}</p>
+        <p className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 text-[14px] text-body">
+          {config.empty}
+        </p>
       ) : (
         <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item, i) => (
@@ -116,7 +118,7 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
                     onClick={() => move(i, -1)}
                     disabled={busy || i === 0}
                     aria-label={`Đưa ${item.name} lên trước`}
-                    className="h-10 w-10 rounded-lg border border-gray-300 disabled:opacity-30"
+                    className="h-11 w-11 rounded-lg border border-gray-300 disabled:opacity-30"
                   >
                     ←
                   </button>
@@ -124,7 +126,7 @@ export function ShowcaseAdmin({ kind }: { kind: Kind }) {
                     onClick={() => move(i, 1)}
                     disabled={busy || i === items.length - 1}
                     aria-label={`Đưa ${item.name} ra sau`}
-                    className="h-10 w-10 rounded-lg border border-gray-300 disabled:opacity-30"
+                    className="h-11 w-11 rounded-lg border border-gray-300 disabled:opacity-30"
                   >
                     →
                   </button>

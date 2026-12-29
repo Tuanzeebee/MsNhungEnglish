@@ -40,7 +40,7 @@ export function QuestionEditor({
               onChange={(e) =>
                 onChange({ ...q, number: e.target.value ? Number(e.target.value) : null })
               }
-              className="ml-1 w-20 h-10 rounded-lg border border-gray-300 bg-white px-2"
+              className="ml-1 w-20 h-11 rounded-lg border border-gray-300 bg-white px-2"
             />
           </label>
         ) : (

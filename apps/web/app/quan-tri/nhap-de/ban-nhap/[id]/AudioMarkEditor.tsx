@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ClipPlayer } from '@/components/ClipPlayer';
 import { formatTime, parseTime } from './review';
 
-const input = 'h-9 w-[92px] rounded-md border border-gray-300 px-2 text-[14px] text-brand-ink';
+const input = 'h-11 w-[92px] rounded-md border border-gray-300 px-2 text-[14px] text-brand-ink';
 
 /** Start/end of a listening section in the test audio (m:ss.s), with a play-the-clip button. */
 export function AudioMarkEditor({

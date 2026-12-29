@@ -103,10 +103,10 @@ export function Footer() {
           <Column
             title="Khóa học"
             items={[
-              ['Tiếng Anh giao tiếp', '/#khoa-hoc'],
-              ['Luyện thi TOEIC', '/#khoa-hoc'],
-              ['Luyện thi IELTS', '/#khoa-hoc'],
-              ['Tiếng Anh thiếu nhi', '/#khoa-hoc'],
+              ['Tiếng Anh giao tiếp', '/gioi-thieu#khoa-hoc'],
+              ['Luyện thi TOEIC', '/gioi-thieu#khoa-hoc'],
+              ['Luyện thi IELTS', '/gioi-thieu#khoa-hoc'],
+              ['Tiếng Anh thiếu nhi', '/gioi-thieu#khoa-hoc'],
             ]}
           />
           <Column
@@ -136,7 +136,7 @@ export function Footer() {
             </div>
           </div>
           <div className="text-[13px] font-semibold text-white/70 flex flex-wrap gap-x-3 gap-y-2 md:justify-end h-fit">
-            <Link href="/#gioi-thieu" className="hover:text-white">
+            <Link href="/gioi-thieu#gioi-thieu" className="hover:text-white">
               Về chúng tôi
             </Link>
             {POLICY_LINKS.map((l) => (

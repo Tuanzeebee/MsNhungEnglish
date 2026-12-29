@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Icon } from './Icon';
 
 // Compact top bar for the exam and result screens (legacy lam-bai.html).
 export function ExamTopBar({ title, children }: { title: string; children?: React.ReactNode }) {
@@ -7,9 +8,11 @@ export function ExamTopBar({ title, children }: { title: string; children?: Reac
       <div className="mx-auto max-w-site px-4 h-14 flex items-center gap-4">
         <Link
           href="/phong-thi"
-          className="text-brand-ink font-bold text-[14px] inline-flex items-center gap-1 shrink-0"
+          className="text-brand-ink font-bold text-[15px] inline-flex min-h-11 min-w-11 items-center gap-1 shrink-0"
+          aria-label="Về phòng thi"
         >
-          ‹ <span className="hidden sm:inline">Phòng thi</span>
+          <Icon name="arrowLeft" className="h-5 w-5" />{' '}
+          <span className="hidden sm:inline">Phòng thi</span>
         </Link>
         <p className="flex-1 text-center font-extrabold text-brand-ink truncate">{title}</p>
         <div className="flex items-center gap-2 shrink-0 min-w-[40px]">{children}</div>

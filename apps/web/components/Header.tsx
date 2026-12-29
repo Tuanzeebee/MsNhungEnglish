@@ -7,6 +7,7 @@ import { browserApi, type User } from '@/lib/api';
 import { count, useCart } from '@/lib/cart';
 import '@/lib/install'; // keeps the browser's install event for /cai-app
 import { NAV, SITE } from '@/lib/site';
+import { logout } from './app/Session';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 
@@ -17,6 +18,10 @@ export function Header() {
   const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const inCart = count(useCart()[0]);
+  // On the home page itself the section links just scroll.
+  const nav = NAV.map((n) =>
+    pathname === '/' ? { ...n, href: n.href.replace('/gioi-thieu#', '#') } : n,
+  );
 
   useEffect(() => {
     const onScroll = () => setCollapsed(window.scrollY > 120);
@@ -28,39 +33,21 @@ export function Header() {
     browserApi.GET('/v1/me').then(({ data }) => setUser(data ?? null));
   }, [pathname]);
 
-  async function logout() {
-    await browserApi.POST('/v1/auth/logout');
-    window.location.reload(); // drop any signed-in state kept in memory
-  }
-
+  const staff = user?.role === 'teacher' || user?.role === 'admin';
   const account = user ? (
     <>
       <Link
-        href="/lop-cua-toi"
-        className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
+        href={staff ? '/quan-tri' : '/hoc'}
+        className="h-[30px] px-3 inline-flex items-center rounded-md bg-brand text-white text-[13px] font-bold hover:bg-brand-dark"
       >
-        Lớp của tôi
+        {staff ? 'Vào quản trị' : 'Vào học'}
       </Link>
-      <Link
-        href="/de-da-mua"
-        className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
-      >
-        Đề đã mua
-      </Link>
-      {(user.role === 'teacher' || user.role === 'admin') && (
-        <Link
-          href="/quan-tri"
-          className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
-        >
-          Quản trị
-        </Link>
-      )}
       <span className="text-[13px] font-bold text-brand-ink max-w-[140px] truncate">
         {user.name}
       </span>
       <button
         onClick={logout}
-        className="h-[30px] px-3 inline-flex items-center rounded-md bg-brand text-white text-[13px] font-bold hover:bg-brand-dark"
+        className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
       >
         Đăng xuất
       </button>
@@ -134,7 +121,7 @@ export function Header() {
           <Logo />
         </Link>
         <nav className="hidden lg:flex flex-1 justify-center gap-4 whitespace-nowrap xl:gap-7">
-          {NAV.map((n) => {
+          {nav.map((n) => {
             const active = n.href === pathname;
             return (
               <Link
@@ -163,7 +150,7 @@ export function Header() {
 
       {menuOpen && (
         <div className="lg:hidden border-t border-gray-100 px-4 pb-4">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link
               key={n.label}
               href={n.href}

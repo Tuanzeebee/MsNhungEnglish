@@ -48,7 +48,7 @@ function WeekGrid({ periods, today, onAdd }: Props) {
                 key={label}
                 scope="col"
                 aria-current={d === today ? 'date' : undefined}
-                className="px-1 pb-3 text-[14px] font-extrabold text-brand-ink"
+                className="px-1 pb-3 text-[15px] font-extrabold text-brand-ink"
               >
                 <span
                   className={`block rounded-md py-2 ${d === today ? 'bg-brand text-white' : 'bg-brand-soft'}`}
@@ -66,7 +66,7 @@ function WeekGrid({ periods, today, onAdd }: Props) {
             <tr key={p.name} className="h-px border-t border-brand-sky">
               <th scope="row" className="py-3 pr-2 text-left align-top">
                 <span className="block text-[15px] font-extrabold text-brand">{p.name}</span>
-                <span className="text-[13px] font-normal text-body">
+                <span className="text-[14px] font-normal text-body">
                   {p.start}–{p.end}
                 </span>
               </th>
@@ -88,7 +88,7 @@ function WeekGrid({ periods, today, onAdd }: Props) {
                       <button
                         onClick={() => onAdd({ weekday: d + 1, start: p.start, end: p.end })}
                         aria-label={`Tạo lớp ${p.name} ${DAY_NAMES[d]}`}
-                        className="min-h-7 flex-1 rounded-md text-[18px] text-brand/50 hover:bg-brand-sky hover:text-brand focus-visible:bg-brand-sky"
+                        className="min-h-11 flex-1 rounded-md text-[18px] text-brand/80 hover:bg-brand-sky hover:text-brand focus-visible:bg-brand-sky"
                       >
                         +
                       </button>
@@ -115,7 +115,7 @@ function DayList({ periods, today, onAdd }: Props) {
             onClick={() => setDay(d)}
             aria-pressed={d === day}
             aria-label={DAY_NAMES[d]}
-            className={`h-11 rounded-md text-[14px] font-extrabold ${
+            className={`h-11 rounded-md text-[15px] font-extrabold ${
               d === day ? 'bg-brand text-white' : 'bg-brand-soft text-brand-ink'
             }`}
           >
@@ -128,7 +128,7 @@ function DayList({ periods, today, onAdd }: Props) {
         {day === today && <span className="font-normal text-body"> · Hôm nay</span>}
       </h3>
       {!onAdd && !periods.some((p) => p.days[day].length) && (
-        <p className="mt-2 text-[14px] text-body">Không có lịch học.</p>
+        <p className="mt-2 text-[15px] text-body">Không có lịch học.</p>
       )}
       {periods.map((p) => {
         const lessons = p.days[day];
@@ -138,7 +138,7 @@ function DayList({ periods, today, onAdd }: Props) {
             <div className="flex items-center justify-between">
               <h4 className="text-[15px] font-extrabold text-brand">
                 {p.name}{' '}
-                <span className="text-[13px] font-normal text-body">
+                <span className="text-[14px] font-normal text-body">
                   {p.start}–{p.end}
                 </span>
               </h4>
@@ -146,7 +146,7 @@ function DayList({ periods, today, onAdd }: Props) {
                 <button
                   onClick={() => onAdd({ weekday: day + 1, start: p.start, end: p.end })}
                   aria-label={`Tạo lớp ${p.name} ${DAY_NAMES[day]}`}
-                  className="h-10 px-2 text-[14px] font-bold text-brand"
+                  className="h-10 px-2 text-[15px] font-bold text-brand"
                 >
                   + Tạo lớp
                 </button>
@@ -173,7 +173,7 @@ function ClassCard({ c, slot, teacher }: { c: ClassSummary; slot: Slot; teacher:
   return (
     <Link
       href={`${teacher ? '/quan-tri/lop' : '/lop-cua-toi'}/${c.id}`}
-      className={`block rounded-md p-2 text-[13px] text-brand-ink hover:ring-2 hover:ring-brand/40 ${TINTS[c.id % TINTS.length]}`}
+      className={`block rounded-md p-2 text-[14px] text-brand-ink hover:ring-2 hover:ring-brand/40 ${TINTS[c.id % TINTS.length]}`}
     >
       <b className="block text-[15px] leading-snug wrap-anywhere">{c.name}</b>
       <span className="mt-1 block">

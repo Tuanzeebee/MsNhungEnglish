@@ -31,7 +31,7 @@
   --color-skill-grammar: #2F7D4F;
   --color-skill-reading: #0E4D8C;
   --color-skill-listening: #3B5BCC;
-  --color-skill-vocabulary: #B5651D;
+  --color-skill-vocabulary: #A95B17;
   --color-skill-writing: #7A3FB0;
   --color-skill-toeic: #0F766E;
   --container-site: 1140px;
@@ -61,8 +61,8 @@
   --color-gray-200: #DFE8F1;
   --color-gray-300: #C2CFDD;
   --color-gray-400: #66798F;
-  --color-gray-500: #596E88;
-  --color-body: #596E88;
+  --color-gray-500: #52667E;
+  --color-body: #52667E;
   --color-danger: #C62828;
 }
 [data-theme='orbit'] {
