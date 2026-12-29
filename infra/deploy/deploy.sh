@@ -50,6 +50,6 @@ fi
 
 sed -i '/^IMAGE_TAG=/d' .env
 echo "IMAGE_TAG=$IMAGE_TAG" >>.env
-# Keep a week of images, for going back quickly.
-echo y | docker image prune --all --filter until=168h >/dev/null || true
+# Keep a week of images, for going back quickly. Only ours: the VPS may hold another project's images.
+echo y | docker image prune --all --filter label=app=msnhung --filter until=168h >/dev/null || true
 echo "==> $IMAGE_TAG is live"

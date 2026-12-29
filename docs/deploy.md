@@ -5,6 +5,8 @@ push main → CI xanh → image lên GHCR → SSH vào VPS → backup → migrat
 Khách → Cloudflare (HTTPS, CDN) → Caddy → web → api → Postgres        Audio, ảnh, PDF: Cloudflare R2
 ```
 
+Lệnh SSH để chép và dán, dùng VPS cũ, chuyển sang VPS và tên miền khác: [vps-ssh.md](vps-ssh.md).
+
 Chưa đặt biến `VPS_HOST` trên GitHub thì CI vẫn chạy bình thường và bỏ qua bước deploy.
 
 ## Làm một lần
@@ -65,8 +67,8 @@ cd /opt/msnhung
 docker compose -f docker-compose.prod.yml run --rm --no-deps api check-storage   # mọi dòng phải là ok
 
 # Tài khoản của cô. Chạy lại lệnh này là đặt lại mật khẩu.
-read -rsp "Mật khẩu: " SEED_TEACHER_PASSWORD && export SEED_TEACHER_PASSWORD
-docker compose -f docker-compose.prod.yml run --rm -e SEED_TEACHER_PASSWORD \
+read -rsp "Mật khẩu: " SEED_TEACHER_PASSWORD
+docker compose -f docker-compose.prod.yml run --rm -e SEED_TEACHER_PASSWORD="$SEED_TEACHER_PASSWORD" \
   -e SEED_TEACHER_EMAIL=<email của cô> -e SEED_TEACHER_NAME="Cô Nhung" api seed
 ```
 
@@ -87,7 +89,7 @@ Các lệnh dưới đây chạy trong `/opt/msnhung` trên VPS, bằng user `de
 | Khôi phục dữ liệu   | `infra/deploy/restore.sh backups/<file>.dump` (dữ liệu hiện tại giữ lại) |
 
 - Bản mới không chạy lên được thì `deploy.sh` tự quay về **image** cũ. Database **không** quay lại: `migrate down` sẽ xóa bảng đơn hàng. Vì vậy mỗi migration phải chạy được với cả bản code trước đó (thêm cột trước, bản sau mới xóa cột cũ).
-- Đổi tên miền: sửa `SITE_HOST` ở GitHub **và** trong `.env`, rồi chạy lại workflow, vì địa chỉ web nằm sẵn trong image.
+- Đổi tên miền: [vps-ssh.md](vps-ssh.md), mục 8. Địa chỉ web nằm sẵn trong image và địa chỉ file nằm trong database, nên không chỉ sửa `.env`.
 - Backup: 2 giờ sáng, giữ 3 ngày trên VPS và 14 ngày trên R2. Mỗi lần deploy cũng tạo một bản trên VPS. File trên R2 (audio, ảnh) không nằm trong backup này.
 - Lấy backup từ R2 về: `docker compose -f docker-compose.prod.yml run --rm rclone copy r2:msnhung-backup/<file>.dump /backups`.
 - `deploy.sh` chỉ tải image chưa có trên máy. Báo `denied` nghĩa là image của bản đó đã bị dọn: đăng nhập `docker login ghcr.io` bằng token GitHub có quyền `read:packages`, hoặc chạy lại workflow.

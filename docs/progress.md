@@ -224,6 +224,7 @@ Phần 1 của 3. Phần 2 (nguồn đề khác, file đáp án riêng) và ph�
 
 - [x] CI xanh trên `main` → image lên GHCR → SSH vào VPS → backup, migrate, chạy bản mới, lỗi thì quay về image cũ. Chưa đặt `VPS_HOST` thì bỏ qua deploy
 - [x] Caddy sau Cloudflare, script dựng VPS, backup hằng đêm lên R2, script khôi phục. Hướng dẫn: `docs/deploy.md`
+- [x] Dùng được VPS cũ mà không phá dự án cũ; `restore.sh` thay địa chỉ file khi chuyển tên miền; sổ tay lệnh: `docs/vps-ssh.md`
 - [x] Gửi email qua SMTP có đăng nhập (STARTTLS); `seed` trên production chỉ tạo tài khoản cô; tên miền `msnhungenglish.com`
   - Kiểm: test Go cho email, chạy Caddy thật với web giả (IP khách, `www`, chặn đi vòng Cloudflare), build web với tên miền thật, actionlint
   - `deploy.sh` mới thử với `docker` giả (thành công, quay về bản cũ, migrate lỗi, backup lỗi)

@@ -7,6 +7,7 @@ COPY apps/api/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 
 FROM gcr.io/distroless/static-debian12:nonroot
+LABEL app=msnhung
 COPY --from=build /out/api /api
 EXPOSE 8080
 USER nonroot

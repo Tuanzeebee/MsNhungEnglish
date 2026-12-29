@@ -1,17 +1,34 @@
 #!/usr/bin/env bash
-# Prepares a fresh Ubuntu 24.04 VPS. Run as root, from a copy of this folder (docs/deploy.md):
-#   bash setup-vps.sh "ssh-ed25519 AAAA... github-deploy"
-# The argument is the PUBLIC half of the key GitHub Actions deploys with. Safe to run again.
+# Prepares an Ubuntu 22.04/24.04 VPS. Run as root, from a copy of this folder (docs/vps-ssh.md):
+#   bash setup-vps.sh "ssh-ed25519 AAAA... github-deploy" [domain]
+# The key is the PUBLIC half of the one GitHub Actions deploys with. Safe to run again, and on a VPS that ran
+# another project: it keeps an existing Docker, and stops or warns instead of cutting that project off.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
 key=${1:-}
-[[ $key == ssh-* ]] || { echo 'Usage: setup-vps.sh "<public SSH key for deploys>"' >&2; exit 1; }
+domain=${2:-msnhungenglish.com}
+[[ $key == ssh-* && $domain =~ ^[a-z0-9.-]+$ ]] || { echo 'Usage: setup-vps.sh "<public SSH key for deploys>" [domain]' >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
 app=/opt/msnhung
 
+# Checks first: nothing is changed when one of these stops the script.
+packages=(ufw unattended-upgrades cron curl openssl)
+if ! command -v docker >/dev/null; then
+  packages+=(docker.io docker-compose-v2)
+elif [[ $(docker compose up --help 2>&1) != *--wait-timeout* ]]; then
+  # Installing Ubuntu's Docker over another one can remove it, with the containers that run on it.
+  echo "Docker is here but its compose plugin is missing or too old: update it, then run this again." >&2
+  exit 1
+fi
+web_ports=$(ss -Hltnp '( sport = :80 or sport = :443 )')
+if [ -n "$web_ports" ] && [ -z "$(docker ps -q --filter name=msnhung-prod-caddy 2>/dev/null)" ]; then
+  printf 'Ports 80/443 are in use. Stop the old web server first (docs/vps-ssh.md):\n%s\n' "$web_ports" >&2
+  exit 1
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -yq docker.io docker-compose-v2 ufw unattended-upgrades cron curl openssl
+apt-get install -yq "${packages[@]}"
 systemctl enable --now docker cron
 
 # Note: membership of the docker group is as powerful as root. Guard the deploy key accordingly.
@@ -34,8 +51,22 @@ else
   echo "!! Password login is still ON: add your own key to /root/.ssh/authorized_keys, then run this again."
 fi
 
-for port in $(sshd -T | awk '$1 == "port" { print $2 }') 80 443; do ufw allow "$port/tcp" >/dev/null; done
-echo y | ufw enable
+allowed=" 80/tcp 443/tcp 68/udp 546/udp " # the last two: the VPS asking for its own address
+for port in $(sshd -T | awk '$1 == "port" { print $2 }'); do allowed+="$port/tcp "; done
+for port in $allowed; do [[ $port == */udp ]] || ufw allow "$port" >/dev/null; done
+# Ports of other programs that turning the firewall on would close (Docker's own ports are not affected by ufw).
+others=
+for port in $(ss -Htulnp | awk '!/docker-proxy/ && $5 !~ /^(127\.|\[::1\])/ { n = split($5, a, ":"); print a[n] "/" $1 }' | sort -u); do
+  [[ $allowed == *" $port "* ]] || others+="$port "
+done
+if [[ $(ufw status) != *"Status: active"* ]]; then
+  if [ -z "$others" ]; then
+    echo y | ufw enable
+  else
+    echo "!! Firewall left OFF: it would close $others"
+    echo "   Still needed: ufw allow <port>/tcp. Not needed: stop that program. Then: ufw enable"
+  fi
+fi
 
 if [ -z "$(swapon --show)" ]; then
   fallocate -l 2G /swapfile
@@ -49,7 +80,8 @@ install -d -o deploy -g deploy "$app"
 install -d -m 700 -o deploy -g deploy "$app/certs" "$app/backups"
 if [ ! -f "$app/.env" ]; then
   sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
-    -e "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" "$here/env.example" |
+    -e "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" \
+    -e "s/msnhungenglish\.com/$domain/" "$here/env.example" |
     install -m 600 -o deploy -g deploy /dev/stdin "$app/.env"
 fi
 
