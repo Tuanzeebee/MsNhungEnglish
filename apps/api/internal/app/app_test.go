@@ -407,6 +407,7 @@ func TestSeedStudents(t *testing.T) {
 	login := map[string]string{"email": "sinhvien01@example.com", "password": "teacher-pass-123"}
 	prod := *a
 	prod.Config.Env = "production"
+	prod.Config.Seed.TeacherEmail = "real-teacher@school.test" // sample addresses are refused
 	if _, err := prod.Seed(context.Background()); err != nil {
 		t.Fatal(err)
 	}
