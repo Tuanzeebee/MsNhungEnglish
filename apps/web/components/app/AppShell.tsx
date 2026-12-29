@@ -49,7 +49,7 @@ export function AppShell({ children, footer }: { children: ReactNode; footer: Re
           </Link>
           <nav
             aria-label="Khu vực học tập"
-            className={`app-nav ${me === undefined ? 'invisible' : ''}`}
+            className={`app-nav ${me === undefined ? 'app-nav-wait' : ''}`}
           >
             {items.map((n) => {
               const active =
@@ -119,7 +119,7 @@ export function AppShell({ children, footer }: { children: ReactNode; footer: Re
             ) : (
               <Link
                 href={`/dang-nhap?next=${encodeURIComponent(pathname)}`}
-                className="inline-flex h-11 items-center rounded-md bg-brand px-5 text-[14px] font-bold whitespace-nowrap text-white hover:bg-brand-dark"
+                className="inline-flex h-11 items-center rounded-md bg-brand px-5 text-[15px] font-bold whitespace-nowrap text-white hover:bg-brand-dark"
               >
                 Đăng nhập
               </Link>
@@ -128,7 +128,7 @@ export function AppShell({ children, footer }: { children: ReactNode; footer: Re
         </div>
       </header>
 
-      <div className="app-body">
+      <div className="app-body" data-home={pathname === '/hoc' ? '' : undefined}>
         <main id="noi-dung" className="app-main">
           {children}
         </main>

@@ -60,7 +60,7 @@ export function Badges() {
                 <dd className="mt-1 text-[22px] leading-tight font-extrabold text-brand-ink">
                   {s.value}
                 </dd>
-                <dt className="text-[13px] font-semibold text-body">{s.label}</dt>
+                <dt className="text-[14px] font-semibold text-body">{s.label}</dt>
               </div>
             ))}
           </dl>
@@ -84,13 +84,13 @@ export function Badges() {
                   <Icon name={got ? info.icon : 'lock'} className="h-7 w-7" />
                 </span>
                 <h3 className="mt-3 text-[16px] font-extrabold text-brand-ink">{info.name}</h3>
-                <p className="mt-0.5 mb-3 text-[13px] font-semibold text-body">
+                <p className="mt-0.5 mb-3 text-[14px] font-semibold text-body">
                   {got ? 'Đã đạt' : info.how}
                 </p>
                 {!got && (
                   <>
                     <Meter value={b.value} max={b.goal} label={info.name} />
-                    <p className="mt-1.5 text-[13px] font-bold text-body">
+                    <p className="mt-1.5 text-[14px] font-bold text-body">
                       {b.value}/{b.goal} {info.unit}
                     </p>
                   </>
@@ -116,7 +116,7 @@ export function Badges() {
                     </span>
                     <span className="flex-1">
                       <b className="block text-[15px] text-brand-ink">{info.name}</b>
-                      <span className="text-[13px] font-semibold text-body">
+                      <span className="text-[14px] font-semibold text-body">
                         {ok
                           ? 'Đã hoàn thành'
                           : `${Math.min(t.value, t.goal)} / ${t.goal} ${info.unit}`}

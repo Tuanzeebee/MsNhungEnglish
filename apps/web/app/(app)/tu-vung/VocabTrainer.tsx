@@ -119,7 +119,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
               </span>
               <span className="text-left">
                 <b className="block text-[15px] text-brand-ink">{s.title}</b>
-                <span className="text-[12px] text-body">{s.words.length} từ</span>
+                <span className="text-[13px] text-body">{s.words.length} từ</span>
               </span>
             </button>
           ))}
@@ -139,7 +139,7 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
               key={m}
               onClick={() => setMode(m)}
               aria-pressed={mode === m}
-              className={`flex-1 sm:flex-none whitespace-nowrap px-3 sm:px-4 h-11 rounded-md text-[14px] font-bold ${mode === m ? 'bg-brand text-white' : 'text-brand-ink hover:bg-brand-soft'}`}
+              className={`flex-1 sm:flex-none whitespace-nowrap px-1.5 sm:px-4 h-11 rounded-md text-[15px] font-bold ${mode === m ? 'bg-brand text-white' : 'text-brand-ink hover:bg-brand-soft'}`}
             >
               <span className="inline-flex items-center gap-1.5">
                 <Icon name={icon} className="w-4 h-4" strokeWidth={1.9} />
@@ -157,14 +157,14 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
               style={{ width: `${(knownCount / set.words.length) * 100}%` }}
             />
           </div>
-          <span className="text-[13px] font-bold text-brand-ink whitespace-nowrap">
+          <span className="text-[14px] font-bold text-brand-ink whitespace-nowrap">
             Đã thuộc {knownCount}/{set.words.length}
           </span>
         </div>
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 text-[14px] font-bold text-danger">
+        <p role="alert" className="mt-4 text-[15px] font-bold text-danger">
           {error}
         </p>
       )}
@@ -309,13 +309,13 @@ function Flashcards({ words, known, toggle, onQuiz }: KnownProps & { onQuiz: () 
   const face =
     'flip-face rounded-2xl border border-gray-200 bg-white shadow-lg grid place-items-center text-center px-6 py-14';
   const hint = (
-    <span className="absolute inset-x-0 bottom-5 inline-flex items-center justify-center gap-1.5 text-[13px] font-bold text-body">
+    <span className="absolute inset-x-0 bottom-5 inline-flex items-center justify-center gap-1.5 text-[14px] font-bold text-body">
       <Icon name="rotate" className="h-4 w-4" /> {flipped ? 'Lật lại' : 'Lật thẻ xem nghĩa'}
     </span>
   );
   return (
     <div className="mt-2 sm:mt-6 max-w-[620px] mx-auto">
-      <div className="mb-1 sm:mb-3 flex items-center justify-between text-[14px] font-bold text-body">
+      <div className="mb-1 sm:mb-3 flex items-center justify-between text-[15px] font-bold text-body">
         <span>
           Thẻ {turns.length + 1} / {queue.length}
           <span className="sm:hidden">
@@ -366,7 +366,7 @@ function Flashcards({ words, known, toggle, onQuiz }: KnownProps & { onQuiz: () 
                   {w.meaning}
                 </span>
                 {w.family && (
-                  <span className="mt-2 block text-[14px] text-body">Họ của từ: {w.family}</span>
+                  <span className="mt-2 block text-[15px] text-body">Họ của từ: {w.family}</span>
                 )}
                 {w.example && (
                   <span className="mt-4 block text-[16px] italic text-body">“{w.example}”</span>
@@ -376,7 +376,7 @@ function Flashcards({ words, known, toggle, onQuiz }: KnownProps & { onQuiz: () 
             </span>
           </span>
         </button>
-        <span className="absolute top-4 left-4 rounded-lg bg-brand-sky px-3 py-1 text-[13px] font-bold text-brand-ink">
+        <span className="absolute top-4 left-4 rounded-lg bg-brand-sky px-3 py-1 text-[14px] font-bold text-brand-ink">
           {PART[w.part_of_speech] ?? w.part_of_speech}
         </span>
         <button
@@ -410,7 +410,7 @@ function Flashcards({ words, known, toggle, onQuiz }: KnownProps & { onQuiz: () 
           <Icon name="check" className="h-5 w-5" strokeWidth={2.6} /> Đã nhớ
         </button>
       </div>
-      <p className="mt-4 text-center text-[13px] font-semibold text-body">
+      <p className="mt-4 text-center text-[14px] font-semibold text-body">
         <span className="lg:hidden">Vuốt trái để ôn lại, vuốt phải nếu đã nhớ</span>
         <span className="hidden lg:inline">
           Phím <b>←</b> Cần ôn · <b>Space</b> Lật thẻ · <b>→</b> Đã nhớ
@@ -423,7 +423,7 @@ function Flashcards({ words, known, toggle, onQuiz }: KnownProps & { onQuiz: () 
 function WordList({ words, known, toggle }: KnownProps) {
   return (
     <div className="mt-8 overflow-x-auto rounded-xl border border-gray-200 bg-white">
-      <table className="w-full text-[14px]">
+      <table className="w-full text-[15px]">
         <thead className="bg-brand-soft text-left text-brand-ink">
           <tr>
             <th className="p-3">Từ</th>
@@ -513,11 +513,11 @@ function Quiz({ words, onCorrect }: { words: Word[]; onCorrect: (id: number) => 
   const q = quiz[qi];
   return (
     <div className="mt-8 max-w-[640px] mx-auto">
-      <p className="text-[13px] font-bold text-brand">
+      <p className="text-[14px] font-bold text-brand">
         Câu {qi + 1}/{quiz.length} · Đúng {score}
       </p>
       <div className="mt-3 rounded-2xl bg-white border border-gray-200 p-6 text-center">
-        <p className="text-[14px] text-body">Nghĩa của từ</p>
+        <p className="text-[15px] text-body">Nghĩa của từ</p>
         <p className="mt-1 text-[36px] font-extrabold text-brand-ink">{q.w.word}</p>
         <p className="text-body">{q.w.ipa}</p>
       </div>
@@ -557,7 +557,7 @@ function Quiz({ words, onCorrect }: { words: Word[]; onCorrect: (id: number) => 
               setQi((x) => x + 1);
               setPicked(null);
             }}
-            className="h-12 px-6 rounded-md bg-brand text-white font-bold text-[14px]"
+            className="h-12 px-6 rounded-md bg-brand text-white font-bold text-[15px]"
           >
             Tiếp ›
           </button>

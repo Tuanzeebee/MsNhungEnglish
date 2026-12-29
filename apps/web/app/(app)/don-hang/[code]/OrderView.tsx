@@ -10,7 +10,7 @@ import { SITE } from '@/lib/site';
 const POLL_MS = 3000;
 const LATE_MS = 5 * 60 * 1000;
 const button =
-  'inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-5 text-[14px] font-bold text-white hover:bg-brand-dark';
+  'inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-5 text-[15px] font-bold text-white hover:bg-brand-dark';
 
 /** One order: how to pay while it waits, the exams once it is paid. Follows the payment by itself. */
 export function OrderView({ code }: { code: string }) {
@@ -78,7 +78,7 @@ export function OrderView({ code }: { code: string }) {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[26px] font-extrabold text-brand-ink">Đơn {order.code}</h1>
-        <span role="status" className={`rounded-full px-3 py-1 text-[13px] font-bold ${state.cls}`}>
+        <span role="status" className={`rounded-full px-3 py-1 text-[14px] font-bold ${state.cls}`}>
           {state.label}
         </span>
       </div>
@@ -115,7 +115,7 @@ export function OrderView({ code }: { code: string }) {
               referrerPolicy="no-referrer"
               className="mx-auto h-auto w-full max-w-[280px] bg-[white] p-2"
             />
-            <p className="mt-2 text-[13px] text-body">Mở app ngân hàng và quét mã này.</p>
+            <p className="mt-2 text-[14px] text-body">Mở app ngân hàng và quét mã này.</p>
           </div>
           <div>
             <dl className="space-y-3">
@@ -125,14 +125,14 @@ export function OrderView({ code }: { code: string }) {
               <Row label="Số tiền" value={vnd(pay.amount_vnd)} copy={String(pay.amount_vnd)} />
               <Row label="Nội dung" value={pay.content} copy={pay.content} />
             </dl>
-            <p className="mt-4 rounded-lg bg-tint-cream px-4 py-3 text-[14px] font-semibold text-tint-cream-ink">
+            <p className="mt-4 rounded-lg bg-tint-cream px-4 py-3 text-[15px] font-semibold text-tint-cream-ink">
               Chuyển đúng số tiền và nội dung để đề tự mở. Trang này tự cập nhật khi tiền vào.
             </p>
-            <p className="mt-3 text-[13px] text-body">
+            <p className="mt-3 text-[14px] text-body">
               Đơn chờ thanh toán đến {new Date(order.expires_at).toLocaleString('vi-VN')}.
             </p>
             {late && (
-              <p className="mt-3 text-[14px] text-brand-ink">
+              <p className="mt-3 text-[15px] text-brand-ink">
                 Đã chuyển mà chưa thấy mở? Gọi <b>{SITE.hotline}</b> và đọc mã đơn{' '}
                 <b>{order.code}</b>.
               </p>
@@ -178,7 +178,7 @@ export function OrderView({ code }: { code: string }) {
       </ul>
 
       {order.status === 'paid' && (
-        <p className="mt-6 text-[14px] text-body">
+        <p className="mt-6 text-[15px] text-body">
           Cần hoàn tiền?{' '}
           {isSet(SITE.refundEmail) ? (
             <a
@@ -217,7 +217,7 @@ function Row({ label, value, copy }: { label: string; value: string; copy?: stri
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <dt className="text-[13px] text-body">{label}</dt>
+        <dt className="text-[14px] text-body">{label}</dt>
         <dd className="text-[16px] font-bold text-brand-ink wrap-anywhere">{value}</dd>
       </div>
       {copy && (
@@ -225,7 +225,7 @@ function Row({ label, value, copy }: { label: string; value: string; copy?: stri
           type="button"
           onClick={run}
           aria-label={`Sao chép ${label.toLowerCase()}`}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-brand/40 px-3 text-[13px] font-bold text-brand hover:bg-brand-soft"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-brand/40 px-3 text-[14px] font-bold text-brand hover:bg-brand-soft"
         >
           <Icon name="copy" className="h-4 w-4" />
           <span aria-live="polite">{done || 'Sao chép'}</span>

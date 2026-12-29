@@ -30,11 +30,11 @@ export function QuestionCard({
   return (
     <div id={questionAnchor(q.id)} className="bg-white rounded-2xl p-6 shadow-sm scroll-mt-20">
       <div className="flex items-center justify-between">
-        <p className="text-[14px] font-bold text-brand">Câu {q.number}</p>
+        <p className="text-[15px] font-bold text-brand">Câu {q.number}</p>
         <button
           onClick={onFlag}
           aria-pressed={flagged}
-          className={`text-[13px] font-bold rounded-md px-3 py-1.5 border ${flagged ? 'bg-amber-400 border-amber-400 text-solid' : 'border-gray-300 text-body'}`}
+          className={`text-[14px] font-bold rounded-md px-3 py-1.5 border ${flagged ? 'bg-amber-400 border-amber-400 text-solid' : 'border-gray-300 text-body'}`}
         >
           <span className="inline-flex items-center gap-1">
             <Icon name="flag" className="w-3.5 h-3.5" strokeWidth={1.9} />
@@ -61,7 +61,7 @@ export function QuestionCard({
               className={`w-full text-left flex items-center gap-3 rounded-xl border-2 px-4 py-3 transition ${on ? 'border-brand bg-brand-soft' : 'border-gray-200 hover:border-brand/50'}`}
             >
               <span
-                className={`w-8 h-8 shrink-0 rounded-full grid place-items-center font-extrabold text-[14px] ${on ? 'bg-brand text-white' : 'bg-gray-100 text-brand-ink'}`}
+                className={`w-8 h-8 shrink-0 rounded-full grid place-items-center font-extrabold text-[15px] ${on ? 'bg-brand text-white' : 'bg-gray-100 text-brand-ink'}`}
               >
                 {LETTERS[k]}
               </span>

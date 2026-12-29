@@ -35,13 +35,13 @@ export function SectionMedia({ section }: { section: Section }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <p className="text-[13px] font-bold text-brand uppercase">Đọc đoạn văn sau</p>
+        <p className="text-[14px] font-bold text-brand uppercase">Đọc đoạn văn sau</p>
         {images.length > 0 && (
           <button
             type="button"
             onClick={() => setOriginal((o) => !o)}
             aria-pressed={original}
-            className="text-[13px] font-bold text-brand underline underline-offset-2"
+            className="text-[14px] font-bold text-brand underline underline-offset-2"
           >
             {original ? 'Xem dạng chữ' : 'Xem bản gốc'}
           </button>

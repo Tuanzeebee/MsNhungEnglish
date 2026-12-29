@@ -8,7 +8,7 @@ export function ExamTopBar({ title, children }: { title: string; children?: Reac
       <div className="mx-auto max-w-site px-4 h-14 flex items-center gap-4">
         <Link
           href="/phong-thi"
-          className="text-brand-ink font-bold text-[14px] inline-flex min-h-11 min-w-11 items-center gap-1 shrink-0"
+          className="text-brand-ink font-bold text-[15px] inline-flex min-h-11 min-w-11 items-center gap-1 shrink-0"
           aria-label="Về phòng thi"
         >
           <Icon name="arrowLeft" className="h-5 w-5" />{' '}

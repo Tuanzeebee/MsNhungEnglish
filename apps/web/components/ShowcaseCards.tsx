@@ -66,10 +66,10 @@ export function ProgramCard({ item, index }: { item: ShowcaseItem; index: number
         )}
       </div>
       <h3 className="mt-4 text-[18px] font-semibold text-brand-ink wrap-anywhere">{item.name}</h3>
-      <p className="mt-1.5 text-[14px] font-semibold text-brand-ink leading-6 wrap-anywhere">
+      <p className="mt-1.5 text-[15px] font-semibold text-brand-ink leading-6 wrap-anywhere">
         {item.subtitle}
       </p>
-      <p className="mt-2 text-[12px] text-body wrap-anywhere">{item.note}</p>
+      <p className="mt-2 text-[13px] text-body wrap-anywhere">{item.note}</p>
     </article>
   );
 }
@@ -85,7 +85,7 @@ export function TeacherCard({ item, index }: { item: ShowcaseItem; index: number
     <article>
       <Portrait bg={tint(index)} src={item.image_url} alt={item.name} hint={item.id < 0} />
       <h3 className="mt-3 text-[20px] font-bold text-brand-ink wrap-anywhere">{item.name}</h3>
-      <p className="text-[14px] font-semibold text-brand-ink wrap-anywhere">{item.subtitle}</p>
+      <p className="text-[15px] font-semibold text-brand-ink wrap-anywhere">{item.subtitle}</p>
       <div className="mt-3 space-y-2.5">
         {rows
           .filter(([, , value]) => value)
@@ -95,9 +95,9 @@ export function TeacherCard({ item, index }: { item: ShowcaseItem; index: number
                 <Icon name={icon} className="w-[18px] h-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="text-[14px] font-bold text-brand-ink">{title}</p>
+                <p className="text-[15px] font-bold text-brand-ink">{title}</p>
                 <p
-                  className={`text-[12px] whitespace-pre-line wrap-anywhere ${italic ? 'italic font-semibold text-brand-ink' : 'text-body'}`}
+                  className={`text-[13px] whitespace-pre-line wrap-anywhere ${italic ? 'italic font-semibold text-brand-ink' : 'text-body'}`}
                 >
                   {value}
                 </p>
@@ -116,13 +116,13 @@ export function StudentCard({ item, index }: { item: ShowcaseItem; index: number
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[15px] font-bold text-brand-ink wrap-anywhere">{item.name}</p>
-          <p className="text-[13px] text-body wrap-anywhere">{item.subtitle}</p>
+          <p className="text-[14px] text-body wrap-anywhere">{item.subtitle}</p>
         </div>
         <div className="flex max-w-[60%] items-center gap-1.5">
           <span className="text-[36px] font-extrabold text-brand leading-none wrap-anywhere">
             {item.score}
           </span>
-          <span className="max-w-14 text-[10px] font-bold text-body leading-tight">
+          <span className="max-w-14 text-[12px] font-bold text-body leading-tight">
             {item.exam}
           </span>
         </div>

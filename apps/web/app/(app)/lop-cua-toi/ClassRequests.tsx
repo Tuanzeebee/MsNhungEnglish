@@ -8,7 +8,7 @@ type ClassSummary = Schemas['ClassSummary'];
 type Entry = Schemas['ClassDirectoryEntry'];
 
 const field =
-  'h-11 w-full rounded-md border border-gray-300 px-3 text-[14px] bg-white focus:outline-none focus:border-brand';
+  'h-11 w-full rounded-md border border-gray-300 px-3 text-[15px] bg-white focus:outline-none focus:border-brand';
 
 /** The student's "visit another class / move to it" form and their past requests. */
 export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
@@ -37,7 +37,7 @@ export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
         {!open && (
           <button
             onClick={() => setOpen(true)}
-            className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark"
+            className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[15px] hover:bg-brand-dark"
           >
             Xin học ghép / chuyển lớp
           </button>
@@ -56,7 +56,7 @@ export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
       {requests === null ? (
         <div className="mt-4 h-20 rounded-2xl bg-gray-100 animate-pulse" />
       ) : requests.length === 0 ? (
-        <p className="mt-4 text-[14px] text-body">Bạn chưa gửi yêu cầu nào.</p>
+        <p className="mt-4 text-[15px] text-body">Bạn chưa gửi yêu cầu nào.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {requests.map((r) => (
@@ -66,17 +66,17 @@ export function ClassRequests({ classes }: { classes: ClassSummary[] }) {
                   {kindText(r)} · lớp {r.to_class_name}
                 </b>
                 <span
-                  className={`rounded-full px-3 py-1 text-[12px] font-bold ${STATUS[r.status].tone}`}
+                  className={`rounded-full px-3 py-1 text-[13px] font-bold ${STATUS[r.status].tone}`}
                 >
                   {STATUS[r.status].label}
                 </span>
               </div>
               {r.from_class_name && (
-                <p className="mt-1 text-[13px] text-body">Từ lớp {r.from_class_name}</p>
+                <p className="mt-1 text-[14px] text-body">Từ lớp {r.from_class_name}</p>
               )}
-              {r.message && <p className="mt-2 text-[14px] text-body">“{r.message}”</p>}
+              {r.message && <p className="mt-2 text-[15px] text-body">“{r.message}”</p>}
               {r.reply && (
-                <p className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-[14px] text-brand-ink">
+                <p className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-[15px] text-brand-ink">
                   <b>Cô trả lời:</b> {r.reply}
                 </p>
               )}
@@ -140,7 +140,7 @@ function RequestForm({
       className="mt-4 rounded-2xl bg-white border-2 border-brand-sky p-5 space-y-4"
     >
       {own.length >= 2 && (
-        <label className="block text-[14px] font-bold text-brand-ink">
+        <label className="block text-[15px] font-bold text-brand-ink">
           Lớp đang học
           <select
             className={`${field} mt-1`}
@@ -155,7 +155,7 @@ function RequestForm({
           </select>
         </label>
       )}
-      <label className="block text-[14px] font-bold text-brand-ink">
+      <label className="block text-[15px] font-bold text-brand-ink">
         Lớp muốn vào
         <select
           className={`${field} mt-1`}
@@ -171,7 +171,7 @@ function RequestForm({
           ))}
         </select>
       </label>
-      <fieldset className="text-[14px] text-brand-ink">
+      <fieldset className="text-[15px] text-brand-ink">
         <legend className="font-bold">Bạn muốn</legend>
         <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
           <label className="flex items-center gap-2">
@@ -195,7 +195,7 @@ function RequestForm({
         </div>
       </fieldset>
       {kind === 'visit' && (
-        <label className="block text-[14px] font-bold text-brand-ink">
+        <label className="block text-[15px] font-bold text-brand-ink">
           Ngày học ghép
           <input
             type="date"
@@ -207,10 +207,10 @@ function RequestForm({
           />
         </label>
       )}
-      <label className="block text-[14px] font-bold text-brand-ink">
+      <label className="block text-[15px] font-bold text-brand-ink">
         Lời nhắn cho cô
         <textarea
-          className="mt-1 w-full rounded-md border border-gray-300 p-3 text-[14px] bg-white focus:outline-none focus:border-brand"
+          className="mt-1 w-full rounded-md border border-gray-300 p-3 text-[15px] bg-white focus:outline-none focus:border-brand"
           rows={3}
           maxLength={1000}
           value={message}
@@ -219,7 +219,7 @@ function RequestForm({
         />
       </label>
       {error && (
-        <p role="alert" className="text-[14px] font-bold text-red-600">
+        <p role="alert" className="text-[15px] font-bold text-red-600">
           {error}
         </p>
       )}
@@ -227,14 +227,14 @@ function RequestForm({
         <button
           type="submit"
           disabled={sending}
-          className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-50"
+          className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[15px] hover:bg-brand-dark disabled:opacity-50"
         >
           Gửi yêu cầu
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="h-11 px-5 rounded-md border border-gray-300 font-bold text-[14px] text-brand-ink"
+          className="h-11 px-5 rounded-md border border-gray-300 font-bold text-[15px] text-brand-ink"
         >
           Huỷ
         </button>

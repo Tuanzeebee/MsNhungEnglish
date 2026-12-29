@@ -11,7 +11,7 @@ import { COVER_IMG, IMG } from '@/lib/images';
 import { vnd, type ShopExam } from '@/lib/shop';
 
 const button =
-  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-[14px] font-bold';
+  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-[15px] font-bold';
 
 export function Shop({ shop }: { shop: Schemas['ShopWindow'] }) {
   const [cart, setCart] = useCart();
@@ -65,7 +65,7 @@ export function Shop({ shop }: { shop: Schemas['ShopWindow'] }) {
   return (
     <>
       {!shop.enabled && (
-        <p className="mb-6 rounded-lg bg-tint-cream px-4 py-3 text-center text-[14px] font-semibold text-tint-cream-ink">
+        <p className="mb-6 rounded-lg bg-tint-cream px-4 py-3 text-center text-[15px] font-semibold text-tint-cream-ink">
           Cửa hàng sắp mở bán, bạn xem trước danh sách đề nhé.
         </p>
       )}
@@ -84,7 +84,7 @@ export function Shop({ shop }: { shop: Schemas['ShopWindow'] }) {
                 className="object-cover"
               />
               <span
-                className={`absolute inset-x-0 bottom-0 py-1 text-center text-[14px] font-extrabold tracking-wider text-white ${SKILL_BAND[e.skill] ?? 'bg-brand'}`}
+                className={`absolute inset-x-0 bottom-0 py-1 text-center text-[15px] font-extrabold tracking-wider text-white ${SKILL_BAND[e.skill] ?? 'bg-brand'}`}
               >
                 {e.skill} · {e.level}
               </span>
@@ -93,7 +93,7 @@ export function Shop({ shop }: { shop: Schemas['ShopWindow'] }) {
               <h2 className="text-[17px] font-bold leading-snug text-brand-ink wrap-anywhere">
                 {e.title}
               </h2>
-              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-body">
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-body">
                 <span className="inline-flex items-center gap-1">
                   <Icon name="clock" className="h-3.5 w-3.5" /> {e.minutes} phút
                 </span>
@@ -107,7 +107,7 @@ export function Shop({ shop }: { shop: Schemas['ShopWindow'] }) {
                 )}
               </p>
               {e.sale_blurb && (
-                <p className="mt-3 whitespace-pre-line text-[14px] leading-6 text-body wrap-anywhere">
+                <p className="mt-3 whitespace-pre-line text-[15px] leading-6 text-body wrap-anywhere">
                   {e.sale_blurb}
                 </p>
               )}

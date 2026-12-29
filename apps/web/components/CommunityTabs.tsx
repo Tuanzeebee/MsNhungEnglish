@@ -36,7 +36,7 @@ export function CommunityTabs() {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`px-5 py-2.5 rounded-lg border text-[14px] font-bold ${tab === k ? 'border-brand bg-brand-soft text-brand-ink' : 'border-gray-200 text-brand-ink hover:border-brand'}`}
+            className={`px-5 py-2.5 rounded-lg border text-[15px] font-bold ${tab === k ? 'border-brand bg-brand-soft text-brand-ink' : 'border-gray-200 text-brand-ink hover:border-brand'}`}
           >
             {TABS[k].label}
           </button>

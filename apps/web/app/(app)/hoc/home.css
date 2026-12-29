@@ -1,7 +1,8 @@
 /* /hoc in the three themes, ported from mockups/ui.css, atlas.css, orbit.css and tide.css. */
 
-/* The picture shows as it is here. Text on it always has a card or a scrim (Orbit below). */
-.app:has(.hoc) > .app-bg::after {
+/* data-home comes from AppShell. Not :has(.hoc): Next.js keeps /hoc in the document, hidden, after you leave it.
+   The picture shows as it is here, also on phones. Text on it always has a card or a scrim (below). */
+.app:has(> [data-home]) > .app-bg::after {
   background: none !important;
 }
 .app[data-theme='tide']:not(
@@ -9,7 +10,7 @@
     [data-bg='dawn'],
     [data-bg='mint'],
     [data-bg='lavender']
-  ):has(.hoc)
+  ):has(> [data-home])
   > .app-bg::after {
   background: linear-gradient(
     var(--color-page) 60px,
@@ -22,11 +23,11 @@
     [data-bg='tide'],
     [data-bg='summit'],
     [data-bg='whale']
-  ):has(.hoc)
+  ):has(> [data-home])
   > .app-bg::after {
   background: color-mix(in srgb, var(--color-page) 74%, transparent) !important;
 }
-.app[data-theme='orbit'][data-bg='orbit']:has(.hoc) > .app-bg::after {
+.app[data-theme='orbit'][data-bg='orbit']:has(> [data-home]) > .app-bg::after {
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--color-page) 55%, transparent) 30%,
@@ -53,7 +54,7 @@
   font-size: clamp(20px, 1.7vw, 24px);
 }
 .hoc small {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 .hoc .panel {
@@ -74,7 +75,7 @@
   background: var(--color-brand-sky);
   color: var(--color-brand-ink);
   padding: 4px 12px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 .level-label {
@@ -82,7 +83,7 @@
   align-items: center;
   gap: 8px;
   width: fit-content;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 .level-label i {
@@ -138,7 +139,7 @@
   background: var(--background-color-white);
   color: var(--color-brand-ink);
   box-shadow: 0 8px 26px #0b233a38;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.45;
 }
@@ -204,7 +205,7 @@
 }
 .station b {
   position: absolute;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 .node {
@@ -678,7 +679,7 @@
   gap: 16px;
   padding-top: 15px;
   color: var(--color-body);
-  font-size: 14px;
+  font-size: 15px;
 }
 .plan-bottom .app-meter {
   flex: 1;
@@ -724,7 +725,7 @@
   align-items: center;
   gap: 9px;
   color: #d7e7ff;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 .hoc-tide .sea-copy h2 {
@@ -881,11 +882,11 @@
     font-size: clamp(27px, 7.4vw, 37px);
   }
   .field-note p {
-    font-size: 14px;
+    font-size: 15px;
   }
   .hoc-atlas .level-label {
     gap: 5px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .field-note .hoc-go {
     min-height: 46px;
@@ -918,7 +919,7 @@
   }
   .hike .station b {
     padding: 2px 9px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .hike .node {
     width: 44px;
@@ -979,7 +980,7 @@
   }
   .hoc-orbit .level-label {
     padding: 5px 10px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .hero-buttons {
     gap: 10px;
@@ -1010,7 +1011,7 @@
     height: 68px;
   }
   .planet-route .station b {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .tide-title {
@@ -1033,13 +1034,13 @@
   }
   .sea-copy > span,
   .sea-copy p {
-    font-size: 13px;
+    font-size: 14px;
   }
   .sea-go {
     min-height: 44px;
     margin-top: 16px;
     padding: 0 16px;
-    font-size: 14px;
+    font-size: 15px;
   }
   .sea-scene .mascot {
     right: 1%;

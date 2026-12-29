@@ -72,13 +72,13 @@ export function CartView({ shop }: { shop: Schemas['ShopWindow'] }) {
       {notice && (
         <p
           role="status"
-          className="mt-5 rounded-lg bg-tint-cream px-4 py-3 text-[14px] text-tint-cream-ink"
+          className="mt-5 rounded-lg bg-tint-cream px-4 py-3 text-[15px] text-tint-cream-ink"
         >
           {notice}
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-5 text-[14px] font-bold text-danger">
+        <p role="alert" className="mt-5 text-[15px] font-bold text-danger">
           {error}
         </p>
       )}
@@ -154,7 +154,7 @@ export function CartView({ shop }: { shop: Schemas['ShopWindow'] }) {
           </button>
         )}
       </div>
-      <p className="mt-3 text-center text-[13px] text-body">
+      <p className="mt-3 text-center text-[14px] text-body">
         Đặt mua là bạn đồng ý với{' '}
         <Link href="/chinh-sach-thanh-toan-hoan-tien" className="text-brand underline">
           chính sách thanh toán & hoàn tiền

@@ -62,7 +62,7 @@ export function AttemptReview({ id }: { id: number }) {
             >
               <Link
                 href={`/dang-nhap?next=/ket-qua/${id}`}
-                className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[15px]"
               >
                 Đăng nhập
               </Link>
@@ -74,7 +74,7 @@ export function AttemptReview({ id }: { id: number }) {
             >
               <Link
                 href="/phong-thi"
-                className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[15px]"
               >
                 Về phòng thi
               </Link>
@@ -125,7 +125,7 @@ export function AttemptReview({ id }: { id: number }) {
                   <p className="text-[34px] font-black text-brand leading-none">
                     {correct}/{total}
                   </p>
-                  <p className="text-[12px] text-body mt-1">câu đúng</p>
+                  <p className="text-[13px] text-body mt-1">câu đúng</p>
                 </div>
               </div>
             </div>
@@ -152,7 +152,7 @@ export function AttemptReview({ id }: { id: number }) {
                   </p>
                 </>
               )}
-              <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-1 text-[14px] text-brand-ink">
+              <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-x-6 gap-y-1 text-[15px] text-brand-ink">
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="timer" className="w-4 h-4" strokeWidth={1.9} />
                   Thời gian: <b>{formatDuration(result.duration_seconds)}</b>
@@ -170,7 +170,7 @@ export function AttemptReview({ id }: { id: number }) {
                 {result.student_name ? (
                   <Link
                     href={`/quan-tri/ket-qua/${result.exam_id}`}
-                    className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                    className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[15px]"
                   >
                     ← Kết quả của đề
                   </Link>
@@ -178,13 +178,13 @@ export function AttemptReview({ id }: { id: number }) {
                   <>
                     <Link
                       href={`/lam-bai/${result.exam_id}`}
-                      className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[14px]"
+                      className="h-11 px-5 inline-flex items-center rounded-md border border-brand text-brand font-bold text-[15px]"
                     >
                       Làm lại
                     </Link>
                     <Link
                       href="/phong-thi"
-                      className="h-11 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[14px]"
+                      className="h-11 px-5 inline-flex items-center rounded-md bg-brand text-white font-bold text-[15px]"
                     >
                       Làm đề khác
                     </Link>
@@ -210,11 +210,11 @@ export function AttemptReview({ id }: { id: number }) {
                       <p className="text-[24px] font-extrabold text-brand">
                         {s.correct}/{s.total}
                       </p>
-                      <p className="text-[13px] text-brand-ink font-semibold">{label}</p>
+                      <p className="text-[14px] text-brand-ink font-semibold">{label}</p>
                     </div>
                   ))}
               </div>
-              <table className="mt-4 w-full text-[14px] text-brand-ink">
+              <table className="mt-4 w-full text-[15px] text-brand-ink">
                 <thead>
                   <tr className="text-left text-body">
                     <th className="py-2 font-semibold">Part</th>
@@ -232,7 +232,7 @@ export function AttemptReview({ id }: { id: number }) {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-3 text-[12px] text-body">
+              <p className="mt-3 text-[13px] text-body">
                 Điểm quy đổi thang TOEIC sẽ có khi cô cập nhật bảng quy đổi của sách.
               </p>
             </div>
@@ -243,7 +243,7 @@ export function AttemptReview({ id }: { id: number }) {
               Xem lại bài làm & giải thích
             </h2>
             {result.locked && (
-              <p className="mt-4 text-[14px] text-body">
+              <p className="mt-4 text-[15px] text-body">
                 Đề này hiện là đề bán. Mua đề để xem lại câu hỏi và lời giải.{' '}
                 <Link href="/de-chon-loc" className="font-bold text-brand underline">
                   Xem đề chọn lọc
@@ -251,7 +251,7 @@ export function AttemptReview({ id }: { id: number }) {
               </p>
             )}
             <div
-              className={`mt-4 flex flex-wrap items-center gap-2 text-[14px] ${result.locked ? 'hidden' : ''}`}
+              className={`mt-4 flex flex-wrap items-center gap-2 text-[15px] ${result.locked ? 'hidden' : ''}`}
             >
               {(
                 [
@@ -287,7 +287,7 @@ export function AttemptReview({ id }: { id: number }) {
             </div>
             <div className="mt-5 space-y-5">
               {!result.locked && sections.length === 0 && (
-                <p className="text-[14px] text-body">
+                <p className="text-[15px] text-body">
                   {result.sections.length
                     ? 'Không có câu nào sai trong phần này.'
                     : 'Đề không còn nữa nên không xem lại được từng câu.'}
@@ -306,10 +306,10 @@ export function AttemptReview({ id }: { id: number }) {
                   )}
                   {s.transcript && (
                     <details className="rounded-xl border border-gray-200 bg-white p-4">
-                      <summary className="cursor-pointer font-bold text-brand text-[14px]">
+                      <summary className="cursor-pointer font-bold text-brand text-[15px]">
                         Transcript (lời thoại)
                       </summary>
-                      <p className="mt-3 whitespace-pre-line text-[14px] leading-6 text-brand-ink">
+                      <p className="mt-3 whitespace-pre-line text-[15px] leading-6 text-brand-ink">
                         {s.transcript}
                       </p>
                     </details>
@@ -322,7 +322,7 @@ export function AttemptReview({ id }: { id: number }) {
                       >
                         <div className="flex items-start gap-3">
                           <span
-                            className={`shrink-0 min-w-7 h-7 px-1.5 rounded-full grid place-items-center text-[13px] font-extrabold ${q.is_correct ? 'bg-green-100 text-green-800' : 'bg-red-50 text-red-700'}`}
+                            className={`shrink-0 min-w-7 h-7 px-1.5 rounded-full grid place-items-center text-[14px] font-extrabold ${q.is_correct ? 'bg-green-100 text-green-800' : 'bg-red-50 text-red-700'}`}
                           >
                             {q.number}
                           </span>
@@ -342,7 +342,7 @@ export function AttemptReview({ id }: { id: number }) {
                             return (
                               <span
                                 key={o.id}
-                                className={`rounded-lg border px-3 py-2 text-[14px] font-semibold ${c}`}
+                                className={`rounded-lg border px-3 py-2 text-[15px] font-semibold ${c}`}
                               >
                                 {o.content === LETTERS[k]
                                   ? LETTERS[k]
@@ -352,12 +352,12 @@ export function AttemptReview({ id }: { id: number }) {
                           })}
                         </div>
                         {q.chosen_option_id === null && (
-                          <p className="pl-10 mt-2 text-[13px] text-red-600 font-semibold">
+                          <p className="pl-10 mt-2 text-[14px] text-red-600 font-semibold">
                             Bỏ trống
                           </p>
                         )}
                         {q.explanation && (
-                          <p className="mt-3 ml-10 text-[14px] bg-brand-soft rounded-lg p-3 text-brand-ink">
+                          <p className="mt-3 ml-10 text-[15px] bg-brand-soft rounded-lg p-3 text-brand-ink">
                             <b>Giải thích:</b> {q.explanation}
                           </p>
                         )}

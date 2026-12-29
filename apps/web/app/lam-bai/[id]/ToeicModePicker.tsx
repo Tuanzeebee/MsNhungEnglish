@@ -39,7 +39,7 @@ export function ToeicModePicker({
     <div className="mt-8 grid sm:grid-cols-2 gap-4 text-left">
       <div className="rounded-xl border-2 border-brand p-5 flex flex-col">
         <p className="text-[18px] font-extrabold text-brand-ink">Thi thật</p>
-        <p className="mt-1 text-[14px] text-body">
+        <p className="mt-1 text-[15px] text-body">
           {total} câu · {minutes} phút
           {listening
             ? '. Audio phát một lần, không tua lại, giống phòng thi.'
@@ -57,10 +57,10 @@ export function ToeicModePicker({
       </div>
       <div className="rounded-xl border-2 border-gray-200 p-5 flex flex-col">
         <p className="text-[18px] font-extrabold text-brand-ink">Ôn luyện</p>
-        <p className="mt-1 text-[14px] text-body">
+        <p className="mt-1 text-[15px] text-body">
           Không giới hạn giờ{listening && ', nghe lại từng câu'}. Chọn Part muốn luyện:
         </p>
-        <fieldset className="mt-3 grid grid-cols-2 gap-2 text-[13px] font-semibold text-brand-ink">
+        <fieldset className="mt-3 grid grid-cols-2 gap-2 text-[14px] font-semibold text-brand-ink">
           <legend className="sr-only">Chọn Part</legend>
           {PARTS.filter((p) => available.includes(p)).map((p) => (
             <label key={p} className="flex items-center gap-2 cursor-pointer">

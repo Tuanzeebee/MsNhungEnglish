@@ -9,8 +9,8 @@
 
 /* ---- Themes: Atlas is the default; data-theme on <html> or on a wrapper switches (colors in tokens.css) ---- */
 :root {
-  --logo-name: #103569;
-  --logo-sub: #125ca8;
+  --logo-name: #154e40;
+  --logo-sub: #187557;
 }
 [data-theme] {
   font-family: var(--font-sans);
@@ -28,6 +28,9 @@
 .logo-light {
   --logo-name: #fff;
   --logo-sub: #fff;
+  --logo-n1: #3fae82;
+  --logo-n2: #52c496;
+  --logo-n3: #86e3b8;
 }
 
 /* Tailwind v3 defaults that legacy-html relies on (Tailwind v4 changed them). */
@@ -120,6 +123,18 @@ body {
 }
 .flip-back {
   transform: rotateY(180deg);
+}
+
+/* Loading boxes wait a moment: a quick answer replaces them before they were ever seen. */
+.animate-pulse {
+  animation:
+    skeleton-in 0.25s 0.2s both,
+    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 0.45s infinite;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

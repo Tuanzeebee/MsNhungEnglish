@@ -36,7 +36,7 @@ export function ClassStudy({ id }: { id: number }) {
         <p className="font-bold text-brand-ink">Đăng nhập để xem lớp của bạn.</p>
         <Link
           href={`/dang-nhap?next=${encodeURIComponent(pathname)}`}
-          className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+          className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[15px]"
         >
           Đăng nhập
         </Link>
@@ -69,11 +69,11 @@ export function ClassStudy({ id }: { id: number }) {
 
   return (
     <>
-      <Link href="/lop-cua-toi" className="text-[14px] font-bold text-brand">
+      <Link href="/lop-cua-toi" className="text-[15px] font-bold text-brand">
         ← Lớp của tôi
       </Link>
       <h1 className="mt-2 text-[26px] font-extrabold text-brand-ink">{cls.name}</h1>
-      <p className="text-[14px] text-body">
+      <p className="text-[15px] text-body">
         Lớp đã học tới từ {cls.progress} / {total}.
         {next ? ` Buổi tới cô kiểm từ ${next.from} đến ${next.to}.` : ' Lớp đã học hết kho từ.'}
       </p>
@@ -92,12 +92,12 @@ export function ClassStudy({ id }: { id: number }) {
               role="tab"
               aria-selected={active}
               onClick={() => pick(key(r))}
-              className={`shrink-0 min-h-11 rounded-lg border-2 px-3 text-[14px] font-bold ${active ? 'border-brand bg-brand text-white' : upcoming ? 'border-brand-accent bg-white text-brand-ink' : r.to <= cls.progress ? 'border-gray-200 bg-gray-100 text-body' : 'border-gray-200 bg-white text-brand-ink'}`}
+              className={`shrink-0 min-h-11 rounded-lg border-2 px-3 text-[15px] font-bold ${active ? 'border-brand bg-brand text-white' : upcoming ? 'border-brand-accent bg-white text-brand-ink' : r.to <= cls.progress ? 'border-gray-200 bg-gray-100 text-body' : 'border-gray-200 bg-white text-brand-ink'}`}
             >
               {r.from}–{r.to}
               {upcoming && (
                 <span
-                  className={`ml-1.5 text-[11px] ${active ? 'text-white' : 'text-brand-accent'}`}
+                  className={`ml-1.5 text-[13px] ${active ? 'text-white' : 'text-brand-accent'}`}
                 >
                   Sắp kiểm tra
                 </span>
@@ -109,7 +109,7 @@ export function ClassStudy({ id }: { id: number }) {
           role="tab"
           aria-selected={!current}
           onClick={() => pick('all')}
-          className={`shrink-0 min-h-11 rounded-lg border-2 px-3 text-[14px] font-bold ${!current ? 'border-brand bg-brand text-white' : 'border-gray-200 bg-white text-brand-ink'}`}
+          className={`shrink-0 min-h-11 rounded-lg border-2 px-3 text-[15px] font-bold ${!current ? 'border-brand bg-brand text-white' : 'border-gray-200 bg-white text-brand-ink'}`}
         >
           Xem hết
         </button>

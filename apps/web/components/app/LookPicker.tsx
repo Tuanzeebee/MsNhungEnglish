@@ -19,7 +19,7 @@ export function LookPicker({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Giao diện và hình nền" onClose={onClose}>
       <fieldset className="mt-4">
-        <legend className="text-[14px] font-bold text-body">Giao diện</legend>
+        <legend className="text-[15px] font-bold text-body">Giao diện</legend>
         <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
           {THEMES.map((t) => {
             const active = t.id === look.theme;
@@ -36,7 +36,7 @@ export function LookPicker({ onClose }: { onClose: () => void }) {
                   <img src={`/art/${t.mascot}-0.webp`} alt="" />
                 </span>
                 <b className="mt-2 block text-[15px] text-brand-ink">{t.name}</b>
-                <span className="block text-[12px] leading-tight text-body">{t.tagline}</span>
+                <span className="block text-[13px] leading-tight text-body">{t.tagline}</span>
                 {active && <Tick />}
               </button>
             );
@@ -44,7 +44,7 @@ export function LookPicker({ onClose }: { onClose: () => void }) {
         </div>
       </fieldset>
       <fieldset className="mt-5">
-        <legend className="text-[14px] font-bold text-body">Hình nền</legend>
+        <legend className="text-[15px] font-bold text-body">Hình nền</legend>
         <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
           {BACKGROUNDS.map((b) => {
             const active = b.id === look.background;
@@ -60,7 +60,7 @@ export function LookPicker({ onClose }: { onClose: () => void }) {
                   className="look-thumb look-thumb-small"
                   data-bg={shownBackground({ ...look, background: b.id })}
                 />
-                <span className="mt-1.5 block text-[12px] leading-tight font-bold text-brand-ink">
+                <span className="mt-1.5 block text-[13px] leading-tight font-bold text-brand-ink">
                   {b.name}
                 </span>
                 {active && <Tick />}
@@ -70,7 +70,7 @@ export function LookPicker({ onClose }: { onClose: () => void }) {
         </div>
       </fieldset>
       {error && (
-        <p role="alert" className="mt-4 text-[14px] font-bold text-danger">
+        <p role="alert" className="mt-4 text-[15px] font-bold text-danger">
           {error}
         </p>
       )}

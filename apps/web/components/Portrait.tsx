@@ -36,7 +36,7 @@ export function Portrait({
         </svg>
       )}
       {hint && !src && (
-        <span className="absolute bottom-2 right-2 text-[10px] font-semibold text-brand-ink/80 bg-white/80 rounded px-1.5 py-0.5">
+        <span className="absolute bottom-2 right-2 text-[12px] font-semibold text-brand-ink/80 bg-white/80 rounded px-1.5 py-0.5">
           Thêm ảnh
         </span>
       )}

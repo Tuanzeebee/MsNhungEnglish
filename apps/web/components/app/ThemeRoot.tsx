@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
-import { LOOK_SCRIPT } from '@/lib/look';
+import { LookScript } from './LookScript';
 import { SessionProvider } from './Session';
 
 /** Everything students use sits in here: it carries the theme, the background and the signed-in session. */
@@ -15,10 +15,10 @@ export function ThemeRoot({
       id="app"
       data-theme="atlas"
       data-bg="atlas"
-      suppressHydrationWarning // LOOK_SCRIPT changes both attributes before React starts
+      suppressHydrationWarning // LOOK_SCRIPT changes the attributes before React starts
       className={`app ${className}`}
     >
-      <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+      <LookScript />
       <div className="app-bg" aria-hidden="true" />
       <Suspense>
         <SessionProvider>{children}</SessionProvider>

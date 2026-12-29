@@ -81,28 +81,27 @@
     var(--color-page)
   );
 }
-/* Pictures: a wash of the page color behind the column of text, the picture stays visible at the sides.
-   /hoc shows the picture as it is (its text sits on cards). */
-.app:is(
-    [data-bg='atlas'],
-    [data-bg='orbit'],
-    [data-bg='tide'],
-    [data-bg='summit'],
-    [data-bg='whale']
-  )
-  > .app-bg::after {
-  --wash: color-mix(in srgb, var(--color-page) 93%, transparent);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--color-page) 35%, transparent),
-    var(--wash) calc(50% - 600px),
-    var(--wash) calc(50% + 600px),
-    color-mix(in srgb, var(--color-page) 35%, transparent)
-  );
+/* Pictures: the text of a page lies on a solid sheet, the picture shows around it. /hoc has its own cards
+   (home.css). Tide and phones have no room at the sides: there the whole picture is faded instead. */
+@media (min-width: 761px) {
+  .app:not([data-theme='tide']):is(
+      [data-bg='atlas'],
+      [data-bg='orbit'],
+      [data-bg='tide'],
+      [data-bg='summit'],
+      [data-bg='whale']
+    )
+    .app-page {
+    width: min(1200px, 100% - 40px);
+    margin-block: 24px 40px;
+    padding: 32px 30px 48px;
+    border-radius: 28px;
+    background: var(--color-page);
+  }
 }
-/* Exams and results: the picture is barely there. */
+.app[data-theme='tide'] > .app-bg::after,
 .app.app-calm > .app-bg::after {
-  background: color-mix(in srgb, var(--color-page) 93%, transparent) !important;
+  background: color-mix(in srgb, var(--color-page) 96%, transparent);
 }
 .look-thumb {
   position: relative;
@@ -179,6 +178,10 @@
   background: var(--color-brand-sky);
   color: var(--color-brand-ink);
 }
+/* Until /v1/me answers, only somebody who was signed in last time sees the menu. */
+.app:not([data-known]) .app-nav-wait {
+  visibility: hidden;
+}
 .app-nav-login {
   display: none !important;
 }
@@ -227,7 +230,7 @@
   border-radius: 99px;
   background: var(--color-brand);
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 19px;
   text-align: center;
 }
@@ -250,7 +253,7 @@
   border: 2px solid color-mix(in srgb, var(--color-sun) 70%, transparent);
   background: var(--color-tint-cream);
   color: var(--color-tint-cream-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 .app-menu {
@@ -274,7 +277,7 @@
   padding: 0 12px;
   border-radius: 11px;
   color: var(--color-brand-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   text-align: left;
 }
@@ -336,13 +339,23 @@
   .app-nav > * {
     padding: 11px;
     gap: 6px;
-    font-size: 14px;
+    font-size: 15px;
   }
   .app-profile {
     gap: 11px;
   }
   .app-unit {
     display: none;
+  }
+}
+
+/* The menu stays in the middle when the numbers on the right arrive. */
+@media (min-width: 1280px) {
+  .app:not([data-theme='tide']) :is(.app-logo, .app-profile) {
+    flex: 1 1 0;
+  }
+  .app:not([data-theme='tide']) .app-profile {
+    justify-content: flex-end;
   }
 }
 
@@ -401,7 +414,7 @@
     margin: 0 auto 4px;
   }
   .app[data-theme='tide'] .app-rail-level strong {
-    font-size: 14px;
+    font-size: 15px;
   }
   .app[data-theme='tide'] .app-rail-level .app-meter {
     height: 7px;
@@ -410,7 +423,7 @@
   }
   .app[data-theme='tide'] .app-rail-level small {
     color: var(--color-body);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
   }
   /* Streak, XP and account go to the top right corner of the page. */
@@ -463,7 +476,7 @@
     gap: 3px;
     min-height: 57px;
     padding: 6px 1px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .app-nav-login {
     display: flex !important;
@@ -472,13 +485,18 @@
     gap: 10px;
   }
 }
-@media (max-width: 600px) {
-  .app-logo svg {
-    height: 36px;
-  }
+@media (max-width: 760px) {
   .app-page {
     width: calc(100% - 28px);
     padding-block: 24px 44px;
+  }
+  .app > .app-bg::after {
+    background: color-mix(in srgb, var(--color-page) 96%, transparent);
+  }
+}
+@media (max-width: 600px) {
+  .app-logo svg {
+    height: 36px;
   }
   .app-unit,
   .app-avatar > svg {
@@ -487,7 +505,7 @@
   .app-streak,
   .app-xp {
     gap: 3px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .app-streak svg,
   .app-xp svg {
@@ -496,7 +514,7 @@
   .app-avatar span {
     width: 36px;
     height: 36px;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 @media (max-width: 374px) {

@@ -33,7 +33,7 @@ export function MyClasses() {
         <p className="font-bold text-brand-ink">Đăng nhập để xem lớp của bạn.</p>
         <Link
           href="/dang-nhap?next=/lop-cua-toi"
-          className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[14px]"
+          className="mt-6 inline-flex h-11 px-5 items-center rounded-md bg-brand text-white font-bold text-[15px]"
         >
           Đăng nhập
         </Link>
@@ -79,7 +79,7 @@ function CodeForm() {
       }}
       className="mb-10 mx-auto flex max-w-[520px] flex-wrap items-center justify-center gap-3 rounded-2xl bg-brand-soft p-4"
     >
-      <label htmlFor="ma-lop" className="text-[14px] font-bold text-brand-ink">
+      <label htmlFor="ma-lop" className="text-[15px] font-bold text-brand-ink">
         Có mã lớp?
       </label>
       <input
@@ -91,9 +91,9 @@ function CodeForm() {
         title="Mã lớp gồm 6 chữ và số"
         placeholder="Ví dụ K7M2QX"
         autoComplete="off"
-        className="h-11 w-40 rounded-md border border-gray-300 bg-white px-3 text-[14px] uppercase placeholder:normal-case focus:outline-none focus:border-brand"
+        className="h-11 w-40 rounded-md border border-gray-300 bg-white px-3 text-[15px] uppercase placeholder:normal-case focus:outline-none focus:border-brand"
       />
-      <button className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark">
+      <button className="h-11 px-5 rounded-md bg-brand text-white font-bold text-[15px] hover:bg-brand-dark">
         Vào lớp
       </button>
     </form>
@@ -111,18 +111,18 @@ function ClassCards({ classes }: { classes: ClassSummary[] }) {
         >
           <b className="text-[18px] text-brand-ink">{c.name}</b>
           {c.visit && (
-            <span className="ml-2 inline-block whitespace-nowrap align-middle rounded-full bg-tint-cream px-2 py-0.5 text-[12px] font-bold text-brand-ink">
+            <span className="ml-2 inline-block whitespace-nowrap align-middle rounded-full bg-tint-cream px-2 py-0.5 text-[13px] font-bold text-brand-ink">
               Học ghép hôm nay
             </span>
           )}
-          <p className="mt-1 text-[14px] text-body">{slotText(c.slots) || 'Chưa có lịch học'}</p>
+          <p className="mt-1 text-[15px] text-body">{slotText(c.slots) || 'Chưa có lịch học'}</p>
           <div className="mt-4 h-2 rounded-full bg-brand-sky overflow-hidden">
             <div
               className="h-full bg-brand rounded-full"
               style={{ width: `${c.word_count ? (c.progress / c.word_count) * 100 : 0}%` }}
             />
           </div>
-          <p className="mt-2 text-[14px] font-bold text-brand-ink">
+          <p className="mt-2 text-[15px] font-bold text-brand-ink">
             Lớp đã học tới từ {c.progress} / {c.word_count}
           </p>
         </Link>

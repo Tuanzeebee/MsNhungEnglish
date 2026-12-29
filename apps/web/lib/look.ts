@@ -61,10 +61,20 @@ export const BACKGROUNDS: { id: Background; name: string }[] = [
 export const shownBackground = ({ theme, background }: Look) =>
   background !== 'default' ? background : theme === 'tide' ? 'plain' : theme;
 
-export function applyLook(look: Look, root = document.getElementById('app')) {
-  if (!root) return;
-  root.dataset.theme = look.theme;
-  root.dataset.bg = shownBackground(look);
+/** On every #app: Next.js keeps the pages you came from in the document, hidden. */
+export function applyLook(look: Look) {
+  document.querySelectorAll<HTMLElement>('.app').forEach((root) => {
+    root.dataset.theme = look.theme;
+    root.dataset.bg = shownBackground(look);
+  });
+}
+
+export function rememberedLook(): Look | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null');
+  } catch {
+    return null;
+  }
 }
 
 export function rememberLook(look: Look | null) {
@@ -78,5 +88,6 @@ export function rememberLook(look: Look | null) {
 
 const pick = ({ theme, background }: Look): Look => ({ theme, background });
 
-/** Runs while the page is parsed, inside #app and before its content. Same rules as applyLook. */
-export const LOOK_SCRIPT = `(function(r){try{var l=JSON.parse(localStorage.getItem('${KEY}'));if(l&&/^[a-z]+$/.test(l.theme+l.background)){r.dataset.theme=l.theme;r.dataset.bg=l.background!=='default'?l.background:l.theme==='tide'?'plain':l.theme}}catch(e){}})(document.currentScript.parentElement)`;
+/** Runs while the page is parsed, inside #app and before its content. Same rules as applyLook.
+ *  data-known = signed in last time, so the student menu can show before /v1/me answers. */
+export const LOOK_SCRIPT = `(function(r){try{var l=JSON.parse(localStorage.getItem('${KEY}'));if(l&&/^[a-z]+$/.test(l.theme+l.background)){r.dataset.known='';r.dataset.theme=l.theme;r.dataset.bg=l.background!=='default'?l.background:l.theme==='tide'?'plain':l.theme}}catch(e){}})(document.currentScript.parentElement)`;

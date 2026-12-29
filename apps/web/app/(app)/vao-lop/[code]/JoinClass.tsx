@@ -68,7 +68,7 @@ export function JoinClass({ code }: { code: string }) {
       )}
       {invite && (
         <>
-          <p className="text-[14px] font-bold text-body">Lớp</p>
+          <p className="text-[15px] font-bold text-body">Lớp</p>
           <h1 className="mt-1 text-[24px] font-extrabold text-brand-ink wrap-anywhere">
             {invite.name}
           </h1>

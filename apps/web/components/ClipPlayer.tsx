@@ -46,7 +46,7 @@ export function ClipPlayer({
       <button
         type="button"
         onClick={toggle}
-        className="inline-flex items-center gap-2 h-11 px-4 rounded-md bg-brand-sky text-brand font-bold text-[14px] hover:bg-brand-soft"
+        className="inline-flex items-center gap-2 h-11 px-4 rounded-md bg-brand-sky text-brand font-bold text-[15px] hover:bg-brand-soft"
       >
         <Icon name="speaker" className="w-4 h-4" strokeWidth={2} />
         {playing ? 'Dừng' : 'Nghe lại'}

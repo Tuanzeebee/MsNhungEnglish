@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { browserApi, type Schemas, type User } from '@/lib/api';
-import { applyLook, DEFAULT_LOOK, rememberLook, type Look } from '@/lib/look';
+import { applyLook, DEFAULT_LOOK, rememberedLook, rememberLook, type Look } from '@/lib/look';
 
 export type Progress = Schemas['Progress'];
 
@@ -47,12 +47,17 @@ export async function logout() {
   window.location.replace('/'); // full load drops the signed-in state
 }
 
+// Kept between the layouts that have their own <ThemeRoot> (app, exam, result), so moving from one to
+// another does not start from "loading". Signing in and out are full page loads, which drop it.
+let lastUser: User | undefined;
+let lastProgress: Progress | null = null;
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [me, setMe] = useState<User | null | undefined>(undefined);
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [me, setMe] = useState<User | null | undefined>(lastUser);
+  const [progress, setProgress] = useState<Progress | null>(lastProgress);
   const [progressFailed, setProgressFailed] = useState(false);
-  const savedLook = useRef(DEFAULT_LOOK); // what the account has: a failed save goes back to it
+  const savedLook = useRef<Look>(lastUser ?? DEFAULT_LOOK); // what the account has: a failed save goes back to it
   const signedIn = !!me;
 
   useEffect(() => {
@@ -71,7 +76,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
   // The attributes of #app are only ever written here and by LOOK_SCRIPT, never as React props.
   useLayoutEffect(() => {
-    if (me === undefined) return; // LOOK_SCRIPT has painted the remembered look
+    lastUser = me ?? undefined;
+    if (me === undefined) {
+      applyLook(rememberedLook() ?? DEFAULT_LOOK); // LOOK_SCRIPT does not run on a soft navigation
+      return;
+    }
     applyLook(look);
     rememberLook(me ? look : null);
   }, [me, look]);
@@ -80,7 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     browserApi
       .GET('/v1/me/progress')
       .then(({ data }) => {
-        if (data) setProgress(data);
+        if (data) setProgress((lastProgress = data));
         setProgressFailed(!data);
       })
       .catch(() => setProgressFailed(true));

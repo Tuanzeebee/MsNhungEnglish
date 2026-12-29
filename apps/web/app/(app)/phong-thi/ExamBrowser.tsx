@@ -40,13 +40,13 @@ export function ExamBrowser({ exams: initial }: { exams: ExamSummary[] }) {
   ) => (
     <fieldset className="flex flex-wrap items-center gap-2">
       <legend className="sr-only">{label}</legend>
-      <span className="w-[72px] text-[14px] font-bold text-body" aria-hidden="true">
+      <span className="w-[72px] text-[15px] font-bold text-body" aria-hidden="true">
         {label}
       </span>
       {['', ...values].map((v) => (
         <label
           key={v}
-          className="inline-flex h-11 cursor-pointer items-center rounded-full border border-gray-300 bg-white px-4 text-[14px] font-bold text-brand-ink hover:border-brand has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+          className="inline-flex h-11 cursor-pointer items-center rounded-full border border-gray-300 bg-white px-4 text-[15px] font-bold text-brand-ink hover:border-brand has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
         >
           <input
             type="radio"

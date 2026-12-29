@@ -60,7 +60,7 @@ export function Home() {
           >
             Đăng nhập
           </Link>
-          <p className="mt-5 text-[14px] text-body">
+          <p className="mt-5 text-[15px] text-body">
             Chưa có tài khoản?{' '}
             <Link href="/dang-ky?next=/hoc" className="font-bold text-brand underline">
               Đăng ký
@@ -79,7 +79,7 @@ export function Home() {
     );
   if (!me || !progress || !data || leaving)
     return (
-      <div className="app-page" aria-busy="true" aria-label="Đang tải">
+      <div className="hoc pt-9" aria-busy="true" aria-label="Đang tải">
         <div className="h-[340px] animate-pulse rounded-2xl bg-white/70" />
         <div className="mt-6 h-[180px] animate-pulse rounded-2xl bg-white/70" />
       </div>
