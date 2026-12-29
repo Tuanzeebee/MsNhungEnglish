@@ -161,6 +161,13 @@ unset P
 
 Mở `https://TEN_MIEN`, đăng nhập, tải thử một file audio, làm thử một bài.
 
+Trước khi có dữ liệu thật, thử backup và khôi phục một lần (`--check` không đụng dữ liệu đang chạy):
+
+```bash
+infra/deploy/backup.sh
+infra/deploy/restore.sh --check "$(ls -t backups/*.dump | head -1)"   # phải in: OK: this file can be restored.
+```
+
 ## Lệnh hay dùng
 
 Vào VPS bằng `ssh msnhung`, rồi `cd /opt/msnhung`. Gõ dòng đầu một lần cho mỗi phiên để các lệnh sau ngắn lại.
@@ -211,11 +218,11 @@ Không chỉ đổi tên miền trong `.env` được: địa chỉ web nằm tr
 
 4. **Chép file R2** từ hai bucket `msnhung` và `private-msnhung` cũ sang hai bucket cùng tên ở tài khoản mới: Cloudflare (tài khoản mới) → **R2 → Data Migration**, nguồn là R2 của tài khoản cũ. Giữ nguyên tên file. So lại số file hai bên.
 5. **GitHub:** làm lại mục 6 với giá trị mới, rồi chạy CI trên `main` (mục 7). Xong thì tên miền mới có một web trống.
-6. **Nạp dữ liệu, thay địa chỉ file.** Trên VPS mới, mỗi cặp là `cũ=mới`; cặp thứ hai là account id trong `S3_ENDPOINT`, cần cho file của đề bán:
+6. **Nạp dữ liệu, thay địa chỉ file.** Trên VPS mới, mỗi cặp là `cũ=mới`. Cặp thứ nhất là **đúng phần sau `https://`** của `S3_PUBLIC_URL` trong `.env` cũ và `.env` mới (tên miền con thì là `nhung-media.…`, không phải `media.…`). Cặp thứ hai là account id trong `S3_ENDPOINT`, cần cho file của đề bán. Xem giá trị: `grep ^S3_ /opt/msnhung/.env | grep -v KEY`
 
    ```bash
    cd /opt/msnhung
-   infra/deploy/restore.sh backups/TEN_FILE.dump media.TEN_MIEN_CU=media.TEN_MIEN_MOI ACCOUNT_ID_CU=ACCOUNT_ID_MOI
+   infra/deploy/restore.sh backups/TEN_FILE.dump DIA_CHI_FILE_CU=DIA_CHI_FILE_MOI ACCOUNT_ID_CU=ACCOUNT_ID_MOI
    docker compose -f docker-compose.prod.yml run --rm --no-deps api check-storage
    ```
 

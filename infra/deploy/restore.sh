@@ -26,7 +26,7 @@ pg() { compose exec -T postgres sh -c "U=\$POSTGRES_USER D=\$POSTGRES_DB; $1"; }
 pg 'dropdb -U $U --if-exists restore_tmp && createdb -U $U restore_tmp' </dev/null
 # As text, so that sed reaches every column; one transaction, stopping at the first error.
 pg 'pg_restore -f - --no-owner' <"$file" | LC_ALL=C sed "${swap[@]}" |
-  pg 'psql -X -q -1 -v ON_ERROR_STOP=1 -o /dev/null -U $U -d restore_tmp'
+  pg 'psql -X -q -1 -v ON_ERROR_STOP=1 -o /dev/null -U $U -d restore_tmp -f -'
 echo "Users and exams in this file:"
 pg 'psql -U $U -d restore_tmp -At -c "SELECT count(*) FROM users" -c "SELECT count(*) FROM exams"' </dev/null
 

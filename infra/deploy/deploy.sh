@@ -20,6 +20,8 @@ echo "==> Checking configuration ($IMAGE_TAG)"
 compose config --quiet
 # Only what is missing: CI logs the VPS out of GHCR, so running this by hand must work with the images already here.
 for image in $(compose config --images); do
+  # A named version is fetched again: CI may have rebuilt the same commit for another SITE_HOST.
+  if [ -n "${1:-}" ] && [[ $image == ghcr.io/tuanzeebee/* ]] && docker pull --quiet "$image"; then continue; fi
   docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"
 done
 compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile
