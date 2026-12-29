@@ -13,7 +13,7 @@ export function VocabSetCard({ set }: { set: VocabSet }) {
       </span>
       <span className="flex-1">
         <b className="block text-[17px] text-brand-ink">{set.title}</b>
-        <span className="text-[13px] text-body">{set.words.length} từ · Flashcard + Quiz</span>
+        <span className="text-[14px] text-body">{set.words.length} từ · Flashcard + Quiz</span>
       </span>
       <span className="text-brand group-hover:translate-x-1 transition">
         <Icon name="chevronRight" className="w-5 h-5" />

@@ -21,18 +21,18 @@ Website + app cho trung tâm tiếng Anh Ms.Nhung English:
 pnpm install    # cài thư viện JS + cài git hook (lefthook)
 make dev        # tạo .env từ .env.example, bật toàn bộ dịch vụ, chạy migration
                 # → mở .env, đặt SEED_TEACHER_PASSWORD (tối thiểu 8 ký tự), rồi:
-make seed       # nạp dữ liệu MẪU + tài khoản giáo viên
+make seed       # nạp dữ liệu MẪU + tài khoản giáo viên + học viên mẫu
 make help       # xem tất cả lệnh
 ```
 
-Lần đầu `make dev` mất vài phút (tải image, cài thư viện trong container). Đăng nhập giáo viên bằng `SEED_TEACHER_EMAIL` / `SEED_TEACHER_PASSWORD` trong `.env`, vào **Quản trị** để tạo đề.
+Lần đầu `make dev` mất vài phút (tải image, cài thư viện trong container). Đăng nhập giáo viên bằng `SEED_TEACHER_EMAIL` / `SEED_TEACHER_PASSWORD` trong `.env`, vào **Quản trị** để tạo đề. Học viên mẫu (chỉ có ở môi trường dev): `hocsinh01`…`hocsinh05@example.com` và `sinhvien01`…`sinhvien05@example.com`, dùng chung mật khẩu `SEED_TEACHER_PASSWORD`.
 
 | Dịch vụ                    | Địa chỉ                                          |
 | -------------------------- | ------------------------------------------------ |
 | Website                    | http://localhost:3000                            |
 | API                        | http://localhost:8080/healthz                    |
 | Mailpit (xem email gửi đi) | http://localhost:8025                            |
-| S3 dev (SeaweedFS)         | http://localhost:9000 · UI http://localhost:9333 |
+| S3 dev (SeaweedFS)         | http://localhost:9000 · UI http://localhost:9334 |
 
 ## Cấu trúc
 
@@ -70,9 +70,9 @@ Chi tiết kiến trúc: [`docs/architecture.md`](docs/architecture.md).
 
 ## Triển khai (tham khảo)
 
-`make build` tạo image `msnhung-api:local` và `msnhung-web:local`. File mẫu `docker-compose.prod.yml` cho một máy chủ VPS: điền biến môi trường thật trên máy chủ (không commit), đặt HTTPS phía trước (Caddy/Nginx/Cloudflare), chạy `docker compose -f docker-compose.prod.yml run --rm api migrate up` mỗi lần cập nhật.
+`make build` tạo image `msnhung-api:local` và `msnhung-web:local`. File mẫu `docker-compose.prod.yml` cho một máy chủ VPS: điền biến môi trường thật trên máy chủ (không commit), đặt HTTPS phía trước (Caddy/Nginx/Cloudflare), chạy `docker compose -f docker-compose.prod.yml run --rm api migrate up` mỗi lần cập nhật. File audio, ảnh để trên Cloudflare R2: xem `docs/cloudflare-r2.md`.
 
-Giới hạn tần suất (đăng nhập/đăng ký 10 lần/phút, form đăng ký kiểm tra 5 lần/phút mỗi IP) lấy IP từ phần tử **cuối** của `X-Forwarded-For`. Reverse proxy phía trước phải nối IP thật của khách vào header này (Nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, Caddy và Cloudflare làm sẵn). Thiếu bước này, người dùng có thể giả header để vượt giới hạn. Cổng 8080 của API chỉ nên mở cho app mobile qua cùng reverse proxy đó.
+Giới hạn tần suất (đăng nhập/đăng ký 100 lần/phút mỗi IP để cả lớp dùng chung Wi-Fi vẫn vào được, riêng mỗi tài khoản 10 lần/phút mỗi IP; form đăng ký kiểm tra 5 lần/phút mỗi IP) lấy IP từ phần tử **cuối** của `X-Forwarded-For`. Reverse proxy phía trước phải nối IP thật của khách vào header này (Nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, Caddy và Cloudflare làm sẵn). Thiếu bước này, người dùng có thể giả header để vượt giới hạn. Cổng 8080 của API chỉ nên mở cho app mobile qua cùng reverse proxy đó.
 
 ## Trước khi đưa lên mạng
 

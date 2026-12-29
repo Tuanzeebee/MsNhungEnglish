@@ -6,6 +6,8 @@ export const SITE = {
   description: 'Ms.Nhung English - nền tảng học tiếng Anh, luyện đề và học từ vựng trực tuyến.',
   hotline: '09xx xxx xxx',
   email: 'lienhe@msnhungenglish.vn',
+  // Where students ask for their money back. The button stays hidden while this is a [...] placeholder.
+  refundEmail: '[Email hoàn tiền]' as string,
   address: '[Địa chỉ trung tâm]',
   company: '[Tên hộ kinh doanh / công ty]',
   taxCode: '[Mã số thuế]',
@@ -19,12 +21,13 @@ export const SITE = {
 } as const;
 
 export const NAV = [
-  { label: 'Giới thiệu', href: '/#gioi-thieu' },
-  { label: 'Khóa học', href: '/#khoa-hoc' },
+  { label: 'Giới thiệu', href: '/gioi-thieu#gioi-thieu' },
+  { label: 'Khóa học', href: '/gioi-thieu#khoa-hoc' },
   { label: 'Phòng thi thử', href: '/phong-thi' },
   { label: 'Học từ vựng', href: '/tu-vung' },
-  { label: 'Giáo viên', href: '/#giao-vien' },
-  { label: 'Góc kiến thức', href: '#' },
+  { label: 'Giáo viên', href: '/gioi-thieu#giao-vien' },
+  { label: 'Học viên', href: '/thanh-tich' },
+  { label: 'Đề chọn lọc', href: '/de-chon-loc' },
 ] as const;
 
 export const POLICY_LINKS = [

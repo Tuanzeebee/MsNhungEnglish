@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi, type User } from '@/lib/api';
+import { count, useCart } from '@/lib/cart';
+import '@/lib/install'; // keeps the browser's install event for /cai-app
 import { NAV, SITE } from '@/lib/site';
+import { logout } from './app/Session';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 
@@ -14,6 +17,11 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const inCart = count(useCart()[0]);
+  // On the home page itself the section links just scroll.
+  const nav = NAV.map((n) =>
+    pathname === '/' ? { ...n, href: n.href.replace('/gioi-thieu#', '#') } : n,
+  );
 
   useEffect(() => {
     const onScroll = () => setCollapsed(window.scrollY > 120);
@@ -25,27 +33,21 @@ export function Header() {
     browserApi.GET('/v1/me').then(({ data }) => setUser(data ?? null));
   }, [pathname]);
 
-  async function logout() {
-    await browserApi.POST('/v1/auth/logout');
-    window.location.reload(); // drop any signed-in state kept in memory
-  }
-
+  const staff = user?.role === 'teacher' || user?.role === 'admin';
   const account = user ? (
     <>
-      {(user.role === 'teacher' || user.role === 'admin') && (
-        <Link
-          href="/quan-tri"
-          className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
-        >
-          Quản trị
-        </Link>
-      )}
+      <Link
+        href={staff ? '/quan-tri' : '/hoc'}
+        className="h-[30px] px-3 inline-flex items-center rounded-md bg-brand text-white text-[13px] font-bold hover:bg-brand-dark"
+      >
+        {staff ? 'Vào quản trị' : 'Vào học'}
+      </Link>
       <span className="text-[13px] font-bold text-brand-ink max-w-[140px] truncate">
         {user.name}
       </span>
       <button
         onClick={logout}
-        className="h-[30px] px-3 inline-flex items-center rounded-md bg-brand text-white text-[13px] font-bold hover:bg-brand-dark"
+        className="h-[30px] px-3 inline-flex items-center rounded-md border border-brand text-brand text-[13px] font-bold hover:bg-brand-soft"
       >
         Đăng xuất
       </button>
@@ -65,6 +67,21 @@ export function Header() {
         Đăng ký
       </Link>
     </>
+  );
+
+  const cartLink = (
+    <Link
+      href="/gio-hang"
+      aria-label={`Giỏ hàng, ${inCart} món`}
+      className="relative grid h-11 w-11 place-items-center rounded-md text-brand-ink hover:bg-brand-soft"
+    >
+      <Icon name="cart" className="h-6 w-6" />
+      {inCart > 0 && (
+        <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-extrabold text-white">
+          {inCart}
+        </span>
+      )}
+    </Link>
   );
 
   return (
@@ -103,8 +120,8 @@ export function Header() {
         <Link href="/" className="py-2 md:w-[180px]" aria-label={SITE.brand}>
           <Logo />
         </Link>
-        <nav className="hidden md:flex flex-1 justify-center gap-6 lg:gap-7">
-          {NAV.map((n) => {
+        <nav className="hidden lg:flex flex-1 justify-center gap-4 whitespace-nowrap xl:gap-7">
+          {nav.map((n) => {
             const active = n.href === pathname;
             return (
               <Link
@@ -120,10 +137,10 @@ export function Header() {
             );
           })}
         </nav>
-        <div className="md:w-[180px] hidden md:block" />
+        <div className="ml-auto flex shrink-0 justify-end lg:w-[180px]">{cartLink}</div>
         <button
           onClick={() => setMenuOpen((o) => !o)}
-          className="md:hidden p-2 text-brand-ink"
+          className="lg:hidden p-2 text-brand-ink"
           aria-label="Mở menu"
           aria-expanded={menuOpen}
         >
@@ -132,8 +149,8 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <div className="md:hidden border-t border-gray-100 px-4 pb-4">
-          {NAV.map((n) => (
+        <div className="lg:hidden border-t border-gray-100 px-4 pb-4">
+          {nav.map((n) => (
             <Link
               key={n.label}
               href={n.href}
@@ -143,7 +160,15 @@ export function Header() {
               {n.label}
             </Link>
           ))}
-          <div className="flex flex-wrap items-center gap-2 pt-3 [&>*]:flex-1 [&>*]:justify-center">
+          <Link
+            href="/cai-app"
+            onClick={() => setMenuOpen(false)}
+            className="flex items-center gap-2 border-b border-gray-50 py-2.5 font-semibold text-brand [@media(display-mode:standalone)]:hidden"
+          >
+            <Icon name="download" />
+            Cài app lên điện thoại
+          </Link>
+          <div className="flex flex-wrap items-center gap-2 pt-3 md:hidden [&>*]:flex-auto [&>*]:justify-center [&>*]:whitespace-nowrap">
             {account}
           </div>
         </div>

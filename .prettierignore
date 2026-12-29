@@ -6,3 +6,4 @@ apps/api/
 node_modules/
 packages/tokens/tokens.css
 next-env.d.ts
+.superpowers/

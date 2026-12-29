@@ -21,8 +21,14 @@ tags:
   - name: exams
   - name: attempts
   - name: vocab
+  - name: showcase
+    description: Nội dung giới thiệu ở trang chủ (chương trình học, giáo viên, thành tích học viên)
+  - name: shop
+    description: Bán đề chọn lọc (VietQR + SePay)
   - name: leads
   - name: uploads
+  - name: imports
+    description: Nhập sách đề ETS (giáo viên). ocr-worker xử lý nền, xem docs/ocr-worker.md.
 
 security:
   - bearerAuth: []
@@ -138,6 +144,42 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/look:
+    put:
+      tags: [auth]
+      operationId: putLook
+      summary: Đổi giao diện và hình nền của web app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Look' }
+      responses:
+        '200':
+          description: Tài khoản sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/progress:
+    get:
+      tags: [auth]
+      operationId: getProgress
+      summary: XP, cấp, chuỗi ngày học, nhiệm vụ hôm nay và huy hiệu
+      description: >-
+        Tính từ bài đã nộp và từ đã thuộc, theo ngày Việt Nam. 1 XP mỗi câu đúng (mỗi đề một lần mỗi ngày, lấy lần
+        cao điểm nhất), 2 XP mỗi từ mới thuộc, 150 XP một cấp.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Progress' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
 
   /v1/me/attempts:
@@ -292,6 +334,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/manage/exams/{id}:
     parameters: [{ $ref: '#/components/parameters/ID' }]
@@ -309,12 +352,37 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/manage/exams/{id}/attempts:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [attempts]
+      operationId: listExamAttempts
+      summary: Học viên đã làm đề này và điểm (giáo viên)
+      description: Mới nhất trước, tối đa 500 lượt, chỉ tính tài khoản học viên.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExamAttempts' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/exams/{id}/attempts:
     parameters: [{ $ref: '#/components/parameters/ID' }]
     post:
       tags: [attempts]
       operationId: startAttempt
       summary: Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp)
+      description: >-
+        Không gửi body = chế độ Thi thật. `{"mode":"practice","parts":[5]}` = Ôn luyện (chỉ đề TOEIC),
+        chỉ lấy và chấm các Part đã chọn, hạn chót 24 giờ.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartAttempt' }
       responses:
         '201':
           description: Lượt làm bài mới
@@ -323,6 +391,7 @@ paths:
               schema: { $ref: '#/components/schemas/Attempt' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/attempts/{id}:
     parameters: [{ $ref: '#/components/parameters/ID' }]
@@ -330,6 +399,7 @@ paths:
       tags: [attempts]
       operationId: getAttemptResult
       summary: Kết quả + giải thích của một bài đã nộp
+      description: Học viên chỉ xem được bài của mình; giáo viên xem được bài của mọi học viên.
       responses:
         '200':
           description: OK
@@ -400,6 +470,98 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /v1/showcase:
+    get:
+      tags: [showcase]
+      operationId: listShowcase
+      summary: Chương trình học, giáo viên hoặc thành tích học viên, theo thứ tự hiển thị
+      security: []
+      parameters:
+        - {
+            name: kind,
+            in: query,
+            required: true,
+            schema: { $ref: '#/components/schemas/ShowcaseKind' },
+          }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShowcaseItem' } }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/showcase:
+    post:
+      tags: [showcase]
+      operationId: createShowcaseItem
+      summary: Thêm một mục (thành tích mới lên đầu, loại khác xuống cuối)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowcaseCreate' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowcaseItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/showcase/order:
+    put:
+      tags: [showcase]
+      operationId: orderShowcase
+      summary: Sắp lại thứ tự hiển thị của một loại
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowcaseOrder' }
+      responses:
+        '204': { description: Đã lưu }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/showcase/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    put:
+      tags: [showcase]
+      operationId: updateShowcaseItem
+      summary: Sửa một mục (ảnh cũ bị thay thì xoá khỏi kho file)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowcaseFields' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowcaseItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [showcase]
+      operationId: deleteShowcaseItem
+      summary: Xoá một mục cùng ảnh của nó
+      responses:
+        '204': { description: Đã xoá }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/uploads/presign:
     post:
       tags: [uploads]
@@ -421,6 +583,950 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /v1/shop:
+    get:
+      tags: [shop]
+      operationId: getShop
+      summary: Cửa hàng đề chọn lọc (công khai, không có nội dung đề)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopWindow' }
+
+  /v1/shop/quote:
+    post:
+      tags: [shop]
+      operationId: quoteCart
+      summary: Tính tiền giỏ hàng
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Cart' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/orders:
+    post:
+      tags: [shop]
+      operationId: createOrder
+      summary: Tạo đơn (cùng giỏ thì trả lại đơn đang chờ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Cart' }
+      responses:
+        '201':
+          description: Đơn hàng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Chưa cấu hình thanh toán (`payment_unavailable`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/orders/{code}:
+    parameters: [{ $ref: '#/components/parameters/OrderCode' }]
+    get:
+      tags: [shop]
+      operationId: getOrder
+      summary: Một đơn của tôi (trang thanh toán hỏi trạng thái ở đây)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/me/orders:
+    get:
+      tags: [shop]
+      operationId: listMyOrders
+      summary: Đơn hàng của tôi
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/purchases:
+    get:
+      tags: [shop]
+      operationId: listMyPurchases
+      summary: Đề đã mua
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Purchase' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/webhooks/sepay:
+    post:
+      tags: [shop]
+      operationId: sepayWebhook
+      summary: SePay báo có tiền vào (xác thực bằng chữ ký HMAC-SHA256)
+      description: >-
+        `X-SePay-Signature` = `sha256=` + HMAC-SHA256 của `{X-SePay-Timestamp}.{body}`. Giao dịch không khớp đơn vẫn trả 200 và
+        được lưu để giáo viên xử lý.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Đã nhận
+          content:
+            application/json:
+              schema:
+                { type: object, required: [success], properties: { success: { type: boolean } } }
+        '400': { description: 'Dữ liệu giao dịch không hợp lệ' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '413': { description: 'Body quá 64 KB' }
+
+  /v1/manage/orders:
+    get:
+      tags: [shop]
+      operationId: listAllOrders
+      summary: 200 đơn mới nhất (giáo viên)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+        - { name: q, in: query, schema: { type: string, description: 'Mã đơn hoặc email' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/StaffOrder' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/orders/{code}/confirm:
+    parameters: [{ $ref: '#/components/parameters/OrderCode' }]
+    post:
+      tags: [shop]
+      operationId: confirmOrder
+      summary: Xác nhận đã nhận tiền khi SePay không báo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffOrder' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/orders/{code}/refund:
+    parameters: [{ $ref: '#/components/parameters/OrderCode' }]
+    post:
+      tags: [shop]
+      operationId: refundOrder
+      summary: Đánh dấu đã hoàn tiền và khóa đề (web không tự chuyển tiền)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffOrder' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/bank-transactions:
+    get:
+      tags: [shop]
+      operationId: listBankTransactions
+      summary: 200 giao dịch mới nhất vào tài khoản bán đề
+      parameters:
+        - {
+            name: status,
+            in: query,
+            schema: { $ref: '#/components/schemas/BankTransactionStatus' },
+          }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/BankTransaction' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/bank-transactions/{id}/resolve:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [shop]
+      operationId: resolveBankTransaction
+      summary: Gắn giao dịch vào đơn, hoặc đánh dấu đã xử lý
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveInput' }
+      responses:
+        '200':
+          description: Đã xử lý
+          content:
+            application/json:
+              schema:
+                { type: object, required: [success], properties: { success: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/imports:
+    get:
+      tags: [imports]
+      operationId: listImports
+      summary: Danh sách sách đề đã tải lên (giáo viên)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [imports]
+      operationId: createImport
+      summary: Tạo một lượt nhập sách (sau khi đã tải mọi file lên S3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportCreate' }
+      responses:
+        '201':
+          description: Đã xếp hàng cho ocr-worker
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportBook' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Chưa cấu hình AI (OPENAI_API_KEY); worker cần AI để đọc sách
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/imports/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [imports]
+      operationId: getImport
+      summary: Một sách đề kèm trạng thái từng test
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportBook' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [imports]
+      operationId: deleteImport
+      summary: Xóa sách tải nhầm cùng các bản nháp (đề đã đăng vẫn giữ)
+      responses:
+        '204': { description: 'Đã xóa' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/imports/{id}/publish-clean:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: publishCleanDrafts
+      summary: Đăng mọi bản nháp đã sẵn sàng và không còn chỗ cần xem
+      responses:
+        '200':
+          description: Id các bản nháp đã đăng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [published]
+                properties:
+                  published: { type: array, items: { type: integer, format: int64 } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/import-drafts/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [imports]
+      operationId: getImportDraft
+      summary: Bản nháp đề của một test (có đáp án)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [imports]
+      operationId: saveImportDraft
+      summary: Lưu chỉnh sửa của giáo viên
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportDraftSave' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/import-drafts/{id}/retry:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: retryImportDraft
+      summary: Chạy lại OCR cho test này
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/import-drafts/{id}/ai:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: aiImportDraft
+      summary: Nhờ AI sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có OPENAI_API_KEY)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [fix, translate] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/import-drafts/{id}/recrop:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: recropImportDraft
+      summary: Cắt lại một vùng ảnh từ ảnh trang gốc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_index, box]
+              additionalProperties: false
+              properties:
+                source_index: { type: integer, minimum: 0 }
+                box:
+                  type: array
+                  description: '[x, y, w, h] theo pixel của ảnh trang'
+                  minItems: 4
+                  maxItems: 4
+                  items: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDraft' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /v1/import-drafts/{id}/publish:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [imports]
+      operationId: publishImportDraft
+      summary: Đăng bản nháp thành đề thi (kiểm tra như khi tạo đề)
+      responses:
+        '201':
+          description: Đề đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FullExam' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/vocab-sets:
+    get:
+      tags: [vocab]
+      operationId: listDecks
+      summary: Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeckSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [vocab]
+      operationId: createDeck
+      summary: Tạo kho từ của lớp (không hiện ở trang từ vựng công khai)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeckInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/vocab-sets/parse:
+    post:
+      tags: [vocab]
+      operationId: parseDeck
+      summary: Đọc bảng dán từ Excel/Google Sheets hoặc nội dung CSV, không lưu
+      description: >-
+        Cột: STT, Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề.
+        Tối đa 5000 dòng, mỗi ô tối đa 500 ký tự. `errors[].row` tính từ 1, kể cả dòng tiêu đề.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ParseInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ParseResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/manage/vocab-sets/{id}/words:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [vocab]
+      operationId: appendDeckWords
+      summary: Nhập thêm từ vào cuối kho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WordsInput' }
+      responses:
+        '200':
+          description: Số từ của kho sau khi nhập
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WordCount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/vocab-sets/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    delete:
+      tags: [vocab]
+      operationId: deleteDeck
+      summary: Xoá kho từ (409 khi còn lớp dùng)
+      responses:
+        '204': { description: 'Đã xoá' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/manage/students:
+    get:
+      tags: [classes]
+      operationId: listStudents
+      summary: Danh sách học sinh kèm lớp của từng bạn, mới đăng ký trước, 50 người mỗi trang
+      parameters:
+        - {
+            name: q,
+            in: query,
+            required: false,
+            description: Tìm theo tên hoặc email,
+            schema: { type: string },
+          }
+        - {
+            name: class,
+            in: query,
+            required: false,
+            description: 'Mã số lớp, hoặc `none` = chưa có lớp nào',
+            schema: { type: string },
+          }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/manage/classes:
+    get:
+      tags: [classes]
+      operationId: listClasses
+      summary: Danh sách lớp
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [classes]
+      operationId: createClass
+      summary: Tạo lớp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/classes/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [classes]
+      operationId: getClass
+      summary: Lớp, học sinh trong lớp và 30 buổi kiểm tra gần nhất
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [classes]
+      operationId: updateClass
+      summary: Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ, lịch học)
+      description: Mốc phải nằm trong khoảng 0 đến số từ của kho.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [classes]
+      operationId: deleteClass
+      summary: Xoá lớp
+      responses:
+        '204': { description: 'Đã xoá' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/manage/classes/{id}/join-code:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: renewJoinCode
+      summary: Tạo mã lớp mới (mã cũ hết dùng được)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinCode' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [classes]
+      operationId: closeJoinCode
+      summary: Khoá mã lớp, không ai tự vào được nữa
+      responses:
+        '204': { description: 'Đã khoá' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/manage/classes/{id}/members:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: addClassMembers
+      summary: Thêm nhiều học sinh vào lớp một lần
+      description: Tối đa 1000 người. Email chưa có tài khoản học sinh được trả về trong `not_found`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkMembersInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkMembersResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/classes/{id}/members/{uid}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+      - { name: uid, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [classes]
+      operationId: addClassMember
+      summary: Thêm học sinh vào lớp (thêm lại không sao)
+      responses:
+        '204': { description: 'Đã thêm' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [classes]
+      operationId: removeClassMember
+      summary: Bỏ học sinh khỏi lớp
+      responses:
+        '204': { description: 'Đã bỏ' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/manage/classes/{id}/sessions:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: endClassSession
+      summary: Kết thúc buổi kiểm tra từ vựng
+      description: >-
+        Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn;
+        `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có
+        from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây
+        (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionInput' }
+      responses:
+        '201':
+          description: Lớp sau khi ghi buổi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/classes:
+    get:
+      tags: [classes]
+      operationId: listMyClasses
+      summary: Các lớp của tôi (học sinh)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/classes/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [classes]
+      operationId: viewClass
+      summary: Lớp kèm toàn bộ từ của kho, theo thứ tự
+      description: >-
+        Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được;
+        người khác nhận 404.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassView' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/class-codes/{code}:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [classes]
+      operationId: getInvite
+      summary: Lớp của một mã, để học sinh xem trước khi vào (không phân biệt hoa thường)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassInvite' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/class-codes/{code}/join:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [classes]
+      operationId: joinClass
+      summary: Học sinh tự vào lớp bằng mã (vào lại không sao)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassInvite' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/class-directory:
+    get:
+      tags: [classes]
+      operationId: classDirectory
+      summary: Tên các lớp, để học sinh chọn lớp muốn học ghép hoặc chuyển sang
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassDirectoryEntry' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/class-requests:
+    get:
+      tags: [classes]
+      operationId: listMyClassRequests
+      summary: Yêu cầu học ghép / chuyển lớp của tôi, mới nhất trước
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [classes]
+      operationId: createClassRequest
+      summary: Xin học ghép 1 buổi hoặc chuyển hẳn sang lớp khác (chỉ học sinh)
+      description: >-
+        `visit` cần `visit_date` từ hôm nay (giờ Việt Nam) tới một năm sau. `from_class_id`, nếu có, phải là lớp đang học và khác
+        `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassRequestInput' }
+      responses:
+        '201':
+          description: Yêu cầu vừa gửi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/class-requests:
+    get:
+      tags: [classes]
+      operationId: listClassRequests
+      summary: Yêu cầu học ghép / chuyển lớp (giáo viên), mới nhất trước, tối đa 200
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: '`decided` = đã duyệt hoặc đã từ chối'
+          schema: { type: string, enum: [pending, approved, rejected, decided] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/class-requests/{id}/approve:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: approveClassRequest
+      summary: Duyệt yêu cầu
+      description: >-
+        Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học
+        sinh thấy lớp đích đúng ngày `visit_date`; học ghép đã qua ngày thì chỉ từ chối được (422). Yêu cầu đã xử lý
+        nhận 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassRequestReply' }
+      responses:
+        '200':
+          description: Yêu cầu sau khi duyệt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/class-requests/{id}/reject:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    post:
+      tags: [classes]
+      operationId: rejectClassRequest
+      summary: Từ chối yêu cầu, kèm lời nhắn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassRequestReply' }
+      responses:
+        '200':
+          description: Yêu cầu sau khi từ chối
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -433,6 +1539,11 @@ components:
       name: access_token
 
   parameters:
+    OrderCode:
+      name: code
+      in: path
+      required: true
+      schema: { type: string }
     ID:
       name: id
       in: path
@@ -472,7 +1583,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     TooManyRequests:
-      description: Quá nhiều yêu cầu từ một IP (`too_many_requests`)
+      description: Quá nhiều yêu cầu từ một IP, hoặc quá nhiều lần thử một tài khoản / mã lớp (`too_many_requests`)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -524,13 +1635,89 @@ components:
 
     User:
       type: object
-      required: [id, email, name, role, created_at]
+      required: [id, email, name, role, created_at, theme, background]
       properties:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
         name: { type: string }
         role: { $ref: '#/components/schemas/Role' }
         created_at: { type: string, format: date-time }
+        theme: { $ref: '#/components/schemas/Theme' }
+        background: { $ref: '#/components/schemas/Background' }
+
+    Theme:
+      type: string
+      enum: [atlas, orbit, tide]
+    Background:
+      type: string
+      description: 'default = ảnh của chính giao diện đang chọn'
+      enum: [default, atlas, orbit, tide, summit, whale, plain, dawn, mint, lavender]
+    Look:
+      type: object
+      required: [theme, background]
+      additionalProperties: false
+      properties:
+        theme: { $ref: '#/components/schemas/Theme' }
+        background: { $ref: '#/components/schemas/Background' }
+
+    Progress:
+      type: object
+      required:
+        [
+          xp,
+          level,
+          level_xp,
+          level_size,
+          streak,
+          studied_today,
+          word_count,
+          exam_count,
+          week,
+          tasks,
+          badges,
+        ]
+      properties:
+        xp: { type: integer }
+        level: { type: integer, minimum: 1 }
+        level_xp: { type: integer, description: 'XP đã có trong cấp hiện tại' }
+        level_size: { type: integer, description: 'XP cần cho mỗi cấp' }
+        streak:
+          {
+            type: integer,
+            description: 'Số ngày học liên tiếp; hôm nay chưa học thì tính đến hôm qua',
+          }
+        studied_today: { type: boolean }
+        word_count: { type: integer, description: 'Số từ từng thuộc' }
+        exam_count: { type: integer, description: 'Số đề khác nhau đã nộp' }
+        week:
+          type: array
+          description: 'Tuần này, thứ Hai đến Chủ nhật'
+          items:
+            type: object
+            required: [date, xp]
+            properties:
+              date: { type: string, format: date }
+              xp: { type: integer }
+        tasks:
+          type: array
+          description: 'Nhiệm vụ hôm nay, xong khi value >= goal'
+          items:
+            type: object
+            required: [id, value, goal]
+            properties:
+              id: { type: string, enum: [words, exam, streak] }
+              value: { type: integer }
+              goal: { type: integer }
+        badges:
+          type: array
+          description: 'Huy hiệu, đạt khi value >= goal'
+          items:
+            type: object
+            required: [id, value, goal]
+            properties:
+              id: { type: string, enum: [first_exam, words_50, streak_7, exams_10] }
+              value: { type: integer }
+              goal: { type: integer }
 
     Tokens:
       type: object
@@ -575,7 +1762,26 @@ components:
 
     Skill:
       type: string
-      enum: [Grammar, Vocabulary, Reading, Listening, Writing]
+      enum: [Grammar, Vocabulary, Reading, Listening, Writing, TOEIC]
+    Visibility:
+      type: string
+      enum: [public, members]
+      description: 'members: chỉ người đã đăng nhập mới thấy và làm được'
+    Part:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 7
+      description: 'Part TOEIC (1–7) của nhóm câu; null với đề thường'
+    SectionMedia:
+      type: object
+      required: [part, image_urls, audio_start_ms, audio_end_ms]
+      properties:
+        part: { $ref: '#/components/schemas/Part' }
+        image_urls: { type: array, items: { type: string } }
+        audio_start_ms:
+          type: [integer, 'null']
+          description: 'Mốc bắt đầu của nhóm câu trong audio_url của đề (chế độ Ôn luyện nghe lại)'
+        audio_end_ms: { type: [integer, 'null'] }
     Level:
       type: string
       enum: [Cơ bản, Trung cấp, Nâng cao]
@@ -595,12 +1801,20 @@ components:
           cover,
           published,
           is_sample,
+          visibility,
+          audio_url,
           question_count,
           attempt_count,
           created_at,
+          price_vnd,
+          sale_blurb,
+          has_pdf,
         ]
       properties:
         id: { type: integer, format: int64 }
+        price_vnd: { type: integer, format: int64, description: 'Giá bán (đồng), 0 = miễn phí' }
+        sale_blurb: { type: string }
+        has_pdf: { type: boolean, description: 'Có file PDF để tải' }
         title: { type: string }
         skill: { $ref: '#/components/schemas/Skill' }
         level: { $ref: '#/components/schemas/Level' }
@@ -608,6 +1822,10 @@ components:
         cover: { $ref: '#/components/schemas/Cover' }
         published: { type: boolean }
         is_sample: { type: boolean, description: 'Đề mẫu (dữ liệu mẫu, không phải đề thật)' }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        audio_url:
+          type: [string, 'null']
+          description: 'Audio nguyên bài (đề TOEIC, chế độ Thi thật). Trong danh sách đề, chỉ giáo viên thấy.'
         question_count: { type: integer }
         attempt_count: { type: integer, description: 'Số lượt đã nộp bài (số thật từ database)' }
         created_at: { type: string, format: date-time }
@@ -622,21 +1840,24 @@ components:
               type: array
               items: { $ref: '#/components/schemas/PublicSection' }
     PublicSection:
-      type: object
-      required: [id, passage, audio_url, questions]
-      properties:
-        id: { type: integer, format: int64 }
-        passage: { type: [string, 'null'] }
-        audio_url: { type: [string, 'null'] }
-        questions:
-          type: array
-          items: { $ref: '#/components/schemas/PublicQuestion' }
+      allOf:
+        - $ref: '#/components/schemas/SectionMedia'
+        - type: object
+          required: [id, passage, audio_url, questions]
+          properties:
+            id: { type: integer, format: int64 }
+            passage: { type: [string, 'null'] }
+            audio_url: { type: [string, 'null'] }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/PublicQuestion' }
     PublicQuestion:
       type: object
-      required: [id, position, prompt, options]
+      required: [id, position, number, prompt, options]
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }
+        number: { type: integer, description: 'Số câu in trong sách; không có thì bằng position' }
         prompt: { type: string }
         options:
           type: array
@@ -652,27 +1873,40 @@ components:
       allOf:
         - $ref: '#/components/schemas/ExamSummary'
         - type: object
-          required: [sections]
+          required: [sections, pdf_url]
           properties:
+            pdf_url:
+              {
+                type: [string, 'null'],
+                description: 'Link gốc trong kho riêng (không mở trực tiếp được)',
+              }
             sections:
               type: array
               items: { $ref: '#/components/schemas/FullSection' }
     FullSection:
-      type: object
-      required: [id, passage, audio_url, questions]
-      properties:
-        id: { type: integer, format: int64 }
-        passage: { type: [string, 'null'] }
-        audio_url: { type: [string, 'null'] }
-        questions:
-          type: array
-          items: { $ref: '#/components/schemas/FullQuestion' }
+      allOf:
+        - $ref: '#/components/schemas/SectionMedia'
+        - type: object
+          required: [id, passage, audio_url, transcript, questions]
+          properties:
+            id: { type: integer, format: int64 }
+            passage: { type: [string, 'null'] }
+            audio_url: { type: [string, 'null'] }
+            transcript: { type: string }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/FullQuestion' }
     FullQuestion:
       type: object
-      required: [id, position, prompt, explanation, options]
+      required: [id, position, number, prompt, explanation, options]
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }
+        number:
+          {
+            type: [integer, 'null'],
+            description: 'Số câu in trong sách (null = đánh số theo position)',
+          }
         prompt: { type: string }
         explanation: { type: string }
         options:
@@ -688,7 +1922,7 @@ components:
 
     ExamInput:
       type: object
-      required: [title, skill, level, minutes, sections]
+      required: [title, skill, level, minutes, sections, price_vnd]
       additionalProperties: false
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
@@ -696,7 +1930,21 @@ components:
         level: { $ref: '#/components/schemas/Level' }
         minutes: { type: integer, minimum: 1, maximum: 300 }
         cover: { $ref: '#/components/schemas/Cover' }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        audio_url: { type: [string, 'null'] }
         published: { type: boolean, default: true }
+        price_vnd:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
+          description: '0 = miễn phí, còn lại từ 10000. Client cũ không gửi thì giữ nguyên giá, mô tả và PDF.'
+        sale_blurb: { type: string, maxLength: 500 }
+        pdf_url:
+          {
+            type: [string, 'null'],
+            description: 'PDF tải lên qua /v1/uploads/presign với private = true',
+          }
         sections:
           type: array
           minItems: 1
@@ -708,6 +1956,11 @@ components:
       properties:
         passage: { type: [string, 'null'] }
         audio_url: { type: [string, 'null'] }
+        part: { $ref: '#/components/schemas/Part' }
+        image_urls: { type: array, items: { type: string } }
+        audio_start_ms: { type: [integer, 'null'] }
+        audio_end_ms: { type: [integer, 'null'] }
+        transcript: { type: string, description: 'Chỉ hiện cho học viên sau khi nộp bài' }
         questions:
           type: array
           items: { $ref: '#/components/schemas/QuestionInput' }
@@ -716,6 +1969,11 @@ components:
       required: [prompt, explanation, options]
       additionalProperties: false
       properties:
+        number:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 200
+          description: 'Số câu in trong sách. Mọi câu của đề đều có hoặc không câu nào có; không trùng'
         prompt: { type: string }
         explanation: { type: string }
         options:
@@ -763,12 +2021,25 @@ components:
           items: { $ref: '#/components/schemas/ParseError' }
         exam: { $ref: '#/components/schemas/FullExam' }
 
+    AttemptMode:
+      type: string
+      enum: [exam, practice]
+    StartAttempt:
+      type: object
+      additionalProperties: false
+      properties:
+        mode: { $ref: '#/components/schemas/AttemptMode' }
+        parts:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 7 }
     Attempt:
       type: object
-      required: [id, exam_id, started_at, deadline_at]
+      required: [id, exam_id, mode, parts, started_at, deadline_at]
       properties:
         id: { type: integer, format: int64 }
         exam_id: { type: integer, format: int64 }
+        mode: { $ref: '#/components/schemas/AttemptMode' }
+        parts: { type: [array, 'null'], items: { type: integer } }
         started_at: { type: string, format: date-time }
         deadline_at: { type: string, format: date-time }
     SubmitRequest:
@@ -803,26 +2074,89 @@ components:
       allOf:
         - $ref: '#/components/schemas/AttemptSummary'
         - type: object
-          required: [sections]
+          required: [locked, student_name, exam_audio_url, mode, parts, part_scores, sections]
           properties:
+            locked: { type: boolean, description: 'Đề nay là đề bán và chưa mua: chỉ còn điểm' }
+            student_name:
+              type: [string, 'null']
+              description: 'Tên học viên khi giáo viên xem bài; null khi là bài của chính mình'
+            exam_audio_url:
+              type: [string, 'null']
+              description: 'Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms)'
+            mode: { $ref: '#/components/schemas/AttemptMode' }
+            parts: { type: [array, 'null'], items: { type: integer } }
+            part_scores:
+              type: array
+              description: 'Điểm theo từng Part TOEIC (rỗng với đề thường)'
+              items: { $ref: '#/components/schemas/PartScore' }
             sections:
               type: array
               items: { $ref: '#/components/schemas/ReviewSection' }
-    ReviewSection:
+    ExamAttempts:
       type: object
-      required: [passage, audio_url, questions]
+      required: [exam_title, attempts]
       properties:
-        passage: { type: [string, 'null'] }
-        audio_url: { type: [string, 'null'] }
-        questions:
-          type: array
-          items: { $ref: '#/components/schemas/ReviewQuestion' }
+        exam_title: { type: string }
+        attempts: { type: array, items: { $ref: '#/components/schemas/ExamAttempt' } }
+    ExamAttempt:
+      type: object
+      required:
+        [
+          id,
+          student_id,
+          student_name,
+          student_email,
+          mode,
+          parts,
+          status,
+          started_at,
+          submitted_at,
+          correct,
+          total,
+          duration_seconds,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        student_id: { type: integer, format: int64 }
+        student_name: { type: string }
+        student_email: { type: string }
+        mode: { $ref: '#/components/schemas/AttemptMode' }
+        parts: { type: [array, 'null'], items: { type: integer } }
+        status:
+          type: string
+          enum: [submitted, running, expired]
+          description: 'expired: hết giờ mà không nộp'
+        started_at: { type: string, format: date-time }
+        submitted_at: { type: [string, 'null'], format: date-time }
+        correct: { type: [integer, 'null'], description: 'null khi chưa nộp' }
+        total: { type: [integer, 'null'] }
+        duration_seconds: { type: [integer, 'null'] }
+    PartScore:
+      type: object
+      required: [part, correct, total]
+      properties:
+        part: { type: integer }
+        correct: { type: integer }
+        total: { type: integer }
+    ReviewSection:
+      allOf:
+        - $ref: '#/components/schemas/SectionMedia'
+        - type: object
+          required: [passage, audio_url, transcript, questions]
+          properties:
+            passage: { type: [string, 'null'] }
+            audio_url: { type: [string, 'null'] }
+            transcript: { type: string }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/ReviewQuestion' }
     ReviewQuestion:
       type: object
       required:
         [
           id,
           position,
+          number,
           prompt,
           explanation,
           chosen_option_id,
@@ -833,6 +2167,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         position: { type: integer }
+        number: { type: integer, description: 'Số câu in trong sách; không có thì bằng position' }
         prompt: { type: string }
         explanation: { type: string }
         chosen_option_id: { type: [integer, 'null'], format: int64 }
@@ -856,7 +2191,7 @@ components:
           items: { $ref: '#/components/schemas/VocabWord' }
     VocabWord:
       type: object
-      required: [id, word, ipa, part_of_speech, meaning, example]
+      required: [id, word, ipa, part_of_speech, meaning, example, family]
       properties:
         id: { type: integer, format: int64 }
         word: { type: string }
@@ -864,6 +2199,572 @@ components:
         part_of_speech: { type: string }
         meaning: { type: string }
         example: { type: string }
+        family: { type: string, description: 'Họ của từ' }
+    VocabWordInput:
+      type: object
+      required: [word, meaning]
+      additionalProperties: false
+      properties:
+        word: { type: string, maxLength: 500 }
+        meaning: { type: string, maxLength: 500 }
+        ipa: { type: string, maxLength: 500 }
+        part_of_speech: { type: string, maxLength: 500 }
+        family: { type: string, maxLength: 500 }
+        example: { type: string, maxLength: 500 }
+    DeckSummary:
+      type: object
+      required: [id, title, public, word_count, class_count]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        public:
+          {
+            type: boolean,
+            description: 'true = bộ từ theo chủ đề ở trang /tu-vung; false = kho của lớp',
+          }
+        word_count: { type: integer }
+        class_count: { type: integer }
+    DeckInput:
+      type: object
+      required: [title, words]
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 200 }
+        words:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/VocabWordInput' }
+    WordsInput:
+      type: object
+      required: [words]
+      additionalProperties: false
+      properties:
+        words:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/VocabWordInput' }
+    Created:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+    WordCount:
+      type: object
+      required: [word_count]
+      properties:
+        word_count: { type: integer }
+    ParseInput:
+      type: object
+      required: [text]
+      additionalProperties: false
+      properties:
+        text: { type: string }
+    ParseResult:
+      type: object
+      required: [words, errors]
+      properties:
+        words:
+          type: array
+          items: { $ref: '#/components/schemas/VocabWordInput' }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/RowError' }
+    RowError:
+      type: object
+      required: [row, message]
+      properties:
+        row: { type: integer }
+        message: { type: string }
+    ClassSummary:
+      type: object
+      required:
+        [
+          id,
+          name,
+          vocab_set_id,
+          vocab_set_title,
+          batch_size,
+          progress,
+          word_count,
+          member_count,
+          visit,
+          slots,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        vocab_set_id: { type: integer, format: int64 }
+        vocab_set_title: { type: string }
+        batch_size: { type: integer, description: 'Số từ mặc định mỗi buổi kiểm tra' }
+        progress: { type: integer, description: 'Lớp đã kiểm tới từ số mấy (0 = chưa kiểm)' }
+        word_count: { type: integer }
+        member_count: { type: integer }
+        visit:
+          type: boolean
+          description: 'Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh'
+        slots:
+          type: array
+          description: 'Lịch học hằng tuần, xếp theo thứ rồi theo giờ bắt đầu'
+          items: { $ref: '#/components/schemas/ClassSlot' }
+    ClassSlot:
+      type: object
+      required: [weekday, start, end]
+      additionalProperties: false
+      properties:
+        weekday:
+          { type: integer, minimum: 1, maximum: 7, description: '1 = thứ Hai … 7 = Chủ nhật' }
+        start:
+          {
+            type: string,
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+            description: 'HH:MM, giờ Việt Nam',
+          }
+        end:
+          {
+            type: string,
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+            description: 'HH:MM, sau `start`',
+          }
+    ClassMember:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string }
+    ClassSession:
+      type: object
+      required: [id, from, to, kind, ended_at]
+      properties:
+        id: { type: integer, format: int64 }
+        from: { type: integer }
+        to: { type: integer }
+        kind:
+          {
+            type: string,
+            enum: [normal, makeup],
+            description: 'normal = buổi thường (đẩy mốc), makeup = học bù',
+          }
+        ended_at: { type: string, format: date-time }
+    ClassDetail:
+      allOf:
+        - { $ref: '#/components/schemas/ClassSummary' }
+        - type: object
+          required: [join_code, members, sessions]
+          properties:
+            join_code:
+              { type: [string, 'null'], description: 'Mã để học sinh tự vào lớp, null = đang khoá' }
+            members:
+              type: array
+              items: { $ref: '#/components/schemas/ClassMember' }
+            sessions:
+              type: array
+              items: { $ref: '#/components/schemas/ClassSession' }
+    ClassRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    Student:
+      allOf:
+        - { $ref: '#/components/schemas/ClassMember' }
+        - type: object
+          required: [created_at, classes]
+          properties:
+            created_at: { type: string, format: date-time }
+            classes:
+              type: array
+              items: { $ref: '#/components/schemas/ClassRef' }
+    StudentPage:
+      type: object
+      required: [items, total, page_size]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Student' }
+        total: { type: integer, description: Tổng số học sinh khớp bộ lọc }
+        page_size: { type: integer }
+    JoinCode:
+      type: object
+      required: [join_code]
+      properties:
+        join_code: { type: string }
+    ClassInvite:
+      type: object
+      required: [id, name, slots, member]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/ClassSlot' }
+        member: { type: boolean, description: Đã ở trong lớp }
+    BulkMembersInput:
+      type: object
+      additionalProperties: false
+      properties:
+        user_ids:
+          type: array
+          items: { type: integer, format: int64 }
+        emails:
+          type: array
+          items: { type: string }
+    BulkMembersResult:
+      type: object
+      required: [added, already, not_found]
+      properties:
+        added: { type: integer }
+        already: { type: integer, description: Đã ở trong lớp từ trước }
+        not_found:
+          type: array
+          description: Email chưa có tài khoản học sinh
+          items: { type: string }
+    Cart:
+      type: object
+      additionalProperties: false
+      properties:
+        exam_ids: { type: array, items: { type: integer, format: int64 } }
+        bundle_ids: { type: array, items: { type: integer, format: int64 } }
+        coupon: { type: string }
+    ShopExam:
+      type: object
+      required:
+        [id, title, skill, level, minutes, cover, question_count, has_pdf, price_vnd, sale_blurb]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer }
+        cover: { $ref: '#/components/schemas/Cover' }
+        question_count: { type: integer }
+        has_pdf: { type: boolean }
+        price_vnd: { type: integer, format: int64 }
+        sale_blurb: { type: string }
+    ShopWindow:
+      type: object
+      required: [enabled, exams]
+      properties:
+        enabled: { type: boolean, description: 'Đã cấu hình thanh toán' }
+        exams: { type: array, items: { $ref: '#/components/schemas/ShopExam' } }
+    Purchase:
+      type: object
+      required: [id, title, skill, level, minutes, cover, question_count, has_pdf, has_audio]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        skill: { $ref: '#/components/schemas/Skill' }
+        level: { $ref: '#/components/schemas/Level' }
+        minutes: { type: integer }
+        cover: { $ref: '#/components/schemas/Cover' }
+        question_count: { type: integer }
+        has_pdf: { type: boolean }
+        has_audio: { type: boolean }
+    OrderLine:
+      type: object
+      required: [kind, id, title, price_vnd]
+      properties:
+        kind: { type: string, enum: [exam, bundle] }
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        price_vnd: { type: integer, format: int64 }
+    DroppedItem:
+      type: object
+      required: [kind, id, reason]
+      properties:
+        kind: { type: string, enum: [exam, bundle] }
+        id: { type: integer, format: int64 }
+        reason: { type: string }
+    ExamRef:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+    Quote:
+      type: object
+      required: [lines, dropped, subtotal_vnd, discount_vnd, total_vnd]
+      properties:
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        dropped: { type: array, items: { $ref: '#/components/schemas/DroppedItem' } }
+        subtotal_vnd: { type: integer, format: int64 }
+        discount_vnd: { type: integer, format: int64 }
+        total_vnd: { type: integer, format: int64 }
+    Payment:
+      type: object
+      required: [qr_url, bank, account, account_name, amount_vnd, content]
+      properties:
+        qr_url: { type: string }
+        bank: { type: string }
+        account: { type: string }
+        account_name: { type: string }
+        amount_vnd: { type: integer, format: int64 }
+        content: { type: string, description: 'Nội dung chuyển khoản, phải giữ nguyên' }
+    OrderStatus: { type: string, enum: [pending, paid, refunded] }
+    Order:
+      type: object
+      required:
+        [
+          code,
+          status,
+          expired,
+          subtotal_vnd,
+          discount_vnd,
+          total_vnd,
+          lines,
+          exams,
+          created_at,
+          expires_at,
+          paid_at,
+          payment,
+        ]
+      properties:
+        code: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        expired: { type: boolean }
+        subtotal_vnd: { type: integer, format: int64 }
+        discount_vnd: { type: integer, format: int64 }
+        total_vnd: { type: integer, format: int64 }
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        exams: { type: array, items: { $ref: '#/components/schemas/ExamRef' } }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        paid_at: { type: [string, 'null'], format: date-time }
+        payment:
+          {
+            oneOf: [{ $ref: '#/components/schemas/Payment' }, { type: 'null' }],
+            description: 'Chỉ có khi đơn đang chờ tiền',
+          }
+    StaffOrder:
+      allOf:
+        - { $ref: '#/components/schemas/Order' }
+        - type: object
+          required: [buyer_name, buyer_email, refunded_at, confirmed_by, note]
+          properties:
+            buyer_name: { type: string }
+            buyer_email: { type: string }
+            refunded_at: { type: [string, 'null'], format: date-time }
+            confirmed_by: { type: [string, 'null'] }
+            note: { type: string }
+    NoteInput:
+      type: object
+      required: [note]
+      additionalProperties: false
+      properties:
+        note: { type: string, minLength: 1, maxLength: 500 }
+    ResolveInput:
+      type: object
+      required: [note]
+      additionalProperties: false
+      properties:
+        order_code: { type: string }
+        note: { type: string, minLength: 1, maxLength: 500 }
+    BankTransactionStatus: { type: string, enum: [matched, review, resolved] }
+    BankTransaction:
+      type: object
+      required:
+        [
+          id,
+          amount_vnd,
+          content,
+          reference,
+          bank_time,
+          received_at,
+          status,
+          reason,
+          order_code,
+          resolved_by,
+          note,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        amount_vnd: { type: integer, format: int64 }
+        content: { type: string }
+        reference: { type: string }
+        bank_time: { type: string }
+        received_at: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/BankTransactionStatus' }
+        reason:
+          { type: string, enum: ['', no_order, amount, order_closed, already_owned, exam_deleted] }
+        order_code: { type: [string, 'null'] }
+        resolved_by: { type: [string, 'null'] }
+        note: { type: string }
+    ShowcaseKind:
+      type: string
+      enum: [program, teacher, student]
+    ShowcaseFields:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        subtitle:
+          {
+            type: string,
+            description: 'program: mô tả; teacher: vai trò; student: trường / nghề nghiệp',
+          }
+        image_url:
+          { type: string, description: 'Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh' }
+        note: { type: string, description: 'program: điểm nổi bật' }
+        achievement: { type: string }
+        certificate: { type: string }
+        education: { type: string }
+        experience: { type: string }
+        score: { type: string }
+        exam: { type: string, description: 'Kỳ thi của điểm số, ví dụ TOEIC' }
+    ShowcaseCreate:
+      allOf:
+        - { $ref: '#/components/schemas/ShowcaseFields' }
+        - type: object
+          required: [kind]
+          properties:
+            kind: { $ref: '#/components/schemas/ShowcaseKind' }
+    ShowcaseItem:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          name,
+          subtitle,
+          image_url,
+          note,
+          achievement,
+          certificate,
+          education,
+          experience,
+          score,
+          exam,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { $ref: '#/components/schemas/ShowcaseKind' }
+        name: { type: string }
+        subtitle:
+          {
+            type: string,
+            description: 'program: mô tả; teacher: vai trò; student: trường / nghề nghiệp',
+          }
+        image_url:
+          { type: string, description: 'Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh' }
+        note: { type: string, description: 'program: điểm nổi bật' }
+        achievement: { type: string }
+        certificate: { type: string }
+        education: { type: string }
+        experience: { type: string }
+        score: { type: string }
+        exam: { type: string, description: 'Kỳ thi của điểm số, ví dụ TOEIC' }
+    ShowcaseOrder:
+      type: object
+      required: [kind, ids]
+      properties:
+        kind: { $ref: '#/components/schemas/ShowcaseKind' }
+        ids:
+          type: array
+          items: { type: integer, format: int64 }
+    ClassInput:
+      type: object
+      required: [name, vocab_set_id]
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 100 }
+        vocab_set_id: { type: integer, format: int64 }
+        batch_size: { type: integer, minimum: 0, maximum: 200, description: '0 hoặc bỏ trống = 20' }
+        slots:
+          type: array
+          maxItems: 21
+          description: 'Lịch học. Các khung giờ của cùng một lớp không được trùng nhau.'
+          items: { $ref: '#/components/schemas/ClassSlot' }
+    ClassUpdate:
+      type: object
+      required: [name, vocab_set_id, batch_size, progress]
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 100 }
+        vocab_set_id: { type: integer, format: int64 }
+        batch_size: { type: integer, minimum: 1, maximum: 200 }
+        progress: { type: integer, minimum: 0 }
+        slots:
+          type: array
+          maxItems: 21
+          description: 'Thay toàn bộ lịch học. Bỏ trường này thì giữ nguyên lịch, mảng rỗng thì xoá lịch.'
+          items: { $ref: '#/components/schemas/ClassSlot' }
+    SessionInput:
+      type: object
+      required: [from, to, kind]
+      additionalProperties: false
+      properties:
+        from: { type: integer, minimum: 1 }
+        to: { type: integer, minimum: 1 }
+        kind: { type: string, enum: [normal, makeup] }
+    ClassView:
+      type: object
+      required: [id, name, batch_size, progress, words]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        batch_size: { type: integer }
+        progress: { type: integer }
+        words:
+          type: array
+          items: { $ref: '#/components/schemas/VocabWord' }
+    ClassDirectoryEntry:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    ClassRequest:
+      type: object
+      required:
+        [
+          id,
+          user_id,
+          user_name,
+          from_class_id,
+          from_class_name,
+          to_class_id,
+          to_class_name,
+          kind,
+          visit_date,
+          message,
+          status,
+          reply,
+          created_at,
+          decided_at,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        user_id: { type: integer, format: int64 }
+        user_name: { type: string }
+        from_class_id: { type: [integer, 'null'], format: int64 }
+        from_class_name: { type: string, description: Rỗng khi không có lớp cũ }
+        to_class_id: { type: integer, format: int64 }
+        to_class_name: { type: string }
+        kind: { type: string, enum: [visit, transfer] }
+        visit_date:
+          { type: [string, 'null'], format: date, description: 'YYYY-MM-DD, chỉ có với visit' }
+        message: { type: string }
+        status: { type: string, enum: [pending, approved, rejected] }
+        reply: { type: string }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
+    ClassRequestInput:
+      type: object
+      required: [to_class_id, kind]
+      additionalProperties: false
+      properties:
+        to_class_id: { type: integer, format: int64 }
+        from_class_id: { type: [integer, 'null'], format: int64 }
+        kind: { type: string, enum: [visit, transfer] }
+        visit_date: { type: [string, 'null'], format: date }
+        message: { type: string, maxLength: 1000 }
+    ClassRequestReply:
+      type: object
+      required: [reply]
+      additionalProperties: false
+      properties:
+        reply: { type: string, maxLength: 1000 }
     KnownWords:
       type: object
       required: [word_ids]
@@ -899,7 +2800,22 @@ components:
       properties:
         content_type:
           type: string
-          enum: [audio/mpeg, audio/mp4, audio/wav, image/jpeg, image/png, image/webp]
+          enum:
+            [
+              audio/mpeg,
+              audio/mp4,
+              audio/wav,
+              image/jpeg,
+              image/png,
+              image/webp,
+              application/pdf,
+              application/zip,
+            ]
+        private:
+          {
+            type: boolean,
+            description: 'File của đề bán: lưu ở kho riêng, chỉ mở được bằng link có hạn',
+          }
     PresignResponse:
       type: object
       required: [upload_url, public_url, key, expires_at]
@@ -908,3 +2824,199 @@ components:
         public_url: { type: string }
         key: { type: string }
         expires_at: { type: string, format: date-time }
+
+    ImportFile:
+      type: object
+      required: [path, key, size]
+      properties:
+        path: { type: string, description: 'Đường dẫn trong thư mục đã chọn' }
+        key: { type: string, description: 'Khóa S3 (uploads/...); rỗng với file không tải lên' }
+        size: { type: integer, format: int64 }
+        sha256: { type: string, description: 'Do worker điền' }
+        kind:
+          type: string
+          description: 'Do worker điền: doc (PDF/ảnh) hoặc audio'
+        test_no: { type: integer, description: 'Do worker điền (0 = dùng chung cả sách)' }
+        pages:
+          type: array
+          description: 'Do worker điền (chỉ file doc): bản đồ trang do AI đọc'
+          items:
+            type: object
+            properties:
+              index:
+                {
+                  type: integer,
+                  description: 'Vị trí trang trong file (trang quét ngang được tách đôi)',
+                }
+              role:
+                { type: string, enum: [skip, divider, questions, transcript, solution, answer_key] }
+              test_no:
+                {
+                  type: [integer, 'null'],
+                  description: 'Test của trang (null = không thuộc Test nào)',
+                }
+              tests:
+                {
+                  type: array,
+                  items: { type: integer },
+                  description: 'Các Test có bảng đáp án trên trang',
+                }
+              rotation: { type: integer, enum: [0, 90, 180, 270] }
+    ImportCreate:
+      type: object
+      required: [title, files]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: '#/components/schemas/ImportKind' }
+        auto_ai: { type: boolean, default: false }
+        files:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            type: object
+            required: [path, key, size]
+            additionalProperties: false
+            properties:
+              path: { type: string }
+              key: { type: string }
+              size: { type: integer, format: int64 }
+    ImportKind:
+      type: string
+      enum: [book, reading, listening, custom]
+      default: book
+      description: 'book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100; custom: đề cô tự soạn (PDF/ảnh), số câu tuỳ ý'
+    ImportStatus:
+      type: string
+      enum: [queued, running, ready, failed]
+    ImportDraftStatus:
+      type: string
+      enum: [queued, running, ready, failed, ai_queued, ai_running, published]
+    ImportBook:
+      type: object
+      required: [id, title, kind, status, auto_ai, files, unrecognized, error, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        kind: { $ref: '#/components/schemas/ImportKind' }
+        status: { $ref: '#/components/schemas/ImportStatus' }
+        auto_ai: { type: boolean }
+        files: { type: array, items: { $ref: '#/components/schemas/ImportFile' } }
+        unrecognized:
+          type: array
+          description: 'Đường dẫn file không phân loại được'
+          items: { type: string }
+        error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        drafts:
+          type: array
+          description: 'Chỉ có ở GET /v1/imports/{id}'
+          items: { $ref: '#/components/schemas/ImportDraftSummary' }
+    ImportList:
+      type: object
+      required: [ai_enabled, books]
+      properties:
+        ai_enabled:
+          { type: boolean, description: 'false khi chưa có OPENAI_API_KEY: ẩn mọi nút AI' }
+        books: { type: array, items: { $ref: '#/components/schemas/ImportBook' } }
+    ImportDraftSummary:
+      type: object
+      required: [id, test_no, status, progress, flag_count, error, exam_id]
+      properties:
+        id: { type: integer, format: int64 }
+        test_no: { type: integer }
+        status: { $ref: '#/components/schemas/ImportDraftStatus' }
+        progress: { type: integer, description: '0–100' }
+        flag_count: { type: integer, description: 'Số chỗ cần giáo viên xem' }
+        error: { type: [string, 'null'] }
+        exam_id: { type: [integer, 'null'], format: int64 }
+    ImportFlag:
+      type: object
+      required: [path, kind, message]
+      properties:
+        path: { type: string, description: 'Ví dụ sections[3].questions[1]' }
+        kind:
+          type: string
+          enum:
+            [
+              low_conf,
+              answer_mismatch,
+              answer_missing,
+              missing_question,
+              option_count,
+              missing_photo,
+              missing_audio_mark,
+              missing_file,
+            ]
+        message: { type: string }
+    ImportNote:
+      type: object
+      required: [path, text]
+      properties:
+        path: { type: string }
+        text: { type: string }
+    ImportSource:
+      type: object
+      required: [section, question, kind, page_key, box]
+      properties:
+        section: { type: integer }
+        question: { type: [integer, 'null'] }
+        image:
+          {
+            type: [integer, 'null'],
+            description: 'Chỉ số trong image_urls của nhóm câu (ảnh/bài đọc)',
+          }
+        kind: { type: string, enum: [photo, passage, question] }
+        number: { type: integer, description: 'Số câu in trên đề (chỉ với kind = question)' }
+        page_key: { type: string, description: 'Ảnh trang JPEG 200 dpi trên S3' }
+        box: { type: array, items: { type: integer }, minItems: 4, maxItems: 4 }
+    ImportDraftContent:
+      type: object
+      required: [exam, sources]
+      properties:
+        exam: { $ref: '#/components/schemas/ExamInput' }
+        sources: { type: array, items: { $ref: '#/components/schemas/ImportSource' } }
+        pages:
+          type: array
+          description: 'S3 key của mọi ảnh trang đề, theo thứ tự (để cắt ảnh còn thiếu)'
+          items: { type: string }
+    ImportDraft:
+      type: object
+      required:
+        [
+          id,
+          book_id,
+          test_no,
+          status,
+          draft,
+          flags,
+          notes,
+          error,
+          exam_id,
+          page_base_url,
+          ai_enabled,
+        ]
+      properties:
+        id: { type: integer, format: int64 }
+        book_id: { type: integer, format: int64 }
+        page_base_url:
+          { type: string, description: 'page_base_url + sources[].page_key = URL ảnh trang gốc' }
+        ai_enabled: { type: boolean, description: 'false: ẩn các nút AI' }
+        test_no: { type: integer }
+        status: { $ref: '#/components/schemas/ImportDraftStatus' }
+        draft:
+          oneOf:
+            - $ref: '#/components/schemas/ImportDraftContent'
+            - type: 'null'
+        flags: { type: array, items: { $ref: '#/components/schemas/ImportFlag' } }
+        notes: { type: array, items: { $ref: '#/components/schemas/ImportNote' } }
+        error: { type: [string, 'null'] }
+        exam_id: { type: [integer, 'null'], format: int64 }
+    ImportDraftSave:
+      type: object
+      required: [draft, flags]
+      additionalProperties: false
+      properties:
+        draft: { $ref: '#/components/schemas/ImportDraftContent' }
+        flags: { type: array, items: { $ref: '#/components/schemas/ImportFlag' } }

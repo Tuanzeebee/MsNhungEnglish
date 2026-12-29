@@ -3,6 +3,7 @@
 //	api                 start the HTTP server (same as "api serve")
 //	api migrate up|down|status|reset
 //	api seed            load sample data + teacher account
+//	api check-storage   try uploads, public links and the private bucket on the configured S3/R2
 //	api healthcheck     exit 0 if the local server answers /healthz (container health checks)
 //	api import-exam -title "..." [-skill Grammar] [-level "Cơ bản"] [-minutes 10] file.txt
 package main
@@ -24,6 +25,7 @@ import (
 	"msnhung/api/internal/app"
 	"msnhung/api/internal/config"
 	"msnhung/api/internal/exam"
+	"msnhung/api/internal/storage"
 )
 
 func main() {
@@ -44,6 +46,9 @@ func run(args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+	if len(args) > 0 && args[0] == "check-storage" {
+		return checkStorage(ctx, cfg)
 	}
 	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -70,7 +75,7 @@ func run(args []string) error {
 	case "import-exam":
 		return importExam(ctx, a, args)
 	default:
-		return fmt.Errorf("unknown command %q (serve, migrate, seed, import-exam)", cmd)
+		return fmt.Errorf("unknown command %q (serve, migrate, seed, import-exam, check-storage)", cmd)
 	}
 }
 
@@ -104,6 +109,20 @@ func serve(ctx context.Context, a *app.App) error {
 		return err
 	}
 	return nil
+}
+
+func checkStorage(ctx context.Context, cfg config.Config) error {
+	h, err := storage.NewHandler(cfg.S3)
+	if err != nil {
+		return err
+	}
+	return h.Check(ctx, cfg.SiteURL, func(step string, err error) {
+		if err != nil {
+			fmt.Println("FAIL ", step+":", err)
+			return
+		}
+		fmt.Println("ok   ", step)
+	})
 }
 
 func healthcheck() error {

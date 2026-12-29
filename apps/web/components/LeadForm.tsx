@@ -7,7 +7,7 @@ import { errorMessage } from '@msnhung/api-client';
 import { browserApi, type ExamSummary } from '@/lib/api';
 
 const input =
-  'w-full h-11 rounded-md border border-gray-300 px-3 text-[14px] focus:outline-none focus:border-brand';
+  'w-full h-11 rounded-md border border-gray-300 px-3 text-[15px] focus:outline-none focus:border-brand';
 
 // Placement-test form: saves the lead (POST /v1/leads), then opens the chosen exam.
 export function LeadForm({ exams }: { exams: ExamSummary[] }) {
@@ -61,7 +61,7 @@ export function LeadForm({ exams }: { exams: ExamSummary[] }) {
         placeholder="Mục tiêu (VD: giao tiếp đi làm, TOEIC 650...)"
         className={input}
       />
-      <label className="flex gap-2 text-[12px] text-body">
+      <label className="flex gap-2 text-[13px] text-body">
         <input required name="consent" type="checkbox" className="mt-0.5 shrink-0 accent-brand" />
         <span>
           Tôi đồng ý để Ms.Nhung English dùng thông tin trên để tư vấn học tập, theo{' '}
@@ -72,14 +72,14 @@ export function LeadForm({ exams }: { exams: ExamSummary[] }) {
         </span>
       </label>
       {error && (
-        <p role="alert" className="text-[13px] font-semibold text-red-600">
+        <p role="alert" className="text-[14px] font-semibold text-red-600">
           {error}
         </p>
       )}
       <div className="text-center">
         <button
           disabled={sending}
-          className="h-11 px-6 rounded-md bg-brand text-white font-bold text-[14px] hover:bg-brand-dark disabled:opacity-60"
+          className="h-11 px-6 rounded-md bg-brand text-white font-bold text-[15px] hover:bg-brand-dark disabled:opacity-60"
         >
           {sending ? 'Đang gửi...' : 'Kiểm tra ngay'}
         </button>

@@ -13,7 +13,7 @@ export function PolicyPage({
     <section className="px-4 py-12">
       <article className="mx-auto max-w-[820px]">
         <h1 className="text-[30px] sm:text-[36px] font-extrabold text-brand-ink">{title}</h1>
-        <p className="mt-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[13px] p-3">
+        <p className="mt-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[14px] p-3">
           <b>Bản nháp:</b> các phần trong dấu [...] cần chủ trung tâm điền và luật sư rà soát trước
           khi đăng ký với Bộ Công Thương.
         </p>
@@ -29,7 +29,7 @@ export function PolicyPage({
             ))}
           </div>
         ))}
-        <div className="mt-10 rounded-lg bg-brand-soft p-5 text-[14px] text-brand-ink space-y-1">
+        <div className="mt-10 rounded-lg bg-brand-soft p-5 text-[15px] text-brand-ink space-y-1">
           <p className="font-bold">Liên hệ</p>
           <p>
             {SITE.company} · Mã số thuế: {SITE.taxCode}

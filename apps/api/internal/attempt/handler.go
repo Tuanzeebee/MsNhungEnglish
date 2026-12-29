@@ -19,7 +19,11 @@ func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a, err := h.svc.Start(r.Context(), principal.From(r.Context()).UserID, examID)
+	var opt StartOptions
+	if r.ContentLength != 0 && !httpx.Decode(w, r, &opt) { // the body is optional: none means "exam" mode
+		return
+	}
+	a, err := h.svc.Start(r.Context(), principal.From(r.Context()), examID, opt)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -41,7 +45,7 @@ func (h *Handler) Submit(w http.ResponseWriter, r *http.Request) {
 	if !httpx.Decode(w, r, &req) {
 		return
 	}
-	res, err := h.svc.Submit(r.Context(), principal.From(r.Context()).UserID, id, req.Answers)
+	res, err := h.svc.Submit(r.Context(), principal.From(r.Context()), id, req.Answers)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -55,7 +59,21 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.Result(r.Context(), principal.From(r.Context()).UserID, id)
+	res, err := h.svc.Result(r.Context(), principal.From(r.Context()), id)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, res)
+}
+
+// ListForExam handles GET /v1/manage/exams/{id}/attempts (staff): who took the exam, with scores.
+func (h *Handler) ListForExam(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.IDParam(w, r, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListForExam(r.Context(), id)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -85,6 +103,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Error(w, http.StatusConflict, "conflict", "Bài làm chưa được nộp.")
 	case errors.Is(err, ErrExamChanged):
 		httpx.Error(w, http.StatusConflict, "exam_changed", "Đề vừa được giáo viên cập nhật. Vui lòng làm lại đề.")
+	case errors.Is(err, ErrBadMode):
+		httpx.ValidationError(w, map[string]string{"mode": "Chế độ Ôn luyện chỉ dùng cho đề TOEIC và cần chọn ít nhất một Part từ 1 đến 7."})
 	case errors.Is(err, ErrTimeExpired):
 		httpx.Error(w, http.StatusUnprocessableEntity, "time_expired", "Đã hết thời gian làm bài, bài nộp không được chấm.")
 	default:

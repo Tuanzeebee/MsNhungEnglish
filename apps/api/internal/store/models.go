@@ -17,6 +17,8 @@ type Attempt struct {
 	SubmittedAt *time.Time
 	Correct     *int32
 	Total       *int32
+	Mode        string
+	Parts       []int16
 }
 
 type AttemptAnswer struct {
@@ -24,6 +26,94 @@ type AttemptAnswer struct {
 	QuestionID int64
 	OptionID   *int64
 	IsCorrect  bool
+}
+
+type BankTransaction struct {
+	ID         int64
+	SepayID    int64
+	AmountVnd  int64
+	Content    string
+	Account    string
+	Reference  string
+	BankTime   string
+	OrderID    *int64
+	Status     string
+	Reason     string
+	ResolvedBy *int64
+	Note       string
+	ReceivedAt time.Time
+}
+
+type Bundle struct {
+	ID        int64
+	Title     string
+	Blurb     string
+	PriceVnd  int64
+	Active    bool
+	CreatedAt time.Time
+}
+
+type BundleExam struct {
+	BundleID int64
+	ExamID   int64
+}
+
+type Class struct {
+	ID         int64
+	Name       string
+	VocabSetID int64
+	BatchSize  int32
+	Progress   int32
+	CreatedAt  time.Time
+	JoinCode   *string
+}
+
+type ClassMember struct {
+	ClassID int64
+	UserID  int64
+	AddedAt time.Time
+}
+
+type ClassRequest struct {
+	ID          int64
+	UserID      int64
+	FromClassID *int64
+	ToClassID   int64
+	Kind        string
+	VisitDate   *time.Time
+	Message     string
+	Status      string
+	Reply       string
+	CreatedAt   time.Time
+	DecidedAt   *time.Time
+}
+
+type ClassSession struct {
+	ID        int64
+	ClassID   int64
+	FromPos   int32
+	ToPos     int32
+	Kind      string
+	EndedAt   time.Time
+	CreatedBy *int64
+}
+
+type ClassSlot struct {
+	ClassID   int64
+	Weekday   int32
+	StartTime string
+	EndTime   string
+}
+
+type Coupon struct {
+	ID        int64
+	Code      string
+	Percent   *int32
+	AmountVnd *int64
+	ExpiresAt *time.Time
+	MaxUses   *int32
+	Active    bool
+	CreatedAt time.Time
 }
 
 type Course struct {
@@ -36,26 +126,97 @@ type Course struct {
 }
 
 type Exam struct {
-	ID        int64
-	Title     string
-	Skill     string
-	Level     string
-	Minutes   int32
-	Cover     string
-	Published bool
-	IsSample  bool
-	CreatedBy *int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt *time.Time
+	ID         int64
+	Title      string
+	Skill      string
+	Level      string
+	Minutes    int32
+	Cover      string
+	Published  bool
+	IsSample   bool
+	CreatedBy  *int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	DeletedAt  *time.Time
+	Visibility string
+	AudioUrl   *string
+	PriceVnd   int64
+	SaleBlurb  string
+	PdfUrl     *string
+}
+
+type ExamOrder struct {
+	ID          int64
+	Code        string
+	UserID      int64
+	SubtotalVnd int64
+	DiscountVnd int64
+	TotalVnd    int64
+	CouponID    *int64
+	Status      string
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	PaidAt      *time.Time
+	RefundedAt  *time.Time
+	ConfirmedBy *int64
+	Note        string
+}
+
+type ExamOrderExam struct {
+	OrderID int64
+	ExamID  int64
+}
+
+type ExamOrderLine struct {
+	OrderID  int64
+	Position int32
+	ExamID   *int64
+	BundleID *int64
+	Title    string
+	PriceVnd int64
 }
 
 type ExamSection struct {
-	ID       int64
-	ExamID   int64
-	Position int32
-	Passage  *string
-	AudioUrl *string
+	ID           int64
+	ExamID       int64
+	Position     int32
+	Passage      *string
+	AudioUrl     *string
+	Part         *int16
+	ImageUrls    []string
+	AudioStartMs *int32
+	AudioEndMs   *int32
+	Transcript   string
+}
+
+type ImportBook struct {
+	ID           int64
+	Title        string
+	Status       string
+	AutoAi       bool
+	Files        []byte
+	Unrecognized []byte
+	Error        *string
+	CreatedBy    *int64
+	CreatedAt    time.Time
+	HeartbeatAt  *time.Time
+	Kind         string
+}
+
+type ImportDraft struct {
+	ID          int64
+	BookID      int64
+	TestNo      int32
+	Status      string
+	AiAction    *string
+	Progress    int32
+	Draft       []byte
+	Flags       []byte
+	Notes       []byte
+	Error       *string
+	HeartbeatAt *time.Time
+	ExamID      *int64
+	UpdatedAt   time.Time
 }
 
 type Lead struct {
@@ -97,6 +258,7 @@ type Question struct {
 	Position    int32
 	Prompt      string
 	Explanation string
+	Number      *int32
 }
 
 type RefreshToken struct {
@@ -108,6 +270,23 @@ type RefreshToken struct {
 	CreatedAt time.Time
 }
 
+type ShowcaseItem struct {
+	ID          int64
+	Kind        string
+	Position    int32
+	Name        string
+	Subtitle    string
+	ImageUrl    string
+	Note        string
+	Achievement string
+	Certificate string
+	Education   string
+	Experience  string
+	Score       string
+	Exam        string
+	CreatedAt   time.Time
+}
+
 type User struct {
 	ID           int64
 	Email        string
@@ -116,12 +295,15 @@ type User struct {
 	Role         string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Theme        string
+	Background   string
 }
 
 type UserKnownWord struct {
 	UserID    int64
 	WordID    int64
 	CreatedAt time.Time
+	RemovedAt *time.Time
 }
 
 type VocabSet struct {
@@ -132,6 +314,7 @@ type VocabSet struct {
 	Position  int32
 	IsSample  bool
 	CreatedAt time.Time
+	Public    bool
 }
 
 type VocabWord struct {
@@ -143,4 +326,5 @@ type VocabWord struct {
 	PartOfSpeech string
 	Meaning      string
 	Example      string
+	Family       string
 }

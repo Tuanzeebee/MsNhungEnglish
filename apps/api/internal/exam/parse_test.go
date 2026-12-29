@@ -1,6 +1,8 @@
 package exam
 
 import (
+	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -122,6 +124,25 @@ func TestValidate(t *testing.T) {
 		{name: "no correct", mutate: func(in *Input) { in.Sections[0].Questions[0].Options[0].IsCorrect = false }, wantKey: "sections[0].questions[0]"},
 		{name: "blank option", mutate: func(in *Input) { in.Sections[0].Questions[0].Options[1].Content = " " }, wantKey: "sections[0].questions[0]"},
 		{name: "non-http audio", mutate: func(in *Input) { s := "javascript:alert(1)"; in.Sections[0].AudioURL = &s }, wantKey: "sections[0].audio_url"},
+		{name: "part 1 allows empty prompt", mutate: func(in *Input) {
+			in.Skill = "TOEIC"
+			in.Sections[0].Part = ptr(int16(1))
+			in.Sections[0].Questions[0] = letterQuestion(4)
+		}},
+		{name: "part 5 needs a prompt", mutate: func(in *Input) {
+			in.Skill = "TOEIC"
+			in.Sections[0].Part = ptr(int16(5))
+			in.Sections[0].Questions[0].Prompt = ""
+		}, wantKey: "sections[0].questions[0]"},
+		{name: "part out of range", mutate: func(in *Input) { in.Sections[0].Part = ptr(int16(8)) }, wantKey: "sections[0].part"},
+		{name: "bad visibility", mutate: func(in *Input) { in.Visibility = "secret" }, wantKey: "visibility"},
+		{name: "audio marks reversed", mutate: func(in *Input) {
+			in.Sections[0].AudioStartMs = ptr(int32(5000))
+			in.Sections[0].AudioEndMs = ptr(int32(1000))
+		}, wantKey: "sections[0].audio_start_ms"},
+		{name: "audio marks need both", mutate: func(in *Input) { in.Sections[0].AudioStartMs = ptr(int32(5000)) }, wantKey: "sections[0].audio_start_ms"},
+		{name: "toeic needs parts", mutate: func(in *Input) { in.Skill = "TOEIC" }, wantKey: "sections[0].part"},
+		{name: "non-http image", mutate: func(in *Input) { in.Sections[0].ImageURLs = []string{"data:x"} }, wantKey: "sections[0].image_urls"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -141,12 +162,58 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestValidateNumbers(t *testing.T) {
+	q := func(n *int32) QuestionInput {
+		return QuestionInput{Number: n, Prompt: "Q", Options: []OptionInput{{Content: "a", IsCorrect: true}, {Content: "b"}}}
+	}
+	const q1, q2 = "sections[0].questions[0]", "sections[0].questions[1]"
+	tests := []struct {
+		name string
+		a, b *int32
+		want map[string]string
+	}{
+		{"none numbered", nil, nil, map[string]string{}},
+		{"all numbered", ptr(int32(101)), ptr(int32(102)), map[string]string{}},
+		{"one missing", ptr(int32(101)), nil, map[string]string{q2: "Câu 2: thiếu số câu (các câu khác đã có số)."}},
+		{"duplicate", ptr(int32(101)), ptr(int32(101)), map[string]string{q2: "Số câu 101 bị trùng."}},
+		{"out of range", ptr(int32(0)), ptr(int32(201)), map[string]string{q1: "Số câu phải từ 1 đến 200.", q2: "Số câu phải từ 1 đến 200."}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := Input{Title: "Đề 1", Skill: "Grammar", Level: "Cơ bản", Minutes: 10, Sections: []SectionInput{{Questions: []QuestionInput{q(tc.a), q(tc.b)}}}}
+			in.Normalize()
+			if errs := in.Validate(); !maps.Equal(errs, tc.want) {
+				t.Fatalf("got %v, want %v", errs, tc.want)
+			}
+		})
+	}
+}
+
 func TestPublicHidesAnswers(t *testing.T) {
-	full := FullExam{Sections: []FullSection{{Questions: []FullQuestion{{
+	full := FullExam{Sections: []FullSection{{Media: Media{Part: ptr(int16(2))}, Transcript: "secret-transcript", Questions: []FullQuestion{{
 		ID: 1, Prompt: "Q", Explanation: "secret", Options: []FullOption{{ID: 10, Content: "a", IsCorrect: true}},
 	}}}}}
 	p := full.Public()
-	if got := p.Sections[0].Questions[0]; got.Prompt != "Q" || got.Options[0].ID != 10 {
+	if got := p.Sections[0].Questions[0]; got.Prompt != "Q" || got.Options[0].ID != 10 || *p.Sections[0].Part != 2 {
 		t.Fatalf("public view lost data: %+v", got)
 	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leak := range []string{"secret", "transcript", "is_correct", "explanation"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("public JSON leaks %q: %s", leak, b)
+		}
+	}
 }
+
+func letterQuestion(n int) QuestionInput {
+	q := QuestionInput{}
+	for i := range n {
+		q.Options = append(q.Options, OptionInput{Content: string(rune('A' + i)), IsCorrect: i == 0})
+	}
+	return q
+}
+
+func ptr[T any](v T) *T { return &v }

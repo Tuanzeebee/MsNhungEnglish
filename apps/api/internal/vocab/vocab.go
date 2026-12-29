@@ -32,6 +32,7 @@ type Word struct {
 	PartOfSpeech string `json:"part_of_speech"`
 	Meaning      string `json:"meaning"`
 	Example      string `json:"example"`
+	Family       string `json:"family"`
 }
 
 // SetInput is used by the seed command.
@@ -64,7 +65,7 @@ func (s *Service) List(ctx context.Context) ([]Set, error) {
 	}
 	bySet := map[int64][]Word{}
 	for _, w := range words {
-		bySet[w.SetID] = append(bySet[w.SetID], Word{ID: w.ID, Word: w.Word, IPA: w.Ipa, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example})
+		bySet[w.SetID] = append(bySet[w.SetID], Word{ID: w.ID, Word: w.Word, IPA: w.Ipa, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example, Family: w.Family})
 	}
 	out := make([]Set, 0, len(sets))
 	for _, st := range sets {
@@ -81,11 +82,12 @@ func (s *Service) Known(ctx context.Context, userID int64) ([]int64, error) {
 	return s.q.ListKnownWordIDs(ctx, userID)
 }
 
-// SetKnown replaces the user's known words. Unknown word ids are ignored.
+// SetKnown replaces the user's known words. Unknown word ids are ignored. Words that stay known keep the day
+// they were learned, which the XP and the streak are counted from.
 func (s *Service) SetKnown(ctx context.Context, userID int64, wordIDs []int64) ([]int64, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.DeleteKnownWords(ctx, userID); err != nil {
+		if err := q.UnmarkKnownWords(ctx, store.UnmarkKnownWordsParams{UserID: userID, WordIds: wordIDs}); err != nil {
 			return err
 		}
 		return q.AddKnownWords(ctx, store.AddKnownWordsParams{UserID: userID, WordIds: wordIDs})
@@ -113,7 +115,7 @@ func (s *Service) CreateSetIfMissing(ctx context.Context, in SetInput, position 
 		}
 		for i, w := range in.Words {
 			if err := q.CreateVocabWord(ctx, store.CreateVocabWordParams{
-				SetID: id, Position: int32(i + 1), Word: w.Word, Ipa: w.IPA, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example,
+				SetID: id, Position: int32(i + 1), Word: w.Word, Ipa: w.IPA, PartOfSpeech: w.PartOfSpeech, Meaning: w.Meaning, Example: w.Example, Family: w.Family,
 			}); err != nil {
 				return err
 			}

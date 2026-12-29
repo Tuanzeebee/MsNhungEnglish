@@ -109,6 +109,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Đổi giao diện và hình nền của web app */
+        put: operations["putLook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * XP, cấp, chuỗi ngày học, nhiệm vụ hôm nay và huy hiệu
+         * @description Tính từ bài đã nộp và từ đã thuộc, theo ngày Việt Nam. 1 XP mỗi câu đúng (mỗi đề một lần mỗi ngày, lấy lần cao điểm nhất), 2 XP mỗi từ mới thuộc, 150 XP một cấp.
+         */
+        get: operations["getProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/attempts": {
         parameters: {
             query?: never;
@@ -223,6 +260,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/manage/exams/{id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Học viên đã làm đề này và điểm (giáo viên)
+         * @description Mới nhất trước, tối đa 500 lượt, chỉ tính tài khoản học viên.
+         */
+        get: operations["listExamAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exams/{id}/attempts": {
         parameters: {
             query?: never;
@@ -234,7 +293,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp) */
+        /**
+         * Bắt đầu làm bài (server ghi giờ bắt đầu và hạn nộp)
+         * @description Không gửi body = chế độ Thi thật. `{"mode":"practice","parts":[5]}` = Ôn luyện (chỉ đề TOEIC), chỉ lấy và chấm các Part đã chọn, hạn chót 24 giờ.
+         */
         post: operations["startAttempt"];
         delete?: never;
         options?: never;
@@ -251,7 +313,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Kết quả + giải thích của một bài đã nộp */
+        /**
+         * Kết quả + giải thích của một bài đã nộp
+         * @description Học viên chỉ xem được bài của mình; giáo viên xem được bài của mọi học viên.
+         */
         get: operations["getAttemptResult"];
         put?: never;
         post?: never;
@@ -317,6 +382,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/showcase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chương trình học, giáo viên hoặc thành tích học viên, theo thứ tự hiển thị */
+        get: operations["listShowcase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/showcase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thêm một mục (thành tích mới lên đầu, loại khác xuống cuối) */
+        post: operations["createShowcaseItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/showcase/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sắp lại thứ tự hiển thị của một loại */
+        put: operations["orderShowcase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/showcase/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa một mục (ảnh cũ bị thay thì xoá khỏi kho file) */
+        put: operations["updateShowcaseItem"];
+        post?: never;
+        /** Xoá một mục cùng ảnh của nó */
+        delete: operations["deleteShowcaseItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/uploads/presign": {
         parameters: {
             query?: never;
@@ -331,6 +467,767 @@ export interface paths {
          * @description Client gửi `PUT upload_url` với đúng `Content-Type`, sau đó dùng `public_url` trong đề.
          */
         post: operations["presignUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cửa hàng đề chọn lọc (công khai, không có nội dung đề) */
+        get: operations["getShop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tính tiền giỏ hàng */
+        post: operations["quoteCart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạo đơn (cùng giỏ thì trả lại đơn đang chờ) */
+        post: operations["createOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        /** Một đơn của tôi (trang thanh toán hỏi trạng thái ở đây) */
+        get: operations["getOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đơn hàng của tôi */
+        get: operations["listMyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đề đã mua */
+        get: operations["listMyPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/sepay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SePay báo có tiền vào (xác thực bằng chữ ký HMAC-SHA256)
+         * @description `X-SePay-Signature` = `sha256=` + HMAC-SHA256 của `{X-SePay-Timestamp}.{body}`. Giao dịch không khớp đơn vẫn trả 200 và được lưu để giáo viên xử lý.
+         */
+        post: operations["sepayWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 200 đơn mới nhất (giáo viên) */
+        get: operations["listAllOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/orders/{code}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xác nhận đã nhận tiền khi SePay không báo */
+        post: operations["confirmOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/orders/{code}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh dấu đã hoàn tiền và khóa đề (web không tự chuyển tiền) */
+        post: operations["refundOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/bank-transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 200 giao dịch mới nhất vào tài khoản bán đề */
+        get: operations["listBankTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/bank-transactions/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gắn giao dịch vào đơn, hoặc đánh dấu đã xử lý */
+        post: operations["resolveBankTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách sách đề đã tải lên (giáo viên) */
+        get: operations["listImports"];
+        put?: never;
+        /** Tạo một lượt nhập sách (sau khi đã tải mọi file lên S3) */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Một sách đề kèm trạng thái từng test */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        /** Xóa sách tải nhầm cùng các bản nháp (đề đã đăng vẫn giữ) */
+        delete: operations["deleteImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/publish-clean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đăng mọi bản nháp đã sẵn sàng và không còn chỗ cần xem */
+        post: operations["publishCleanDrafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Bản nháp đề của một test (có đáp án) */
+        get: operations["getImportDraft"];
+        /** Lưu chỉnh sửa của giáo viên */
+        put: operations["saveImportDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chạy lại OCR cho test này */
+        post: operations["retryImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nhờ AI sửa chỗ nghi ngờ hoặc dịch lời giải (409 khi chưa có OPENAI_API_KEY) */
+        post: operations["aiImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/recrop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cắt lại một vùng ảnh từ ảnh trang gốc */
+        post: operations["recropImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-drafts/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đăng bản nháp thành đề thi (kiểm tra như khi tạo đề) */
+        post: operations["publishImportDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên) */
+        get: operations["listDecks"];
+        put?: never;
+        /** Tạo kho từ của lớp (không hiện ở trang từ vựng công khai) */
+        post: operations["createDeck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-sets/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đọc bảng dán từ Excel/Google Sheets hoặc nội dung CSV, không lưu
+         * @description Cột: STT, Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề. Tối đa 5000 dòng, mỗi ô tối đa 500 ký tự. `errors[].row` tính từ 1, kể cả dòng tiêu đề.
+         */
+        post: operations["parseDeck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-sets/{id}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nhập thêm từ vào cuối kho */
+        post: operations["appendDeckWords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Xoá kho từ (409 khi còn lớp dùng) */
+        delete: operations["deleteDeck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách học sinh kèm lớp của từng bạn, mới đăng ký trước, 50 người mỗi trang */
+        get: operations["listStudents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách lớp */
+        get: operations["listClasses"];
+        put?: never;
+        /** Tạo lớp */
+        post: operations["createClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Lớp, học sinh trong lớp và 30 buổi kiểm tra gần nhất */
+        get: operations["getClass"];
+        /**
+         * Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ, lịch học)
+         * @description Mốc phải nằm trong khoảng 0 đến số từ của kho.
+         */
+        put: operations["updateClass"];
+        post?: never;
+        /** Xoá lớp */
+        delete: operations["deleteClass"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/join-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạo mã lớp mới (mã cũ hết dùng được) */
+        post: operations["renewJoinCode"];
+        /** Khoá mã lớp, không ai tự vào được nữa */
+        delete: operations["closeJoinCode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Thêm nhiều học sinh vào lớp một lần
+         * @description Tối đa 1000 người. Email chưa có tài khoản học sinh được trả về trong `not_found`.
+         */
+        post: operations["addClassMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/members/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                uid: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Thêm học sinh vào lớp (thêm lại không sao) */
+        put: operations["addClassMember"];
+        post?: never;
+        /** Bỏ học sinh khỏi lớp */
+        delete: operations["removeClassMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kết thúc buổi kiểm tra từ vựng
+         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
+         */
+        post: operations["endClassSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các lớp của tôi (học sinh) */
+        get: operations["listMyClasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/classes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Lớp kèm toàn bộ từ của kho, theo thứ tự
+         * @description Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được; người khác nhận 404.
+         */
+        get: operations["viewClass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/class-codes/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        /** Lớp của một mã, để học sinh xem trước khi vào (không phân biệt hoa thường) */
+        get: operations["getInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/class-codes/{code}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Học sinh tự vào lớp bằng mã (vào lại không sao) */
+        post: operations["joinClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/class-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tên các lớp, để học sinh chọn lớp muốn học ghép hoặc chuyển sang */
+        get: operations["classDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/class-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yêu cầu học ghép / chuyển lớp của tôi, mới nhất trước */
+        get: operations["listMyClassRequests"];
+        put?: never;
+        /**
+         * Xin học ghép 1 buổi hoặc chuyển hẳn sang lớp khác (chỉ học sinh)
+         * @description `visit` cần `visit_date` từ hôm nay (giờ Việt Nam) tới một năm sau. `from_class_id`, nếu có, phải là lớp đang học và khác `to_class_id`. Mỗi cặp (học sinh, lớp đích) chỉ có một yêu cầu đang chờ, gửi thêm nhận 409.
+         */
+        post: operations["createClassRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/class-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yêu cầu học ghép / chuyển lớp (giáo viên), mới nhất trước, tối đa 200 */
+        get: operations["listClassRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/class-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duyệt yêu cầu
+         * @description Duyệt `transfer` thì trong một transaction thêm học sinh vào lớp đích và bỏ khỏi lớp cũ. Duyệt `visit` thì học sinh thấy lớp đích đúng ngày `visit_date`; học ghép đã qua ngày thì chỉ từ chối được (422). Yêu cầu đã xử lý nhận 409.
+         */
+        post: operations["approveClassRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/class-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Từ chối yêu cầu, kèm lời nhắn */
+        post: operations["rejectClassRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -366,6 +1263,54 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Format: date-time */
             created_at: string;
+            theme: components["schemas"]["Theme"];
+            background: components["schemas"]["Background"];
+        };
+        /** @enum {string} */
+        Theme: "atlas" | "orbit" | "tide";
+        /**
+         * @description default = ảnh của chính giao diện đang chọn
+         * @enum {string}
+         */
+        Background: "default" | "atlas" | "orbit" | "tide" | "summit" | "whale" | "plain" | "dawn" | "mint" | "lavender";
+        Look: {
+            theme: components["schemas"]["Theme"];
+            background: components["schemas"]["Background"];
+        };
+        Progress: {
+            xp: number;
+            level: number;
+            /** @description XP đã có trong cấp hiện tại */
+            level_xp: number;
+            /** @description XP cần cho mỗi cấp */
+            level_size: number;
+            /** @description Số ngày học liên tiếp; hôm nay chưa học thì tính đến hôm qua */
+            streak: number;
+            studied_today: boolean;
+            /** @description Số từ từng thuộc */
+            word_count: number;
+            /** @description Số đề khác nhau đã nộp */
+            exam_count: number;
+            /** @description Tuần này, thứ Hai đến Chủ nhật */
+            week: {
+                /** Format: date */
+                date: string;
+                xp: number;
+            }[];
+            /** @description Nhiệm vụ hôm nay, xong khi value >= goal */
+            tasks: {
+                /** @enum {string} */
+                id: "words" | "exam" | "streak";
+                value: number;
+                goal: number;
+            }[];
+            /** @description Huy hiệu, đạt khi value >= goal */
+            badges: {
+                /** @enum {string} */
+                id: "first_exam" | "words_50" | "streak_7" | "exams_10";
+                value: number;
+                goal: number;
+            }[];
         };
         Tokens: {
             access_token: string;
@@ -394,7 +1339,21 @@ export interface components {
             refresh_token?: string;
         };
         /** @enum {string} */
-        Skill: "Grammar" | "Vocabulary" | "Reading" | "Listening" | "Writing";
+        Skill: "Grammar" | "Vocabulary" | "Reading" | "Listening" | "Writing" | "TOEIC";
+        /**
+         * @description members: chỉ người đã đăng nhập mới thấy và làm được
+         * @enum {string}
+         */
+        Visibility: "public" | "members";
+        /** @description Part TOEIC (1–7) của nhóm câu; null với đề thường */
+        Part: number | null;
+        SectionMedia: {
+            part: components["schemas"]["Part"];
+            image_urls: string[];
+            /** @description Mốc bắt đầu của nhóm câu trong audio_url của đề (chế độ Ôn luyện nghe lại) */
+            audio_start_ms: number | null;
+            audio_end_ms: number | null;
+        };
         /** @enum {string} */
         Level: "Cơ bản" | "Trung cấp" | "Nâng cao";
         /** @enum {string} */
@@ -402,6 +1361,14 @@ export interface components {
         ExamSummary: {
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description Giá bán (đồng), 0 = miễn phí
+             */
+            price_vnd: number;
+            sale_blurb: string;
+            /** @description Có file PDF để tải */
+            has_pdf: boolean;
             title: string;
             skill: components["schemas"]["Skill"];
             level: components["schemas"]["Level"];
@@ -410,6 +1377,9 @@ export interface components {
             published: boolean;
             /** @description Đề mẫu (dữ liệu mẫu, không phải đề thật) */
             is_sample: boolean;
+            visibility: components["schemas"]["Visibility"];
+            /** @description Audio nguyên bài (đề TOEIC, chế độ Thi thật). Trong danh sách đề, chỉ giáo viên thấy. */
+            audio_url: string | null;
             question_count: number;
             /** @description Số lượt đã nộp bài (số thật từ database) */
             attempt_count: number;
@@ -419,7 +1389,7 @@ export interface components {
         PublicExam: components["schemas"]["ExamSummary"] & {
             sections: components["schemas"]["PublicSection"][];
         };
-        PublicSection: {
+        PublicSection: components["schemas"]["SectionMedia"] & {
             /** Format: int64 */
             id: number;
             passage: string | null;
@@ -430,6 +1400,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             position: number;
+            /** @description Số câu in trong sách; không có thì bằng position */
+            number: number;
             prompt: string;
             options: components["schemas"]["PublicOption"][];
         };
@@ -439,19 +1411,24 @@ export interface components {
             content: string;
         };
         FullExam: components["schemas"]["ExamSummary"] & {
+            /** @description Link gốc trong kho riêng (không mở trực tiếp được) */
+            pdf_url: string | null;
             sections: components["schemas"]["FullSection"][];
         };
-        FullSection: {
+        FullSection: components["schemas"]["SectionMedia"] & {
             /** Format: int64 */
             id: number;
             passage: string | null;
             audio_url: string | null;
+            transcript: string;
             questions: components["schemas"]["FullQuestion"][];
         };
         FullQuestion: {
             /** Format: int64 */
             id: number;
             position: number;
+            /** @description Số câu in trong sách (null = đánh số theo position) */
+            number: number | null;
             prompt: string;
             explanation: string;
             options: components["schemas"]["FullOption"][];
@@ -468,16 +1445,34 @@ export interface components {
             level: components["schemas"]["Level"];
             minutes: number;
             cover?: components["schemas"]["Cover"];
+            visibility?: components["schemas"]["Visibility"];
+            audio_url?: string | null;
             /** @default true */
             published: boolean;
+            /**
+             * Format: int64
+             * @description 0 = miễn phí, còn lại từ 10000. Client cũ không gửi thì giữ nguyên giá, mô tả và PDF.
+             */
+            price_vnd: number;
+            sale_blurb?: string;
+            /** @description PDF tải lên qua /v1/uploads/presign với private = true */
+            pdf_url?: string | null;
             sections: components["schemas"]["SectionInput"][];
         };
         SectionInput: {
             passage?: string | null;
             audio_url?: string | null;
+            part?: components["schemas"]["Part"];
+            image_urls?: string[];
+            audio_start_ms?: number | null;
+            audio_end_ms?: number | null;
+            /** @description Chỉ hiện cho học viên sau khi nộp bài */
+            transcript?: string;
             questions: components["schemas"]["QuestionInput"][];
         };
         QuestionInput: {
+            /** @description Số câu in trong sách. Mọi câu của đề đều có hoặc không câu nào có; không trùng */
+            number?: number | null;
             prompt: string;
             explanation: string;
             options: components["schemas"]["OptionInput"][];
@@ -509,11 +1504,19 @@ export interface components {
             errors: components["schemas"]["ParseError"][];
             exam?: components["schemas"]["FullExam"];
         };
+        /** @enum {string} */
+        AttemptMode: "exam" | "practice";
+        StartAttempt: {
+            mode?: components["schemas"]["AttemptMode"];
+            parts?: number[];
+        };
         Attempt: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
             exam_id: number;
+            mode: components["schemas"]["AttemptMode"];
+            parts: number[] | null;
             /** Format: date-time */
             started_at: string;
             /** Format: date-time */
@@ -543,17 +1546,62 @@ export interface components {
             duration_seconds: number;
         };
         AttemptResult: components["schemas"]["AttemptSummary"] & {
+            /** @description Đề nay là đề bán và chưa mua: chỉ còn điểm */
+            locked: boolean;
+            /** @description Tên học viên khi giáo viên xem bài; null khi là bài của chính mình */
+            student_name: string | null;
+            /** @description Audio nguyên bài của đề (để nghe lại từng nhóm câu theo audio_start_ms) */
+            exam_audio_url: string | null;
+            mode: components["schemas"]["AttemptMode"];
+            parts: number[] | null;
+            /** @description Điểm theo từng Part TOEIC (rỗng với đề thường) */
+            part_scores: components["schemas"]["PartScore"][];
             sections: components["schemas"]["ReviewSection"][];
         };
-        ReviewSection: {
+        ExamAttempts: {
+            exam_title: string;
+            attempts: components["schemas"]["ExamAttempt"][];
+        };
+        ExamAttempt: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            student_id: number;
+            student_name: string;
+            student_email: string;
+            mode: components["schemas"]["AttemptMode"];
+            parts: number[] | null;
+            /**
+             * @description expired: hết giờ mà không nộp
+             * @enum {string}
+             */
+            status: "submitted" | "running" | "expired";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** @description null khi chưa nộp */
+            correct: number | null;
+            total: number | null;
+            duration_seconds: number | null;
+        };
+        PartScore: {
+            part: number;
+            correct: number;
+            total: number;
+        };
+        ReviewSection: components["schemas"]["SectionMedia"] & {
             passage: string | null;
             audio_url: string | null;
+            transcript: string;
             questions: components["schemas"]["ReviewQuestion"][];
         };
         ReviewQuestion: {
             /** Format: int64 */
             id: number;
             position: number;
+            /** @description Số câu in trong sách; không có thì bằng position */
+            number: number;
             prompt: string;
             explanation: string;
             /** Format: int64 */
@@ -581,6 +1629,397 @@ export interface components {
             part_of_speech: string;
             meaning: string;
             example: string;
+            /** @description Họ của từ */
+            family: string;
+        };
+        VocabWordInput: {
+            word: string;
+            meaning: string;
+            ipa?: string;
+            part_of_speech?: string;
+            family?: string;
+            example?: string;
+        };
+        DeckSummary: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            /** @description true = bộ từ theo chủ đề ở trang /tu-vung; false = kho của lớp */
+            public: boolean;
+            word_count: number;
+            class_count: number;
+        };
+        DeckInput: {
+            title: string;
+            words: components["schemas"]["VocabWordInput"][];
+        };
+        WordsInput: {
+            words: components["schemas"]["VocabWordInput"][];
+        };
+        Created: {
+            /** Format: int64 */
+            id: number;
+        };
+        WordCount: {
+            word_count: number;
+        };
+        ParseInput: {
+            text: string;
+        };
+        ParseResult: {
+            words: components["schemas"]["VocabWordInput"][];
+            errors: components["schemas"]["RowError"][];
+        };
+        RowError: {
+            row: number;
+            message: string;
+        };
+        ClassSummary: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int64 */
+            vocab_set_id: number;
+            vocab_set_title: string;
+            /** @description Số từ mặc định mỗi buổi kiểm tra */
+            batch_size: number;
+            /** @description Lớp đã kiểm tới từ số mấy (0 = chưa kiểm) */
+            progress: number;
+            word_count: number;
+            member_count: number;
+            /** @description Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh */
+            visit: boolean;
+            /** @description Lịch học hằng tuần, xếp theo thứ rồi theo giờ bắt đầu */
+            slots: components["schemas"]["ClassSlot"][];
+        };
+        ClassSlot: {
+            /** @description 1 = thứ Hai … 7 = Chủ nhật */
+            weekday: number;
+            /** @description HH:MM, giờ Việt Nam */
+            start: string;
+            /** @description HH:MM, sau `start` */
+            end: string;
+        };
+        ClassMember: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            email: string;
+        };
+        ClassSession: {
+            /** Format: int64 */
+            id: number;
+            from: number;
+            to: number;
+            /**
+             * @description normal = buổi thường (đẩy mốc), makeup = học bù
+             * @enum {string}
+             */
+            kind: "normal" | "makeup";
+            /** Format: date-time */
+            ended_at: string;
+        };
+        ClassDetail: components["schemas"]["ClassSummary"] & {
+            /** @description Mã để học sinh tự vào lớp, null = đang khoá */
+            join_code: string | null;
+            members: components["schemas"]["ClassMember"][];
+            sessions: components["schemas"]["ClassSession"][];
+        };
+        ClassRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        Student: components["schemas"]["ClassMember"] & {
+            /** Format: date-time */
+            created_at: string;
+            classes: components["schemas"]["ClassRef"][];
+        };
+        StudentPage: {
+            items: components["schemas"]["Student"][];
+            /** @description Tổng số học sinh khớp bộ lọc */
+            total: number;
+            page_size: number;
+        };
+        JoinCode: {
+            join_code: string;
+        };
+        ClassInvite: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            slots: components["schemas"]["ClassSlot"][];
+            /** @description Đã ở trong lớp */
+            member: boolean;
+        };
+        BulkMembersInput: {
+            user_ids?: number[];
+            emails?: string[];
+        };
+        BulkMembersResult: {
+            added: number;
+            /** @description Đã ở trong lớp từ trước */
+            already: number;
+            /** @description Email chưa có tài khoản học sinh */
+            not_found: string[];
+        };
+        Cart: {
+            exam_ids?: number[];
+            bundle_ids?: number[];
+            coupon?: string;
+        };
+        ShopExam: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            skill: components["schemas"]["Skill"];
+            level: components["schemas"]["Level"];
+            minutes: number;
+            cover: components["schemas"]["Cover"];
+            question_count: number;
+            has_pdf: boolean;
+            /** Format: int64 */
+            price_vnd: number;
+            sale_blurb: string;
+        };
+        ShopWindow: {
+            /** @description Đã cấu hình thanh toán */
+            enabled: boolean;
+            exams: components["schemas"]["ShopExam"][];
+        };
+        Purchase: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            skill: components["schemas"]["Skill"];
+            level: components["schemas"]["Level"];
+            minutes: number;
+            cover: components["schemas"]["Cover"];
+            question_count: number;
+            has_pdf: boolean;
+            has_audio: boolean;
+        };
+        OrderLine: {
+            /** @enum {string} */
+            kind: "exam" | "bundle";
+            /** Format: int64 */
+            id: number;
+            title: string;
+            /** Format: int64 */
+            price_vnd: number;
+        };
+        DroppedItem: {
+            /** @enum {string} */
+            kind: "exam" | "bundle";
+            /** Format: int64 */
+            id: number;
+            reason: string;
+        };
+        ExamRef: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+        };
+        Quote: {
+            lines: components["schemas"]["OrderLine"][];
+            dropped: components["schemas"]["DroppedItem"][];
+            /** Format: int64 */
+            subtotal_vnd: number;
+            /** Format: int64 */
+            discount_vnd: number;
+            /** Format: int64 */
+            total_vnd: number;
+        };
+        Payment: {
+            qr_url: string;
+            bank: string;
+            account: string;
+            account_name: string;
+            /** Format: int64 */
+            amount_vnd: number;
+            /** @description Nội dung chuyển khoản, phải giữ nguyên */
+            content: string;
+        };
+        /** @enum {string} */
+        OrderStatus: "pending" | "paid" | "refunded";
+        Order: {
+            code: string;
+            status: components["schemas"]["OrderStatus"];
+            expired: boolean;
+            /** Format: int64 */
+            subtotal_vnd: number;
+            /** Format: int64 */
+            discount_vnd: number;
+            /** Format: int64 */
+            total_vnd: number;
+            lines: components["schemas"]["OrderLine"][];
+            exams: components["schemas"]["ExamRef"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** @description Chỉ có khi đơn đang chờ tiền */
+            payment: components["schemas"]["Payment"] | null;
+        };
+        StaffOrder: components["schemas"]["Order"] & {
+            buyer_name: string;
+            buyer_email: string;
+            /** Format: date-time */
+            refunded_at: string | null;
+            confirmed_by: string | null;
+            note: string;
+        };
+        NoteInput: {
+            note: string;
+        };
+        ResolveInput: {
+            order_code?: string;
+            note: string;
+        };
+        /** @enum {string} */
+        BankTransactionStatus: "matched" | "review" | "resolved";
+        BankTransaction: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            amount_vnd: number;
+            content: string;
+            reference: string;
+            bank_time: string;
+            /** Format: date-time */
+            received_at: string;
+            status: components["schemas"]["BankTransactionStatus"];
+            /** @enum {string} */
+            reason: "" | "no_order" | "amount" | "order_closed" | "already_owned" | "exam_deleted";
+            order_code: string | null;
+            resolved_by: string | null;
+            note: string;
+        };
+        /** @enum {string} */
+        ShowcaseKind: "program" | "teacher" | "student";
+        ShowcaseFields: {
+            name: string;
+            /** @description program: mô tả; teacher: vai trò; student: trường / nghề nghiệp */
+            subtitle?: string;
+            /** @description Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh */
+            image_url?: string;
+            /** @description program: điểm nổi bật */
+            note?: string;
+            achievement?: string;
+            certificate?: string;
+            education?: string;
+            experience?: string;
+            score?: string;
+            /** @description Kỳ thi của điểm số, ví dụ TOEIC */
+            exam?: string;
+        };
+        ShowcaseCreate: components["schemas"]["ShowcaseFields"] & {
+            kind: components["schemas"]["ShowcaseKind"];
+        };
+        ShowcaseItem: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["ShowcaseKind"];
+            name: string;
+            /** @description program: mô tả; teacher: vai trò; student: trường / nghề nghiệp */
+            subtitle: string;
+            /** @description Ảnh tải lên qua /v1/uploads/presign, rỗng = không có ảnh */
+            image_url: string;
+            /** @description program: điểm nổi bật */
+            note: string;
+            achievement: string;
+            certificate: string;
+            education: string;
+            experience: string;
+            score: string;
+            /** @description Kỳ thi của điểm số, ví dụ TOEIC */
+            exam: string;
+        };
+        ShowcaseOrder: {
+            kind: components["schemas"]["ShowcaseKind"];
+            ids: number[];
+        };
+        ClassInput: {
+            name: string;
+            /** Format: int64 */
+            vocab_set_id: number;
+            /** @description 0 hoặc bỏ trống = 20 */
+            batch_size?: number;
+            /** @description Lịch học. Các khung giờ của cùng một lớp không được trùng nhau. */
+            slots?: components["schemas"]["ClassSlot"][];
+        };
+        ClassUpdate: {
+            name: string;
+            /** Format: int64 */
+            vocab_set_id: number;
+            batch_size: number;
+            progress: number;
+            /** @description Thay toàn bộ lịch học. Bỏ trường này thì giữ nguyên lịch, mảng rỗng thì xoá lịch. */
+            slots?: components["schemas"]["ClassSlot"][];
+        };
+        SessionInput: {
+            from: number;
+            to: number;
+            /** @enum {string} */
+            kind: "normal" | "makeup";
+        };
+        ClassView: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            batch_size: number;
+            progress: number;
+            words: components["schemas"]["VocabWord"][];
+        };
+        ClassDirectoryEntry: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        ClassRequest: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            user_id: number;
+            user_name: string;
+            /** Format: int64 */
+            from_class_id: number | null;
+            /** @description Rỗng khi không có lớp cũ */
+            from_class_name: string;
+            /** Format: int64 */
+            to_class_id: number;
+            to_class_name: string;
+            /** @enum {string} */
+            kind: "visit" | "transfer";
+            /**
+             * Format: date
+             * @description YYYY-MM-DD, chỉ có với visit
+             */
+            visit_date: string | null;
+            message: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected";
+            reply: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+        };
+        ClassRequestInput: {
+            /** Format: int64 */
+            to_class_id: number;
+            /** Format: int64 */
+            from_class_id?: number | null;
+            /** @enum {string} */
+            kind: "visit" | "transfer";
+            /** Format: date */
+            visit_date?: string | null;
+            message?: string;
+        };
+        ClassRequestReply: {
+            reply: string;
         };
         KnownWords: {
             word_ids: number[];
@@ -604,7 +2043,9 @@ export interface components {
         };
         PresignRequest: {
             /** @enum {string} */
-            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp";
+            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip";
+            /** @description File của đề bán: lưu ở kho riêng, chỉ mở được bằng link có hạn */
+            private?: boolean;
         };
         PresignResponse: {
             upload_url: string;
@@ -612,6 +2053,141 @@ export interface components {
             key: string;
             /** Format: date-time */
             expires_at: string;
+        };
+        ImportFile: {
+            /** @description Đường dẫn trong thư mục đã chọn */
+            path: string;
+            /** @description Khóa S3 (uploads/...); rỗng với file không tải lên */
+            key: string;
+            /** Format: int64 */
+            size: number;
+            /** @description Do worker điền */
+            sha256?: string;
+            /** @description Do worker điền: doc (PDF/ảnh) hoặc audio */
+            kind?: string;
+            /** @description Do worker điền (0 = dùng chung cả sách) */
+            test_no?: number;
+            /** @description Do worker điền (chỉ file doc): bản đồ trang do AI đọc */
+            pages?: {
+                /** @description Vị trí trang trong file (trang quét ngang được tách đôi) */
+                index?: number;
+                /** @enum {string} */
+                role?: "skip" | "divider" | "questions" | "transcript" | "solution" | "answer_key";
+                /** @description Test của trang (null = không thuộc Test nào) */
+                test_no?: number | null;
+                /** @description Các Test có bảng đáp án trên trang */
+                tests?: number[];
+                /** @enum {integer} */
+                rotation?: 0 | 90 | 180 | 270;
+            }[];
+        };
+        ImportCreate: {
+            title: string;
+            kind?: components["schemas"]["ImportKind"];
+            /** @default false */
+            auto_ai: boolean;
+            files: {
+                path: string;
+                key: string;
+                /** Format: int64 */
+                size: number;
+            }[];
+        };
+        /**
+         * @description book: cả sách, đủ 200 câu mỗi Test; reading / listening: file lẻ, chỉ lấy câu 101–200 / 1–100; custom: đề cô tự soạn (PDF/ảnh), số câu tuỳ ý
+         * @default book
+         * @enum {string}
+         */
+        ImportKind: "book" | "reading" | "listening" | "custom";
+        /** @enum {string} */
+        ImportStatus: "queued" | "running" | "ready" | "failed";
+        /** @enum {string} */
+        ImportDraftStatus: "queued" | "running" | "ready" | "failed" | "ai_queued" | "ai_running" | "published";
+        ImportBook: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            kind: components["schemas"]["ImportKind"];
+            status: components["schemas"]["ImportStatus"];
+            auto_ai: boolean;
+            files: components["schemas"]["ImportFile"][];
+            /** @description Đường dẫn file không phân loại được */
+            unrecognized: string[];
+            error: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Chỉ có ở GET /v1/imports/{id} */
+            drafts?: components["schemas"]["ImportDraftSummary"][];
+        };
+        ImportList: {
+            /** @description false khi chưa có OPENAI_API_KEY: ẩn mọi nút AI */
+            ai_enabled: boolean;
+            books: components["schemas"]["ImportBook"][];
+        };
+        ImportDraftSummary: {
+            /** Format: int64 */
+            id: number;
+            test_no: number;
+            status: components["schemas"]["ImportDraftStatus"];
+            /** @description 0–100 */
+            progress: number;
+            /** @description Số chỗ cần giáo viên xem */
+            flag_count: number;
+            error: string | null;
+            /** Format: int64 */
+            exam_id: number | null;
+        };
+        ImportFlag: {
+            /** @description Ví dụ sections[3].questions[1] */
+            path: string;
+            /** @enum {string} */
+            kind: "low_conf" | "answer_mismatch" | "answer_missing" | "missing_question" | "option_count" | "missing_photo" | "missing_audio_mark" | "missing_file";
+            message: string;
+        };
+        ImportNote: {
+            path: string;
+            text: string;
+        };
+        ImportSource: {
+            section: number;
+            question: number | null;
+            /** @description Chỉ số trong image_urls của nhóm câu (ảnh/bài đọc) */
+            image?: number | null;
+            /** @enum {string} */
+            kind: "photo" | "passage" | "question";
+            /** @description Số câu in trên đề (chỉ với kind = question) */
+            number?: number;
+            /** @description Ảnh trang JPEG 200 dpi trên S3 */
+            page_key: string;
+            box: number[];
+        };
+        ImportDraftContent: {
+            exam: components["schemas"]["ExamInput"];
+            sources: components["schemas"]["ImportSource"][];
+            /** @description S3 key của mọi ảnh trang đề, theo thứ tự (để cắt ảnh còn thiếu) */
+            pages?: string[];
+        };
+        ImportDraft: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            book_id: number;
+            /** @description page_base_url + sources[].page_key = URL ảnh trang gốc */
+            page_base_url: string;
+            /** @description false: ẩn các nút AI */
+            ai_enabled: boolean;
+            test_no: number;
+            status: components["schemas"]["ImportDraftStatus"];
+            draft: components["schemas"]["ImportDraftContent"] | null;
+            flags: components["schemas"]["ImportFlag"][];
+            notes: components["schemas"]["ImportNote"][];
+            error: string | null;
+            /** Format: int64 */
+            exam_id: number | null;
+        };
+        ImportDraftSave: {
+            draft: components["schemas"]["ImportDraftContent"];
+            flags: components["schemas"]["ImportFlag"][];
         };
     };
     responses: {
@@ -660,7 +2236,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Quá nhiều yêu cầu từ một IP (`too_many_requests`) */
+        /** @description Quá nhiều yêu cầu từ một IP, hoặc quá nhiều lần thử một tài khoản / mã lớp (`too_many_requests`) */
         TooManyRequests: {
             headers: {
                 [name: string]: unknown;
@@ -680,6 +2256,7 @@ export interface components {
         };
     };
     parameters: {
+        OrderCode: string;
         ID: number;
         /** @description Gửi `mobile` để nhận token trong body thay vì cookie. */
         XClient: "mobile";
@@ -846,6 +2423,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    putLook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Look"];
+            };
+        };
+        responses: {
+            /** @description Tài khoản sau khi lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -1080,6 +2705,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getExamFull: {
@@ -1107,7 +2733,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    startAttempt: {
+    listExamAttempts: {
         parameters: {
             query?: never;
             header?: never;
@@ -1117,6 +2743,35 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamAttempts"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartAttempt"];
+            };
+        };
         responses: {
             /** @description Lượt làm bài mới */
             201: {
@@ -1129,6 +2784,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getAttemptResult: {
@@ -1234,6 +2890,138 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listShowcase: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["ShowcaseKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseItem"][];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createShowcaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    orderShowcase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseOrder"];
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    updateShowcaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowcaseFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteShowcaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     presignUpload: {
         parameters: {
             query?: never;
@@ -1258,6 +3046,1363 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getShop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopWindow"];
+                };
+            };
+        };
+    };
+    quoteCart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cart"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cart"];
+            };
+        };
+        responses: {
+            /** @description Đơn hàng */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Chưa cấu hình thanh toán (`payment_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMyOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    listMyPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Purchase"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    sepayWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã nhận */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                    };
+                };
+            };
+            /** @description Dữ liệu giao dịch không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description Body quá 64 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAllOrders: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["OrderStatus"];
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    confirmOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    refundOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["OrderCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listBankTransactions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["BankTransactionStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransaction"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    resolveBankTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Đã xử lý */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Đã xếp hàng cho ocr-worker */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Chưa cấu hình AI (OPENAI_API_KEY); worker cần AI để đọc sách */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xóa */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    publishCleanDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Id các bản nháp đã đăng */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        published: number[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDraftSave"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    retryImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    aiImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "fix" | "translate";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    recropImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source_index: number;
+                    /** @description [x, y, w, h] theo pixel của ảnh trang */
+                    box: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDraft"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    publishImportDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đề đã tạo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExam"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listDecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckInput"];
+            };
+        };
+        responses: {
+            /** @description Đã tạo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    parseDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    appendDeckWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordsInput"];
+            };
+        };
+        responses: {
+            /** @description Số từ của kho sau khi nhập */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordCount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listStudents: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo tên hoặc email */
+                q?: string;
+                /** @description Mã số lớp, hoặc `none` = chưa có lớp nào */
+                class?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassInput"];
+            };
+        };
+        responses: {
+            /** @description Đã tạo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    renewJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCode"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    closeJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã khoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addClassMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkMembersInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkMembersResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    addClassMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                uid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã thêm */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    removeClassMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                uid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã bỏ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    endClassSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionInput"];
+            };
+        };
+        responses: {
+            /** @description Lớp sau khi ghi buổi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listMyClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    viewClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassInvite"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    joinClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassInvite"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    classDirectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassDirectoryEntry"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    listMyClassRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createClassRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Yêu cầu vừa gửi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listClassRequests: {
+        parameters: {
+            query?: {
+                /** @description `decided` = đã duyệt hoặc đã từ chối */
+                status?: "pending" | "approved" | "rejected" | "decided";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    approveClassRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRequestReply"];
+            };
+        };
+        responses: {
+            /** @description Yêu cầu sau khi duyệt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    rejectClassRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRequestReply"];
+            };
+        };
+        responses: {
+            /** @description Yêu cầu sau khi từ chối */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };

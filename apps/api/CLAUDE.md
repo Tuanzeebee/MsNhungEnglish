@@ -28,7 +28,7 @@ Follow the `api-endpoint` skill. In short: migration → query in `db/queries` �
 - Use `db-migration` skill. Create files with `goose -dir db/migrations create <name> sql` (or copy the numbering by hand: `00002_add_x.sql`). Each file needs both `-- +goose Up` and `-- +goose Down`. Never edit a committed migration; add a new one.
 - Queries use sqlc annotations (`-- name: GetExam :one`). Nullable columns become pointers (`emit_pointers_for_null_types`). `timestamptz` maps to `time.Time`.
 - Multi-statement writes go through `store.New(tx)` inside `pgx.BeginFunc`.
-- Seed (`make seed` → `api seed`) is idempotent: it upserts the teacher from `SEED_TEACHER_*` (fails without a password) and adds sample exams/vocab sets only if missing (`is_sample = true`).
+- Seed (`make seed` → `api seed`) is idempotent: it upserts the teacher from `SEED_TEACHER_*` (fails without a password), upserts sample students with the same password (never in production), and adds sample exams/vocab sets only if missing (`is_sample = true`).
 
 ## Errors and HTTP status
 Every error body is `{"error":{"code":"<snake_case>","message":"<Vietnamese, user-facing>","details":{...}}}`: use `httpx.Error`, `httpx.ValidationError` (422 + details) and `httpx.Internal` (logs, returns a generic 500). Decode bodies with `httpx.Decode` (1 MiB cap, unknown fields → 400) and path ids with `httpx.IDParam`.
@@ -42,7 +42,7 @@ Every error body is `{"error":{"code":"<snake_case>","message":"<Vietnamese, use
 | 422 | `validation_failed` | semantic validation; `details` maps field → message |
 | 409 | `exam_changed` | submit references questions that no longer exist (exam edited mid-attempt) |
 | 422 | `time_expired` | submit after deadline + grace period |
-| 429 | `too_many_requests` | per-IP rate limit on login/register/leads (`clientIP` in `internal/app`) |
+| 429 | `too_many_requests` | per-IP rate limit on login/register/leads (`clientIP` in `internal/app`), per account on login, per user on class codes |
 | 500 | `internal` | anything else; the real error is only logged |
 Services return sentinel errors (`exam.ErrNotFound`, …); handlers map them to statuses. Never leak SQL errors to clients.
 

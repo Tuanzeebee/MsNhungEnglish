@@ -15,7 +15,8 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // List handles GET /v1/exams (published exams; staff also get unpublished ones).
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	list, err := h.svc.List(r.Context(), principal.From(r.Context()).IsStaff())
+	caller := principal.From(r.Context())
+	list, err := h.svc.List(r.Context(), caller.IsStaff(), caller.UserID != 0)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
@@ -29,7 +30,12 @@ func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !full.Published && !principal.From(r.Context()).IsStaff() {
+	allowed, err := h.svc.CanView(r.Context(), full.Summary, principal.From(r.Context()))
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if !allowed {
 		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy đề thi.")
 		return
 	}
@@ -51,7 +57,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	uid := principal.From(r.Context()).UserID
 	id, err := h.svc.Create(r.Context(), in, &uid, false)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	h.respondFull(w, r, http.StatusCreated, id)
@@ -139,7 +145,7 @@ func (h *Handler) Import(w http.ResponseWriter, r *http.Request) {
 	uid := principal.From(r.Context()).UserID
 	id, err := h.svc.Create(r.Context(), in, &uid, false)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	full, err := h.svc.Get(r.Context(), id)
@@ -184,6 +190,15 @@ func (h *Handler) respondFull(w http.ResponseWriter, r *http.Request, status int
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, ErrNotFound) {
 		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy đề thi.")
+		return
+	}
+	if errors.Is(err, ErrSold) {
+		httpx.Error(w, http.StatusConflict, "conflict", "Đề đã có người mua nên không xóa được. Bạn có thể ngừng bán.")
+		return
+	}
+	var invalid InvalidError
+	if errors.As(err, &invalid) {
+		httpx.ValidationError(w, invalid)
 		return
 	}
 	httpx.Internal(w, r, err)

@@ -1,6 +1,10 @@
 package attempt
 
-import "testing"
+import (
+	"testing"
+
+	"msnhung/api/internal/exam"
+)
 
 func TestGrade(t *testing.T) {
 	key := []GradeQuestion{
@@ -37,5 +41,19 @@ func TestGrade(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestKeyOfFiltersParts(t *testing.T) {
+	p1, p5 := int16(1), int16(5)
+	full := exam.FullExam{Sections: []exam.FullSection{
+		{Media: exam.Media{Part: &p1}, Questions: []exam.FullQuestion{{ID: 1, Options: []exam.FullOption{{ID: 10, IsCorrect: true}}}}},
+		{Media: exam.Media{Part: &p5}, Questions: []exam.FullQuestion{{ID: 2, Options: []exam.FullOption{{ID: 20, IsCorrect: true}}}}},
+	}}
+	if got := keyOf(full, []int16{5}); len(got) != 1 || got[0].ID != 2 {
+		t.Fatalf("keyOf(parts=[5]) = %+v, want only question 2", got)
+	}
+	if got := keyOf(full, nil); len(got) != 2 {
+		t.Fatalf("keyOf(nil) = %+v, want both questions", got)
 	}
 }

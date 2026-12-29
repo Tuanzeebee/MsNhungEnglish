@@ -17,6 +17,8 @@ import (
 type Handler struct {
 	svc          *Service
 	cookieSecure bool
+	// LoginLimited, if set, answers 429 and returns true when this account had too many sign-in tries.
+	LoginLimited func(w http.ResponseWriter, r *http.Request, email string) bool
 }
 
 func NewHandler(svc *Service, cookieSecure bool) *Handler {
@@ -77,6 +79,9 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
 	if !httpx.Decode(w, r, &req) {
+		return
+	}
+	if h.LoginLimited != nil && h.LoginLimited(w, r, user.NormalizeEmail(req.Email)) {
 		return
 	}
 	u, t, err := h.svc.Login(r.Context(), req.Email, req.Password)

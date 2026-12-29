@@ -31,7 +31,7 @@ dev: .env ## Start the full dev stack (postgres, s3, mailpit, api, web) and run 
 	@echo "  Web      http://localhost:$${WEB_PORT:-3000}"
 	@echo "  API      http://localhost:$${API_PORT:-8080}/healthz"
 	@echo "  Mailpit  http://localhost:8025"
-	@echo "  S3 (SeaweedFS) http://localhost:9000  · UI http://localhost:9333"
+	@echo "  S3 (SeaweedFS) http://localhost:9000  · UI http://localhost:9334"
 
 down: ## Stop the dev stack (keeps data)
 	$(COMPOSE) down
@@ -51,7 +51,7 @@ migrate-down: ## Roll back the latest migration
 migrate-status: ## Show migration status
 	$(API_EXEC) go run ./cmd/api migrate status
 
-seed: ## Load sample data + teacher account (needs SEED_TEACHER_PASSWORD in .env)
+seed: ## Load sample data + teacher and sample student accounts (needs SEED_TEACHER_PASSWORD in .env)
 	$(API_EXEC) go run ./cmd/api seed
 
 reset-db: ## DROP all data, re-migrate and re-seed (asks for confirmation)
@@ -68,14 +68,28 @@ api-client: ## Generate the TS API client from docs/openapi.yaml
 	pnpm --filter @msnhung/api-client generate
 
 # ---------- Quality ----------
-.PHONY: test test-api test-web test-mobile lint fmt hooks-test mobile
-test: test-api test-web test-mobile hooks-test ## Run all tests
+.PHONY: test test-api test-worker worker-accuracy test-web test-mobile lint fmt hooks-test mobile
+test: test-api test-worker test-web test-mobile hooks-test ## Run all tests
 
 test-api: ## Go tests (integration tests need the dev postgres: make dev)
 	cd $(API_DIR) && go test ./...
 
-test-web: ## Web typecheck
+test-worker: ## OCR worker tests (queue tests use the msnhung_test schema that test-api migrates)
+	$(COMPOSE) run --rm --no-deps ocr-worker pytest -q
+
+worker-accuracy: ## OCR accuracy on a local ETS folder: make worker-accuracy d="D:/path/Đề ETS 2023" [t="3 10"]
+	@[ -n "$(d)" ] || (echo 'Usage: make worker-accuracy d="<thư mục sách>" [t="3 10"]'; exit 1)
+	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -v "$(d):/book:ro" ocr-worker python -m scripts.accuracy /book $(t)
+
+test-web: ## Web typecheck + self-checks of pure helpers
 	pnpm --filter web typecheck
+	node --no-warnings "apps/web/app/quan-tri/nhap-de/ban-nhap/[id]/review.check.ts"
+	node --no-warnings "apps/web/app/lam-bai/[id]/runner.check.ts"
+	node --no-warnings "apps/web/app/quan-tri/admin.check.ts"
+	node --no-warnings "apps/web/lib/ranges.check.ts"
+	node --no-warnings "apps/web/app/quan-tri/lop/[id]/kiem-tra/deck.check.ts"
+	node --no-warnings "apps/web/lib/schedule.check.ts"
+	node --no-warnings "apps/web/lib/cart.check.ts"
 
 test-mobile: ## Mobile typecheck
 	pnpm --filter mobile typecheck
@@ -95,14 +109,17 @@ hooks-test: ## Test the Claude Code hook scripts
 	node .claude/hooks/test/run.mjs
 
 # ---------- Build ----------
-.PHONY: build build-api build-web
-build: build-api build-web ## Build production Docker images
+.PHONY: build build-api build-web build-worker
+build: build-api build-web build-worker ## Build production Docker images
 
 build-api:
 	docker build -f infra/docker/api.Dockerfile -t msnhung-api:local .
 
 build-web:
 	docker build -f infra/docker/web.Dockerfile -t msnhung-web:local .
+
+build-worker:
+	docker build -f infra/docker/ocr-worker.Dockerfile -t msnhung-ocr-worker:local .
 
 # ---------- Content ----------
 .PHONY: import-exam

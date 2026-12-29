@@ -4,10 +4,42 @@
 
 @theme {
   --font-sans: var(--font-nunito), Arial, Helvetica, sans-serif;
+  --font-display: var(--font-baloo), var(--font-nunito), Arial, sans-serif;
+}
+
+/* ---- Themes: Atlas is the default; data-theme on <html> or on a wrapper switches (colors in tokens.css) ---- */
+:root {
+  --logo-name: #154e40;
+  --logo-sub: #187557;
+}
+[data-theme] {
+  font-family: var(--font-sans);
+  color: var(--color-brand-ink);
+}
+[data-theme='orbit'] {
+  --font-display: var(--font-nunito), Arial, sans-serif;
+  color-scheme: dark;
+}
+[data-theme='tide'] {
+  --font-sans: var(--font-manrope), Arial, sans-serif;
+  --font-display: var(--font-manrope), Arial, sans-serif;
+}
+[data-theme='orbit'],
+.logo-light {
+  --logo-name: #fff;
+  --logo-sub: #fff;
+  --logo-n1: #3fae82;
+  --logo-n2: #52c496;
+  --logo-n3: #86e3b8;
 }
 
 /* Tailwind v3 defaults that legacy-html relies on (Tailwind v4 changed them). */
 @layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
   *,
   ::after,
   ::before,
@@ -48,7 +80,8 @@ body {
   right: -26px;
   width: 26px;
   height: 26px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E4D8C' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M12 2l2.2 6.6L21 10l-5.4 4 1.8 7L12 17.2 6.6 21l1.8-7L3 10l6.8-1.4z'/%3E%3C/svg%3E")
+  background: var(--color-brand);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E4D8C' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M12 2l2.2 6.6L21 10l-5.4 4 1.8 7L12 17.2 6.6 21l1.8-7L3 10l6.8-1.4z'/%3E%3C/svg%3E")
     no-repeat center / contain;
   transform: rotate(18deg);
 }
@@ -65,7 +98,8 @@ body {
   right: 0;
   bottom: -8px;
   height: 8px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 30 0, 70 0, 99 4' stroke='%230E4D8C' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
+  background: var(--color-brand);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 30 0, 70 0, 99 4' stroke='%230E4D8C' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
     no-repeat center / 100% 100%;
 }
 
@@ -89,6 +123,18 @@ body {
 }
 .flip-back {
   transform: rotateY(180deg);
+}
+
+/* Loading boxes wait a moment: a quick answer replaces them before they were ever seen. */
+.animate-pulse {
+  animation:
+    skeleton-in 0.25s 0.2s both,
+    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 0.45s infinite;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

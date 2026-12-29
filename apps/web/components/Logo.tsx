@@ -1,37 +1,19 @@
-export function Logo({ light = false }: { light?: boolean }) {
+// The logo file is brand-logos/01-n-dan-loi.svg. The N and the star keep their colors everywhere;
+// the name turns white on dark backgrounds (`light`, and the Orbit theme: see globals.css).
+export function Logo({
+  light = false,
+  className = 'h-11',
+}: {
+  light?: boolean;
+  className?: string;
+}) {
   return (
-    <span className="flex items-center gap-2 select-none">
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <rect
-          x="1"
-          y="1"
-          width="38"
-          height="38"
-          rx="11"
-          className={light ? 'fill-white/12' : 'fill-brand'}
-        />
-        <path
-          d="M12 28V12l14 16V12"
-          fill="none"
-          stroke="#fff"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="31" cy="30" r="3" className="fill-brand-accent" />
-      </svg>
-      <span className="leading-none">
-        <span
-          className={`block text-[17px] font-extrabold tracking-tight ${light ? 'text-white' : 'text-brand'}`}
-        >
-          Ms.Nhung
-        </span>
-        <span
-          className={`block text-[10px] font-bold tracking-[0.28em] ${light ? 'text-white' : 'text-brand-ink'}`}
-        >
-          ENGLISH
-        </span>
-      </span>
-    </span>
+    <svg
+      viewBox="20 14 860 226"
+      className={`w-auto select-none ${className} ${light ? 'logo-light' : ''}`}
+      aria-hidden="true"
+    >
+      <use href="/logo.svg#logo" />
+    </svg>
   );
 }

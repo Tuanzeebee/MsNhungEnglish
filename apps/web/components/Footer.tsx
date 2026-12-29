@@ -12,7 +12,7 @@ function Column({ title, items }: { title: string; items: [string, string][] }) 
       <ul className="space-y-3 text-[13px] font-semibold">
         {items.map(([label, href]) => (
           <li key={label}>
-            <Link href={href} className="hover:text-brand-accent">
+            <Link href={href} className="hover:text-sun">
               {label}
             </Link>
           </li>
@@ -62,7 +62,7 @@ async function Year() {
 
 export function Footer() {
   return (
-    <footer className="bg-brand-ink text-white">
+    <footer className="bg-solid text-white">
       <div className="mx-auto max-w-site px-4 pt-12 pb-10">
         <Link href="/" className="inline-block mb-8" aria-label={SITE.brand}>
           <Logo light />
@@ -103,10 +103,10 @@ export function Footer() {
           <Column
             title="Khóa học"
             items={[
-              ['Tiếng Anh giao tiếp', '/#khoa-hoc'],
-              ['Luyện thi TOEIC', '/#khoa-hoc'],
-              ['Luyện thi IELTS', '/#khoa-hoc'],
-              ['Tiếng Anh thiếu nhi', '/#khoa-hoc'],
+              ['Tiếng Anh giao tiếp', '/gioi-thieu#khoa-hoc'],
+              ['Luyện thi TOEIC', '/gioi-thieu#khoa-hoc'],
+              ['Luyện thi IELTS', '/gioi-thieu#khoa-hoc'],
+              ['Tiếng Anh thiếu nhi', '/gioi-thieu#khoa-hoc'],
             ]}
           />
           <Column
@@ -114,6 +114,7 @@ export function Footer() {
             items={[
               ['Phòng thi thử', '/phong-thi'],
               ['Học từ vựng', '/tu-vung'],
+              ['Cài app lên điện thoại', '/cai-app'],
               ['Góc kiến thức', '#'],
               ['Quy định & hướng dẫn', '#'],
             ]}
@@ -135,7 +136,7 @@ export function Footer() {
             </div>
           </div>
           <div className="text-[13px] font-semibold text-white/70 flex flex-wrap gap-x-3 gap-y-2 md:justify-end h-fit">
-            <Link href="/#gioi-thieu" className="hover:text-white">
+            <Link href="/gioi-thieu#gioi-thieu" className="hover:text-white">
               Về chúng tôi
             </Link>
             {POLICY_LINKS.map((l) => (
