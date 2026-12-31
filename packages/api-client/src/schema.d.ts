@@ -889,7 +889,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Sửa, xoá, thêm từ của kho trong một lần lưu
+         * @description Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác).
+         */
+        put: operations["saveDeckWords"];
         /** Nhập thêm từ vào cuối kho */
         post: operations["appendDeckWords"];
         delete?: never;
@@ -907,7 +911,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** Một kho từ của lớp kèm toàn bộ từ, theo thứ tự (404 với bộ từ công khai) */
+        get: operations["getDeck"];
         put?: never;
         post?: never;
         /** Xoá kho từ (409 khi còn lớp dùng) */
@@ -1648,6 +1653,25 @@ export interface components {
             public: boolean;
             word_count: number;
             class_count: number;
+        };
+        DeckDetail: components["schemas"]["DeckSummary"] & {
+            words: components["schemas"]["VocabWord"][];
+        };
+        /** @description Thay toàn bộ nội dung của từ; ô không gửi thì thành trống */
+        VocabWordUpdate: {
+            /** Format: int64 */
+            id: number;
+            word: string;
+            meaning: string;
+            ipa?: string;
+            part_of_speech?: string;
+            family?: string;
+            example?: string;
+        };
+        WordChanges: {
+            update?: components["schemas"]["VocabWordUpdate"][];
+            delete?: number[];
+            add?: components["schemas"]["VocabWordInput"][];
         };
         DeckInput: {
             title: string;
@@ -3774,6 +3798,38 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    saveDeckWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordChanges"];
+            };
+        };
+        responses: {
+            /** @description Kho sau khi lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     appendDeckWords: {
         parameters: {
             query?: never;
@@ -3803,6 +3859,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     deleteDeck: {

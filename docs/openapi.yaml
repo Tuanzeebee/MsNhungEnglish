@@ -1084,6 +1084,30 @@ paths:
 
   /v1/manage/vocab-sets/{id}/words:
     parameters: [{ $ref: '#/components/parameters/ID' }]
+    put:
+      tags: [vocab]
+      operationId: saveDeckWords
+      summary: Sửa, xoá, thêm từ của kho trong một lần lưu
+      description: >-
+        Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi
+        theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WordChanges' }
+      responses:
+        '200':
+          description: Kho sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
       tags: [vocab]
       operationId: appendDeckWords
@@ -1107,6 +1131,19 @@ paths:
 
   /v1/manage/vocab-sets/{id}:
     parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [vocab]
+      operationId: getDeck
+      summary: Một kho từ của lớp kèm toàn bộ từ, theo thứ tự (404 với bộ từ công khai)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [vocab]
       operationId: deleteDeck
@@ -2225,6 +2262,44 @@ components:
           }
         word_count: { type: integer }
         class_count: { type: integer }
+    DeckDetail:
+      allOf:
+        - $ref: '#/components/schemas/DeckSummary'
+        - type: object
+          required: [words]
+          properties:
+            words:
+              type: array
+              items: { $ref: '#/components/schemas/VocabWord' }
+    VocabWordUpdate:
+      type: object
+      required: [id, word, meaning]
+      additionalProperties: false
+      description: Thay toàn bộ nội dung của từ; ô không gửi thì thành trống
+      properties:
+        id: { type: integer, format: int64 }
+        word: { type: string, maxLength: 500 }
+        meaning: { type: string, maxLength: 500 }
+        ipa: { type: string, maxLength: 500 }
+        part_of_speech: { type: string, maxLength: 500 }
+        family: { type: string, maxLength: 500 }
+        example: { type: string, maxLength: 500 }
+    WordChanges:
+      type: object
+      additionalProperties: false
+      properties:
+        update:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/VocabWordUpdate' }
+        delete:
+          type: array
+          maxItems: 5000
+          items: { type: integer, format: int64 }
+        add:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/VocabWordInput' }
     DeckInput:
       type: object
       required: [title, words]

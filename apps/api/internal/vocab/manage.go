@@ -157,6 +157,11 @@ func checkWords(in []WordInput) ([]Word, map[string]string) {
 	if len(in) > MaxRows {
 		return nil, map[string]string{"words": fmt.Sprintf("Quá %d từ.", MaxRows)}
 	}
+	return validWords(in)
+}
+
+// validWords converts words and checks the text of each; details is nil when they are fine.
+func validWords(in []WordInput) ([]Word, map[string]string) {
 	words := make([]Word, len(in))
 	for i, w := range in {
 		words[i] = w.toWord()
