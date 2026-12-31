@@ -1,6 +1,6 @@
 # Thiết kế: Bảng nhập / sửa kho từ và AI đọc PDF, Word
 
-Ngày: 2026-12-31 · Trạng thái: chờ duyệt bản viết · Chỉ làm web (trang quản trị)
+Ngày: 2026-12-31 · Trạng thái: đã duyệt · Chỉ làm web (trang quản trị)
 
 Thay thế hai điểm của `2026-12-20-class-vocab-design.md`: ô dán bảng (mục 7) và "không sửa từng từ trên web" (mục 12).
 
