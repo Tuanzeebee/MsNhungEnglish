@@ -327,7 +327,8 @@ const oneClass = (id, name, s, progressTo = 8) => ({
     word_count: v.words.length,
     progress: i ? 0 : Math.min(progressTo, v.words.length),
   })),
-  current_set_id: 1,
+  // The first class has finished its first topic.
+  current_set_id: progressTo < vocab[0].words.length ? 1 : 2,
   member_count: 3,
   visit: false,
   slots: s,
