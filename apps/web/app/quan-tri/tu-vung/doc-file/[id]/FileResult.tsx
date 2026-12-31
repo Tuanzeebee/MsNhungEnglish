@@ -11,7 +11,8 @@ import { importStatus, isReading } from '../../table-file';
 import { useUnsaved } from '../../useUnsaved';
 import { WordGrid } from '../../WordGrid';
 
-const NOTE = 'Ô tô cam có chữ AI là do AI viết, không có trong file. Cô đọc lại trước khi lưu.';
+const NOTE =
+  'Ô tô cam có chữ AI là do AI viết, không có trong file. Các ô khác AI chép từ file, đôi khi vẫn sai phiên âm. Cô đọc lại cả bảng trước khi lưu.';
 const OFFLINE = 'Không kết nối được máy chủ, vui lòng thử lại.';
 const LIST = '/quan-tri/tu-vung';
 const NONE: Row[] = [];
