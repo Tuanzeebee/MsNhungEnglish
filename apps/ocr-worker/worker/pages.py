@@ -25,14 +25,14 @@ def _halves(img):
     return [img]
 
 
-def render_pages(data, name, dpi=DPI, only=None):
+def render_pages(data, name, dpi=DPI, only=None, split=True):
     """Yields (index, RGB array) of a PDF (its /Rotate applied) or of one image file. only: the indexes
-    wanted (None = all); other PDF pages are not rasterized."""
+    wanted (None = all); other PDF pages are not rasterized. split=False: a landscape page stays whole."""
     if name.lower().endswith(".pdf"):
         with pymupdf.open(stream=data, filetype="pdf") as doc:
             index = 0
             for page in doc:
-                n = _split(page.rect.width, page.rect.height)
+                n = _split(page.rect.width, page.rect.height) if split else 1
                 if only is None or any(i in only for i in range(index, index + n)):
                     pix = page.get_pixmap(dpi=dpi)
                     img = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w, pix.n)[:, :, :3].copy()
@@ -43,7 +43,7 @@ def render_pages(data, name, dpi=DPI, only=None):
                 index += n
     else:
         img = cv2.cvtColor(cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-        for k, part in enumerate(_halves(img)):
+        for k, part in enumerate(_halves(img) if split else [img]):
             if only is None or k in only:
                 yield k, part
 
