@@ -894,8 +894,7 @@ export interface paths {
          * @description Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác).
          */
         put: operations["saveDeckWords"];
-        /** Nhập thêm từ vào cuối kho */
-        post: operations["appendDeckWords"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1677,15 +1676,9 @@ export interface components {
             title: string;
             words: components["schemas"]["VocabWordInput"][];
         };
-        WordsInput: {
-            words: components["schemas"]["VocabWordInput"][];
-        };
         Created: {
             /** Format: int64 */
             id: number;
-        };
-        WordCount: {
-            word_count: number;
         };
         ParseInput: {
             text: string;
@@ -3827,37 +3820,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationFailed"];
-        };
-    };
-    appendDeckWords: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WordsInput"];
-            };
-        };
-        responses: {
-            /** @description Số từ của kho sau khi nhập */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WordCount"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
         };
     };

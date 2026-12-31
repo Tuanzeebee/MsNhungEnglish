@@ -175,7 +175,6 @@ func (a *App) Router() (http.Handler, error) {
 			r.Post("/manage/vocab-sets/parse", a.Vocab.Parse)
 			r.Get("/manage/vocab-sets/{id}", a.Vocab.GetDeckHandler)
 			r.Put("/manage/vocab-sets/{id}/words", a.Vocab.SaveWordsHandler)
-			r.Post("/manage/vocab-sets/{id}/words", a.Vocab.AppendWordsHandler)
 			r.Delete("/manage/vocab-sets/{id}", a.Vocab.DeleteDeckHandler)
 
 			r.Get("/manage/orders", shopH.AllOrders)

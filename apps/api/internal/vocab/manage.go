@@ -76,29 +76,6 @@ func (s *Service) CreateDeck(ctx context.Context, title string, words []Word) (i
 	return id, err
 }
 
-// AppendWords adds words after the last one of a word bank and returns its new word count.
-func (s *Service) AppendWords(ctx context.Context, setID int64, words []Word) (int, error) {
-	var count int
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		if _, err := q.LockDeck(ctx, setID); errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
-			return err
-		}
-		last, err := q.MaxWordPosition(ctx, setID)
-		if err != nil {
-			return err
-		}
-		if int(last)+len(words) > MaxRows {
-			return errTooMany
-		}
-		count = int(last) + len(words)
-		return insertWords(ctx, q, setID, int(last), words)
-	})
-	return count, err
-}
-
 var errTooMany = fmt.Errorf("a word bank holds at most %d words", MaxRows)
 
 func insertWords(ctx context.Context, q *store.Queries, setID int64, after int, words []Word) error {
@@ -234,38 +211,6 @@ func (s *Service) CreateDeckHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]int64{"id": id})
-}
-
-type wordsInput struct {
-	Words []WordInput `json:"words"`
-}
-
-// AppendWordsHandler handles POST /v1/manage/vocab-sets/{id}/words.
-func (s *Service) AppendWordsHandler(w http.ResponseWriter, r *http.Request) {
-	id, ok := httpx.IDParam(w, r, "id")
-	if !ok {
-		return
-	}
-	var req wordsInput
-	if !httpx.DecodeLimit(w, r, &req, MaxImportBytes) {
-		return
-	}
-	words, details := checkWords(req.Words)
-	if details != nil {
-		httpx.ValidationError(w, details)
-		return
-	}
-	count, err := s.AppendWords(r.Context(), id, words)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy kho từ.")
-	case errors.Is(err, errTooMany):
-		httpx.ValidationError(w, map[string]string{"words": fmt.Sprintf("Một kho có tối đa %d từ.", MaxRows)})
-	case err != nil:
-		httpx.Internal(w, r, err)
-	default:
-		httpx.JSON(w, http.StatusOK, map[string]int{"word_count": count})
-	}
 }
 
 // DeleteDeckHandler handles DELETE /v1/manage/vocab-sets/{id}.

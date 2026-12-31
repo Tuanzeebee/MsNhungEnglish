@@ -96,7 +96,7 @@ func TestVocabDecks(t *testing.T) {
 	var appended struct {
 		WordCount int `json:"word_count"`
 	}
-	teacher.json("POST", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"words": sampleWords(1)}, 200, &appended)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"add": sampleWords(1)}, 200, &appended)
 	if appended.WordCount != 3 {
 		t.Fatalf("word_count after append = %d, want 3", appended.WordCount)
 	}
@@ -113,7 +113,7 @@ func TestVocabDecks(t *testing.T) {
 	if findDeck(decks, created.ID) != nil {
 		t.Fatal("deleted word bank is still listed")
 	}
-	teacher.json("POST", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"words": sampleWords(1)}, 404, nil)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"add": sampleWords(1)}, 404, nil)
 }
 
 // createDeck makes a teacher word bank of n words and returns its id.

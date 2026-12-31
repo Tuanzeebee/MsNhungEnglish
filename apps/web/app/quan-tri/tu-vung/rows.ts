@@ -21,7 +21,7 @@ export type Saved = Fields & { id: number };
 export type Changes = { update: Saved[]; delete: number[]; add: Fields[] };
 type Words = (Partial<Fields> & { id?: number })[];
 
-let nextKey = 1;
+let nextKey = -1; // new rows count down; a stored word keeps its id, so a filter survives a save
 
 function pick(get: (key: FieldKey) => string): Fields {
   return Object.fromEntries(FIELDS.map(({ key }) => [key, get(key)])) as Fields;
@@ -31,7 +31,7 @@ const trimmed = (row: Fields): Fields => pick((k) => row[k].trim());
 export const rowsOf = (words: Words): Row[] =>
   words.map((w) => ({
     ...pick((k) => w[k] ?? ''),
-    key: nextKey++,
+    key: w.id ?? nextKey--,
     ...(w.id === undefined ? {} : { id: w.id }),
   }));
 
