@@ -65,14 +65,14 @@ Chi tiết kiến trúc: [`docs/architecture.md`](docs/architecture.md).
 ## Chất lượng code
 
 - **Git hook (lefthook):** mỗi lần commit tự kiểm tra gofmt, golangci-lint (nếu máy có cài), prettier, eslint, typecheck web/mobile, và chặn sửa `legacy-html/`. Cài tự động khi `pnpm install`.
-- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint + test Go với Postgres thật, kiểm tra file sinh tự động (tokens, api-client), prettier, eslint, typecheck, build web, build 2 Docker image (không push).
+- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint + test Go với Postgres thật, kiểm tra file sinh tự động (tokens, api-client), prettier, eslint, typecheck, build web, kiểm tra file deploy, build 3 Docker image. Trên `main` thì đẩy image lên GHCR rồi deploy.
 - **Claude Code:** cấu hình trong `CLAUDE.md`, `.claude/` (hook bảo vệ file bí mật, skill, subagent).
 
-## Triển khai (tham khảo)
+## Triển khai
 
-`make build` tạo image `msnhung-api:local` và `msnhung-web:local`. File mẫu `docker-compose.prod.yml` cho một máy chủ VPS: điền biến môi trường thật trên máy chủ (không commit), đặt HTTPS phía trước (Caddy/Nginx/Cloudflare), chạy `docker compose -f docker-compose.prod.yml run --rm api migrate up` mỗi lần cập nhật. File audio, ảnh để trên Cloudflare R2: xem `docs/cloudflare-r2.md`.
+CI xanh trên `main` thì tự đưa bản mới lên VPS (Caddy sau Cloudflare, file trên R2). Cách cài lần đầu, quay về bản cũ, backup và khôi phục: xem `docs/deploy.md`.
 
-Giới hạn tần suất (đăng nhập/đăng ký 100 lần/phút mỗi IP để cả lớp dùng chung Wi-Fi vẫn vào được, riêng mỗi tài khoản 10 lần/phút mỗi IP; form đăng ký kiểm tra 5 lần/phút mỗi IP) lấy IP từ phần tử **cuối** của `X-Forwarded-For`. Reverse proxy phía trước phải nối IP thật của khách vào header này (Nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, Caddy và Cloudflare làm sẵn). Thiếu bước này, người dùng có thể giả header để vượt giới hạn. Cổng 8080 của API chỉ nên mở cho app mobile qua cùng reverse proxy đó.
+Giới hạn tần suất (đăng nhập/đăng ký 100 lần/phút mỗi IP để cả lớp dùng chung Wi-Fi vẫn vào được, riêng mỗi tài khoản 10 lần/phút mỗi IP; form đăng ký kiểm tra 5 lần/phút mỗi IP) lấy IP từ phần tử **cuối** của `X-Forwarded-For`. Khi có cả Cloudflare và Caddy, phần tử cuối mặc định là IP của Cloudflare, nên `infra/caddy/Caddyfile` ghi đè header này bằng IP thật của khách. Đổi reverse proxy thì phải giữ đúng việc đó.
 
 ## Trước khi đưa lên mạng
 
@@ -80,4 +80,4 @@ Giới hạn tần suất (đăng nhập/đăng ký 100 lần/phút mỗi IP đ�
 - Hoàn thiện 3 trang chính sách (đang là khung có `[...]`), nhờ luật sư rà soát, rồi mới thông báo website với Bộ Công Thương.
 - Thay ảnh minh họa (Unsplash) bằng ảnh thật trong `apps/web/lib/images.ts`, thêm thông tin giáo viên và thành tích học viên **thật** (có đồng ý).
 - Thay icon/splash của app trong `apps/mobile/assets/images/`.
-- Xóa hoặc ẩn đề mẫu (`is_sample`), đặt `JWT_SECRET` ngẫu nhiên ≥ 32 ký tự, `COOKIE_SECURE=true`.
+- Xóa hoặc ẩn đề mẫu (`is_sample`) nếu có.

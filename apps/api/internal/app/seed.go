@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"msnhung/api/db"
 	"msnhung/api/internal/auth"
@@ -45,6 +46,9 @@ func (a *App) Seed(ctx context.Context) (string, error) {
 	if len(s.TeacherPassword) < 8 {
 		return "", errors.New("SEED_TEACHER_PASSWORD must be at least 8 characters")
 	}
+	if a.Config.IsProduction() && strings.HasSuffix(s.TeacherEmail, "@example.com") {
+		return "", errors.New("SEED_TEACHER_EMAIL must be the teacher's real address in production")
+	}
 	hash, err := auth.HashPassword(s.TeacherPassword)
 	if err != nil {
 		return "", err
@@ -54,14 +58,16 @@ func (a *App) Seed(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("upsert teacher: %w", err)
 	}
 
+	if a.Config.IsProduction() {
+		return fmt.Sprintf("teacher %s ready (production: no sample data added)", teacher.Email), nil
+	}
+
 	students := 0
-	if !a.Config.IsProduction() {
-		for _, st := range sampleStudents {
-			if _, err := a.Users.Upsert(ctx, st.email, st.name, hash, user.RoleStudent); err != nil {
-				return "", fmt.Errorf("upsert sample student %s: %w", st.email, err)
-			}
-			students++
+	for _, st := range sampleStudents {
+		if _, err := a.Users.Upsert(ctx, st.email, st.name, hash, user.RoleStudent); err != nil {
+			return "", fmt.Errorf("upsert sample student %s: %w", st.email, err)
 		}
+		students++
 	}
 
 	var data sampleData

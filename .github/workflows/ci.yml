@@ -1,15 +1,18 @@
-# CI: lint + test the API (with a real Postgres), check/build the web and mobile code,
-# and build the Docker images (never pushed).
+# CI: lint + test the API (with a real Postgres), check/build the web and mobile code, check the deploy files,
+# and build the Docker images. On main, once all of that passes, the images go to GHCR and the VPS is updated
+# (docs/deploy.md). Without the repository variable VPS_HOST the deploy is skipped.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # run again by hand, for example after changing SITE_HOST
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel main: it could stop a deploy halfway through a migration.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -88,33 +91,119 @@ jobs:
       - run: pnpm --filter mobile typecheck
       - run: pnpm --filter web build
 
-  docker:
-    name: Docker images (build only)
+  deploy-files:
+    name: Deploy files (compose, Caddy, scripts)
     runs-on: ubuntu-latest
+    env:
+      SITE_HOST: ci.example.com
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      JWT_SECRET: ci
+      S3_ENDPOINT: ci
+      S3_ACCESS_KEY: ci
+      S3_SECRET_KEY: ci
+      S3_PUBLIC_URL: ci
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck infra/deploy/*.sh
+      - run: docker compose -f docker-compose.prod.yml config --quiet
+      - name: caddy validate
+        run: |
+          mkdir certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=ci.example.com \
+            -keyout certs/origin.key -out certs/origin.pem
+          docker compose -f docker-compose.prod.yml run --rm --no-deps -T caddy \
+            caddy validate --config /etc/caddy/Caddyfile
+
+  docker:
+    name: Docker images
+    needs: [api, worker, web, deploy-files]
+    # Images only run on the CPU they were built on. ARM VPS (Oracle A1): set the variable VPS_ARCH to arm64.
+    runs-on: ${{ vars.VPS_ARCH == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: infra/docker/api.Dockerfile
-          push: false
-          tags: msnhung-api:ci
+          push: ${{ env.PUSH }}
+          tags: ghcr.io/tuanzeebee/msnhung-api:${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: infra/docker/web.Dockerfile
-          push: false
-          tags: msnhung-web:ci
+          build-args: NEXT_PUBLIC_SITE_URL=https://${{ vars.SITE_HOST || 'msnhungenglish.com' }}
+          push: ${{ env.PUSH }}
+          tags: ghcr.io/tuanzeebee/msnhung-web:${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: infra/docker/ocr-worker.Dockerfile
-          push: false
-          tags: msnhung-ocr-worker:ci
+          push: ${{ env.PUSH }}
+          tags: ghcr.io/tuanzeebee/msnhung-ocr-worker:${{ github.sha }}
           cache-from: type=gha,scope=ocr-worker
           cache-to: type=gha,mode=max,scope=ocr-worker
+
+  deploy:
+    name: Deploy to the VPS
+    needs: docker
+    if: github.ref == 'refs/heads/main' && vars.VPS_HOST != ''
+    runs-on: ubuntu-latest
+    # To approve each deploy by hand: Settings > Environments > production > Required reviewers.
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SITE_HOST: ${{ vars.SITE_HOST || 'msnhungenglish.com' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" >~/.ssh/deploy)
+          printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts
+          cat >~/.ssh/config <<CONFIG
+          Host vps
+            HostName $VPS_HOST
+            Port $VPS_PORT
+            User deploy
+            IdentityFile ~/.ssh/deploy
+            HostKeyAlias vps
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          CONFIG
+      - name: Copy the deploy files
+        run: tar cz docker-compose.prod.yml infra/caddy infra/deploy | ssh vps 'tar xz -C /opt/msnhung'
+      - name: Deploy
+        env:
+          GH_TOKEN: ${{ github.token }} # only good for the length of this job
+        run: |
+          echo "$GH_TOKEN" | ssh vps "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
+          ssh vps "/opt/msnhung/infra/deploy/deploy.sh '$GITHUB_SHA'"
+      - name: Log the VPS out of GHCR
+        if: always()
+        run: ssh vps 'docker logout ghcr.io'
+      # The new version already answers on the VPS here, so a failure means DNS, the certificate or Cloudflare.
+      - name: Check the public address
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "https://$SITE_HOST/api/healthz"

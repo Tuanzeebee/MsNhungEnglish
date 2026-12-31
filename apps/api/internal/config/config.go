@@ -52,6 +52,8 @@ func (s SePay) Enabled() bool { return s.Secret != "" && s.Account != "" && s.Ba
 
 type SMTP struct {
 	Host, Port, From, LeadNotifyTo string
+	// User and Password are empty for servers without a login (Mailpit in dev).
+	User, Password string
 }
 
 type Seed struct {
@@ -84,8 +86,10 @@ func Load() (Config, error) {
 		SMTP: SMTP{
 			Host:         os.Getenv("SMTP_HOST"),
 			Port:         env("SMTP_PORT", "1025"),
-			From:         env("MAIL_FROM", "no-reply@msnhungenglish.vn"),
+			From:         env("MAIL_FROM", "no-reply@msnhungenglish.com"),
 			LeadNotifyTo: os.Getenv("LEAD_NOTIFY_EMAIL"),
+			User:         os.Getenv("SMTP_USER"),
+			Password:     os.Getenv("SMTP_PASSWORD"),
 		},
 		SiteURL: strings.TrimSuffix(env("PUBLIC_SITE_URL", "http://localhost:3000"), "/"),
 		SePay: SePay{

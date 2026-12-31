@@ -114,13 +114,13 @@ hooks-test: ## Test the Claude Code hook scripts
 build: build-api build-web build-worker ## Build production Docker images
 
 build-api:
-	docker build -f infra/docker/api.Dockerfile -t msnhung-api:local .
+	docker build -f infra/docker/api.Dockerfile -t ghcr.io/tuanzeebee/msnhung-api:local .
 
 build-web:
-	docker build -f infra/docker/web.Dockerfile -t msnhung-web:local .
+	docker build -f infra/docker/web.Dockerfile --build-arg NEXT_PUBLIC_SITE_URL="$${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}" -t ghcr.io/tuanzeebee/msnhung-web:local .
 
 build-worker:
-	docker build -f infra/docker/ocr-worker.Dockerfile -t msnhung-ocr-worker:local .
+	docker build -f infra/docker/ocr-worker.Dockerfile -t ghcr.io/tuanzeebee/msnhung-ocr-worker:local .
 
 # ---------- Content ----------
 .PHONY: import-exam

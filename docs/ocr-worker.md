@@ -114,13 +114,10 @@ API còn có thêm `S3_INTERNAL_ENDPOINT`: địa chỉ để chính API đọc/
 
 ## Production
 
-`docker-compose.prod.yml` đã có service `ocr-worker`, giới hạn 1 CPU và 2 GB RAM (máy chủ 2 vCPU / 4 GB). Mỗi lần deploy:
-
-1. `make build` (gồm cả image `msnhung-ocr-worker:local`).
-2. Đặt `OPENAI_API_KEY` trong môi trường của máy chủ. Thiếu khóa thì compose báo lỗi "set OPENAI_API_KEY" và dừng.
-3. Chạy migration (lệnh ở đầu `docker-compose.prod.yml`) rồi `up -d`. Từ bản dùng Gemini lên, dừng `ocr-worker` cũ trước
-   khi migrate: 00009 đổi tên cột và trạng thái mà bản cũ đang dùng. Migration 00020 và 00021 (`vocab_imports`) phải chạy trước khi
-   khởi động worker mới, nếu không worker báo thiếu bảng và không đọc được cả sách.
+`docker-compose.prod.yml` đã có service `ocr-worker`, giới hạn 1 CPU và 2 GB RAM. Đặt `OPENAI_API_KEY` trong
+`/opt/msnhung/.env` rồi chạy `infra/deploy/deploy.sh` thì worker bật; để trống thì worker tắt và web vẫn chạy.
+Xem [deploy.md](deploy.md). Script chạy migration trước khi bật bản mới; làm tay thì giữ đúng thứ tự đó, vì worker mới cần bảng
+`vocab_imports` (migration 00020, 00021).
 
 Máy chủ chỉ vẽ ảnh trang và chạy whisper; phần đọc trang chạy ở OpenAI và tính tiền theo token. Đặt hạn mức chi tiêu
 trong trang quản lý OpenAI để không vượt ngân sách. Chi phí đo được: xem ADR 0003.

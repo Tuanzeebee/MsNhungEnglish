@@ -10,7 +10,7 @@ Audio, ảnh và PDF nằm trên R2, không nằm trên VPS. Trình duyệt củ
 ## Cài đặt trên Cloudflare (làm một lần)
 
 1. Thêm tên miền vào Cloudflare (gói Free), rồi đổi nameserver ở nơi mua tên miền theo hướng dẫn trên màn hình.
-   Bản ghi của **web** để chế độ **DNS only** (mây xám), vì API lấy IP học sinh để giới hạn đăng nhập (README, mục "Triển khai").
+   Bản ghi của **web** bật **đám mây cam**: Caddy chỉ nhận kết nối từ Cloudflare ([deploy.md](deploy.md)).
 2. Mở **R2**, bật dịch vụ (Cloudflare yêu cầu thêm thẻ thanh toán), tạo hai bucket `msnhung` và `private-msnhung`.
 3. Bucket `msnhung` → **Settings → Custom Domains → Add** → `media.<tên-miền>`. Không dùng địa chỉ `r2.dev` khi chạy thật: Cloudflare giới hạn tốc độ địa chỉ này.
 4. Bucket `private-msnhung`: **không** thêm Custom Domain, **không** bật `r2.dev`.
@@ -31,6 +31,8 @@ Audio, ảnh và PDF nằm trên R2, không nằm trên VPS. Trình duyệt củ
 
 ## Biến môi trường trên VPS
 
+Điền vào `/opt/msnhung/.env` (xem [deploy.md](deploy.md)):
+
 ```
 # không có https://
 S3_ENDPOINT=<account-id>.r2.cloudflarestorage.com
@@ -42,7 +44,7 @@ S3_PRIVATE_BUCKET=private-msnhung
 S3_PUBLIC_URL=https://media.<tên-miền>
 ```
 
-Chốt `S3_PUBLIC_URL` **trước khi nhập đề**: địa chỉ đầy đủ của từng file được lưu trong database, đổi sau thì file cũ mất link.
+Chốt `S3_PUBLIC_URL` **trước khi nhập đề**: địa chỉ đầy đủ của từng file được lưu trong database, đổi sau thì file cũ mất link. Chuyển sang tên miền khác: [vps-ssh.md](vps-ssh.md), mục 8.
 
 ## Kiểm tra
 

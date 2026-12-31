@@ -5,7 +5,7 @@ export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
   description: 'Ms.Nhung English - nền tảng học tiếng Anh, luyện đề và học từ vựng trực tuyến.',
   hotline: '09xx xxx xxx',
-  email: 'lienhe@msnhungenglish.vn',
+  email: 'lienhe@msnhungenglish.com',
   // Where students ask for their money back. The button stays hidden while this is a [...] placeholder.
   refundEmail: '[Email hoàn tiền]' as string,
   address: '[Địa chỉ trung tâm]',
