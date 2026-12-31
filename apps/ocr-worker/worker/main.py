@@ -1,4 +1,4 @@
-"""ocr-worker entry point: polls the import queue (books first, then drafts) forever."""
+"""ocr-worker entry point: polls the import queue (vocabulary files first, then books, then drafts) forever."""
 
 import hashlib
 import json
@@ -96,6 +96,29 @@ def expand_zip(conn, book_id, f):
                 out.append({"path": name, "key": key, "size": info.file_size, "sha256": h.hexdigest()})
                 db.book_heartbeat(conn, book_id)
     return out
+
+
+def process_vocab(conn, job):
+    from worker import vocab_import  # heavy imports (OpenCV, PyMuPDF) only where pages are read
+
+    pages = 0
+
+    def tick(done, total):
+        nonlocal pages
+        pages = total
+        db.vocab_heartbeat(conn, job["id"], done, total)
+
+    try:
+        if s3.size(job["file_key"]) > vocab_import.MAX_BYTES:
+            raise vocab_import.BadFile("File lớn hơn 20 MB.")
+        before = dict(client().tokens)
+        words, notes = vocab_import.read(client(), s3.get(job["file_key"]), job["file_key"], tick)
+    except vocab_import.BadFile as e:
+        db.fail_vocab(conn, job["id"], str(e))
+        return
+    db.finish_vocab(conn, job["id"], words, notes)
+    used = {k: client().tokens[k] - before[k] for k in before}
+    log.info("vocabulary file %s read: %s pages or parts, %s words, %s notes, tokens %s", job["id"], pages, len(words), len(notes), used)
 
 
 def process_book(conn, book):
@@ -204,6 +227,19 @@ def process_draft(conn, job):
 
 def run_once(conn):
     """Handles one job. Returns False when the queue is empty."""
+    words = db.claim_vocab(conn)  # first: a few pages the teacher waits for, against many minutes for a book
+    if words:
+        try:
+            process_vocab(conn, words)
+        except llm.QuotaExhausted as e:
+            log.info("vocabulary file %s put off (%s) until %s", words["id"], e.reason, e.retry_at)
+            db.defer_vocab(conn, words["id"], e.retry_at, quota_message(e))
+        except db.JobLost:
+            log.info("vocabulary file %s was cancelled while it was read: dropped", words["id"])
+        except Exception:
+            log.error("vocabulary file %s failed:\n%s", words["id"], traceback.format_exc())
+            db.fail_vocab(conn, words["id"], "Không đọc được file. Cô thử tải lại; nếu vẫn lỗi, báo cho kỹ thuật.")
+        return True
     book = db.claim_book(conn)
     if book:
         try:

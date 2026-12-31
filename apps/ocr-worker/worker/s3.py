@@ -26,6 +26,10 @@ def get(key):
     return _client().get_object(Bucket=_bucket(), Key=key)["Body"].read()
 
 
+def size(key):
+    return _client().head_object(Bucket=_bucket(), Key=key)["ContentLength"]
+
+
 def public_url(key):
     return os.environ.get("S3_PUBLIC_URL", "http://localhost:9000/msnhung").rstrip("/") + "/" + key
 

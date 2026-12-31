@@ -1,4 +1,4 @@
-"""Postgres job queue over import_books / import_drafts (FOR UPDATE SKIP LOCKED, no broker)."""
+"""Postgres job queue over vocab_imports / import_books / import_drafts (FOR UPDATE SKIP LOCKED, no broker)."""
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -42,6 +42,44 @@ def claim_draft(conn):
              OR (status IN ('running', 'ai_running') AND heartbeat_at < now() - {STALE})
           ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
         RETURNING *""")
+
+
+def claim_vocab(conn):
+    return _claim(conn, f"""
+        UPDATE vocab_imports SET status = 'running', heartbeat_at = now()
+        WHERE id = (
+          SELECT id FROM vocab_imports
+          WHERE (status = 'queued' AND {DUE}) OR (status = 'running' AND heartbeat_at < now() - {STALE})
+          ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+        RETURNING *""")
+
+
+def vocab_heartbeat(conn, import_id, done, total):
+    cur = conn.execute(
+        "UPDATE vocab_imports SET heartbeat_at = now(), done = %s, total = %s WHERE id = %s AND status = 'running'",
+        (done, total, import_id),
+    )
+    if cur.rowcount == 0:
+        raise JobLost(import_id)
+
+
+def finish_vocab(conn, import_id, words, notes):
+    conn.execute(
+        """UPDATE vocab_imports SET status = 'ready', done = total, error = NULL, words = %s, notes = %s
+           WHERE id = %s AND status = 'running'""",
+        (Jsonb(words), Jsonb(notes), import_id),
+    )
+
+
+def fail_vocab(conn, import_id, message):
+    conn.execute("UPDATE vocab_imports SET status = 'failed', error = %s WHERE id = %s AND status = 'running'", (message, import_id))
+
+
+def defer_vocab(conn, import_id, retry_at, message):
+    conn.execute(
+        "UPDATE vocab_imports SET status = 'queued', heartbeat_at = %s, error = %s WHERE id = %s AND status = 'running'",
+        (retry_at, message, import_id),
+    )
 
 
 def heartbeat(conn, draft_id, progress):
