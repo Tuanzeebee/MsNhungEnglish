@@ -11,7 +11,8 @@ export function LevelFilter({
   onChange: (level: Level) => void;
 }) {
   const used = LEVELS.filter((l) => items.some((i) => i.level === l));
-  if (!used.length || (used.length === 1 && items.every((i) => i.level))) return null;
+  // While a level is picked the chips stay, or there would be no way back to the rest.
+  if (!value && (!used.length || (used.length === 1 && items.every((i) => i.level)))) return null;
   return (
     <div role="group" aria-label="Lọc theo trình độ" className="flex flex-wrap gap-2">
       {(['', ...used] as Level[]).map((l) => (

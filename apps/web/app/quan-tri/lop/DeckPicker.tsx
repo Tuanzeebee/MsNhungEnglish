@@ -109,7 +109,7 @@ export function AddDecks({
 
   async function save() {
     setBusy(true);
-    const failed = await saveDecks(cls, [...has, ...picked]);
+    const failed = await changeDecks(cls.id, { add: picked });
     if (!failed) return onClose(true);
     setError(failed);
     setBusy(false);
@@ -138,12 +138,25 @@ export function AddDecks({
   );
 }
 
-/** Replaces the class's list of banks; returns what went wrong, or nothing. */
-export async function saveDecks(cls: ClassSummary, ids: number[]): Promise<string | undefined> {
+/** Adds and removes banks of a class; returns what went wrong, or nothing. The change goes on the list as it is now:
+ *  this page may have been open since before a bank was added on another device, and that one keeps its mark. */
+export async function changeDecks(
+  classId: number,
+  { add = [], remove = [] }: { add?: number[]; remove?: number[] },
+): Promise<string | undefined> {
+  const params = { path: { id: classId } };
   try {
+    const now = await browserApi.GET('/v1/manage/classes/{id}', { params });
+    if (!now.data) return errorText(now.error);
+    const { name, batch_size, vocab_sets } = now.data;
+    const kept = vocab_sets.map((d) => d.id).filter((id) => !remove.includes(id));
     const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
-      params: { path: { id: cls.id } },
-      body: { name: cls.name, batch_size: cls.batch_size, vocab_set_ids: ids },
+      params,
+      body: {
+        name,
+        batch_size,
+        vocab_set_ids: [...kept, ...add.filter((id) => !kept.includes(id))],
+      },
     });
     return error && errorText(error);
   } catch {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { flattenGroups, formGroups, PERIODS, type Slot } from '@/lib/schedule';
-import { DeckPicker } from './DeckPicker';
+import { changeDecks, DeckPicker } from './DeckPicker';
 import { SlotEditor } from './SlotEditor';
 import { field, primary, quiet, useConfirm } from '../ui';
 
@@ -53,17 +53,22 @@ export function ClassForm({
     if (groups.slice(PERIODS.length).some((g) => g.days.length === 0))
       return setError('Chọn ít nhất một thứ cho mỗi giờ khác, hoặc xóa giờ đó.');
     setSaving(true);
-    // Left out when untouched: banks added elsewhere while this form was open must stay.
-    const vocab_set_ids = picked.join() === had.join() ? undefined : picked;
-    const body = { name, vocab_set_ids, batch_size: batch, slots: flattenGroups(groups) };
+    const body = { name, batch_size: batch, slots: flattenGroups(groups) };
+    const add = picked.filter((id) => !had.includes(id));
+    const remove = had.filter((id) => !picked.includes(id));
     try {
       const { error } = cls
         ? await browserApi.PUT('/v1/manage/classes/{id}', {
             params: { path: { id: cls.id } },
             body,
           })
-        : await browserApi.POST('/v1/manage/classes', { body });
-      if (error) setError(errorText(error));
+        : await browserApi.POST('/v1/manage/classes', { body: { ...body, vocab_set_ids: picked } });
+      const failed = error
+        ? errorText(error)
+        : cls && (add.length || remove.length)
+          ? await changeDecks(cls.id, { add, remove })
+          : undefined;
+      if (failed) setError(failed);
       else onClose(true);
     } catch {
       setError('Không lưu được, vui lòng kiểm tra mạng rồi thử lại.');

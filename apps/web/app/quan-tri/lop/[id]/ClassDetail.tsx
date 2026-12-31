@@ -8,7 +8,7 @@ import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { slotText } from '@/lib/schedule';
 import { ClassForm } from '../ClassForm';
-import { AddDecks, saveDecks } from '../DeckPicker';
+import { AddDecks, changeDecks } from '../DeckPicker';
 import { Review } from '../Review';
 import { JoinCode } from './JoinCode';
 import { checkUrl } from '../styles';
@@ -331,10 +331,7 @@ function DeckRow({
       ),
       action: 'Gỡ kho',
       run: async () => {
-        const failed = await saveDecks(
-          cls,
-          cls.vocab_sets.map((d) => d.id).filter((id) => id !== deck.id),
-        );
+        const failed = await changeDecks(cls.id, { remove: [deck.id] });
         if (failed) return failed;
         onChange();
       },

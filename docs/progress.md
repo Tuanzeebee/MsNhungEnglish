@@ -264,7 +264,9 @@ Kế hoạch và báo cáo: `docs/superpowers/plans/2026-12-28-web-app-ui.md`. Q
 - [x] Kho từ có trình độ và nút Công khai; kho công khai hiện ở `/tu-vung` cho mọi người, lọc theo trình độ
 - [x] `/lop-cua-toi/[id]`: học sinh chọn chủ đề rồi chọn đoạn; chỉ tải được từ của kho đang gắn với lớp
   - Kiểm: 47 integration test trên Postgres thật (mới: `TestClassDecks`, `TestPublicDeck`, `TestClassDecksMigration`); migration chạy xuôi và ngược trên bản sao database dev (10 lớp, 15 buổi, giữ đủ kho và mốc); chạy cả luồng cô, học sinh, khách trên Chrome ở 390px và 1440px với API thật; tương phản chữ ở ba giao diện
-  - Chưa kiểm: iPhone và Android thật; hai cô cùng sửa một lớp một lúc
+  - Kiểm thêm: trang lớp mở sẵn ở máy này, thêm kho và kiểm một buổi ở máy khác, rồi thêm / gỡ kho ở máy đầu: mốc vẫn còn
+  - Chưa kiểm: iPhone và Android thật
+  - Biết trước: lịch sử buổi hiện 30 buổi gần nhất của cả lớp, nên nút "Buổi trước" của kho lâu không học có thể không hiện; lưu kho mới từ file AI chưa có ô trình độ (đặt sau khi lưu)
 
 ## Backlog — rà lại và làm sau
 
