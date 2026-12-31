@@ -53,7 +53,7 @@ func TestVocabDecks(t *testing.T) {
 		} `json:"errors"`
 	}
 	teacher.json("POST", "/v1/manage/vocab-sets/parse", map[string]string{"text": "STT\tTừ\tNghĩa\n1\tlocal\tđịa phương\n2\tcase\t"}, 200, &parsed)
-	if len(parsed.Words) != 1 || parsed.Words[0]["word"] != "local" || len(parsed.Errors) != 1 || parsed.Errors[0].Row != 3 {
+	if len(parsed.Words) != 2 || parsed.Words[0]["word"] != "local" || parsed.Words[1]["word"] != "case" || len(parsed.Errors) != 0 {
 		t.Fatalf("parse = %+v", parsed)
 	}
 

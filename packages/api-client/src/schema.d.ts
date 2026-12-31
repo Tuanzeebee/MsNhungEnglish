@@ -870,7 +870,7 @@ export interface paths {
         put?: never;
         /**
          * Đọc bảng dán từ Excel/Google Sheets hoặc nội dung CSV, không lưu
-         * @description Cột: STT, Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề. Tối đa 5000 dòng, mỗi ô tối đa 500 ký tự. `errors[].row` tính từ 1, kể cả dòng tiêu đề.
+         * @description Cột: STT (có thể không có), Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề và dòng trống. Dòng thiếu Từ hoặc Nghĩa vẫn nằm trong `words` để cô sửa; lúc lưu mới bị từ chối. `errors` chỉ gồm dòng không đọc được hoặc vượt 5000 dòng; `errors[].row` tính từ 1, kể cả dòng tiêu đề.
          */
         post: operations["parseDeck"];
         delete?: never;
