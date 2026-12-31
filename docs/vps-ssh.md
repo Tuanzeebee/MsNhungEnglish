@@ -44,6 +44,31 @@ systemctl disable --now nginx          # hoặc apache2, caddy, tùy cái nào h
 docker update --restart=no <tên container cũ> && docker stop <tên container cũ>
 ```
 
+### VPS Oracle đang dùng tạm
+
+Máy Oracle A1 chạy **ARM64** và đăng nhập bằng user `ubuntu` (có `sudo`), không phải `root`. Khác các mục dưới ở bốn chỗ:
+
+- **Mục 2:** không cần tạo `msnhung_admin`; dùng khóa sẵn có của máy này. Trong `~/.ssh/config` đã có `Host oracle`, chỉ thêm `Host msnhung` với `User deploy` và cùng `IdentityFile`.
+- **Mục 3:** thay `msnhung-root` bằng `oracle` và chạy script bằng `sudo` (lệnh ở dưới).
+- **Mục 6:** đặt thêm biến `VPS_ARCH` = `arm64` **trước khi** CI build image. Sang VPS thường (x86) thì xóa biến này.
+- Cổng 80, 443 phải mở trong **Security List** của Oracle Cloud (đã mở sẵn cho dự án cũ).
+
+```bash
+ssh-keygen -t ed25519 -N "" -C github-deploy -f ~/.ssh/msnhung_deploy
+scp -r infra/deploy oracle:msnhung-setup
+ssh oracle "sudo bash msnhung-setup/setup-vps.sh '$(cat ~/.ssh/msnhung_deploy.pub)' TEN_MIEN"
+ssh oracle "sudo tee -a /home/deploy/.ssh/authorized_keys" < ~/.ssh/prova_oci.pub
+```
+
+**Tắt và bật lại dự án cũ (Prova).** Chỉ `stop`, dữ liệu còn nguyên. Đừng dùng `down -v`: lệnh đó xóa database.
+
+```bash
+ssh oracle sudo docker compose -p freelance-staging stop
+ssh oracle sudo docker compose -p freelance-staging start     # phải tắt web Ms.Nhung trước: cùng cổng 80/443
+```
+
+CI của Prova sẽ **tự bật lại** khi có push lên `main`. Muốn nó đứng yên: `gh variable set STAGING_DEPLOY_ENABLED -R Tuanzeebee/Freelance-Digital --body false`; dùng lại thì đặt `true`.
+
 ## 2. Khóa SSH
 
 **Máy mình.** Tạo hai khóa: một cho mình (nên đặt mật khẩu khi được hỏi), một cho GitHub (không mật khẩu).
@@ -139,6 +164,7 @@ gh secret set VPS_SSH_KEY -R $R < ~/.ssh/msnhung_deploy
 gh variable set VPS_KNOWN_HOSTS -R $R --body "vps $(ssh msnhung-root 'cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub')"
 gh variable set SITE_HOST -R $R --body TEN_MIEN
 gh variable set VPS_PORT -R $R --body 22
+# chỉ khi VPS là ARM (uname -m in ra aarch64): gh variable set VPS_ARCH -R $R --body arm64
 gh variable set VPS_HOST -R $R --body IP_VPS
 gh variable list -R $R
 ```
@@ -217,7 +243,7 @@ Không chỉ đổi tên miền trong `.env` được: địa chỉ web nằm tr
    ```
 
 4. **Chép file R2** từ hai bucket `msnhung` và `private-msnhung` cũ sang hai bucket cùng tên ở tài khoản mới: Cloudflare (tài khoản mới) → **R2 → Data Migration**, nguồn là R2 của tài khoản cũ. Giữ nguyên tên file. So lại số file hai bên.
-5. **GitHub:** làm lại mục 6 với giá trị mới, rồi chạy CI trên `main` (mục 7). Xong thì tên miền mới có một web trống.
+5. **GitHub:** làm lại mục 6 với giá trị mới (VPS mới là x86 thì `gh variable delete VPS_ARCH`), rồi chạy CI trên `main` (mục 7). Xong thì tên miền mới có một web trống.
 6. **Nạp dữ liệu, thay địa chỉ file.** Trên VPS mới, mỗi cặp là `cũ=mới`. Cặp thứ nhất là **đúng phần sau `https://`** của `S3_PUBLIC_URL` trong `.env` cũ và `.env` mới (tên miền con thì là `nhung-media.…`, không phải `media.…`). Cặp thứ hai là account id trong `S3_ENDPOINT`, cần cho file của đề bán. Xem giá trị: `grep ^S3_ /opt/msnhung/.env | grep -v KEY`
 
    ```bash

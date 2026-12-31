@@ -12,7 +12,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 app=/opt/msnhung
 
 # Checks first: nothing is changed when one of these stops the script.
-packages=(ufw unattended-upgrades cron curl openssl)
+packages=(unattended-upgrades cron curl openssl)
+# Oracle's Ubuntu keeps its firewall in iptables-persistent. Installing ufw would remove that, so leave it alone.
+own_firewall=
+if dpkg -s iptables-persistent >/dev/null 2>&1; then own_firewall=1; else packages+=(ufw); fi
 if ! command -v docker >/dev/null; then
   packages+=(docker.io docker-compose-v2)
 elif [[ $(docker compose up --help 2>&1) != *--wait-timeout* ]]; then
@@ -51,20 +54,24 @@ else
   echo "!! Password login is still ON: add your own key to /root/.ssh/authorized_keys, then run this again."
 fi
 
-allowed=" 80/tcp 443/tcp 68/udp 546/udp " # the last two: the VPS asking for its own address
-for port in $(sshd -T | awk '$1 == "port" { print $2 }'); do allowed+="$port/tcp "; done
-for port in $allowed; do [[ $port == */udp ]] || ufw allow "$port" >/dev/null; done
-# Ports of other programs that turning the firewall on would close (Docker's own ports are not affected by ufw).
-others=
-for port in $(ss -Htulnp | awk '!/docker-proxy/ && $5 !~ /^(127\.|\[::1\])/ { n = split($5, a, ":"); print a[n] "/" $1 }' | sort -u); do
-  [[ $allowed == *" $port "* ]] || others+="$port "
-done
-if [[ $(ufw status) != *"Status: active"* ]]; then
-  if [ -z "$others" ]; then
-    echo y | ufw enable
-  else
-    echo "!! Firewall left OFF: it would close $others"
-    echo "   Still needed: ufw allow <port>/tcp. Not needed: stop that program. Then: ufw enable"
+if [ -n "$own_firewall" ]; then
+  echo "Firewall: keeping the iptables rules this VPS already has (Docker opens 80 and 443 itself)."
+else
+  allowed=" 80/tcp 443/tcp 68/udp 546/udp " # the last two: the VPS asking for its own address
+  for port in $(sshd -T | awk '$1 == "port" { print $2 }'); do allowed+="$port/tcp "; done
+  for port in $allowed; do [[ $port == */udp ]] || ufw allow "$port" >/dev/null; done
+  # Ports of other programs that turning the firewall on would close (Docker's own ports are not affected by ufw).
+  others=
+  for port in $(ss -Htulnp | awk '!/docker-proxy/ && $5 !~ /^(127\.|\[::1\])/ { n = split($5, a, ":"); print a[n] "/" $1 }' | sort -u); do
+    [[ $allowed == *" $port "* ]] || others+="$port "
+  done
+  if [[ $(ufw status) != *"Status: active"* ]]; then
+    if [ -z "$others" ]; then
+      echo y | ufw enable
+    else
+      echo "!! Firewall left OFF: it would close $others"
+      echo "   Still needed: ufw allow <port>/tcp. Not needed: stop that program. Then: ufw enable"
+    fi
   fi
 fi
 

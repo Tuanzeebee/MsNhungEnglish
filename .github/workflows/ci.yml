@@ -118,7 +118,8 @@ jobs:
   docker:
     name: Docker images
     needs: [api, worker, web, deploy-files]
-    runs-on: ubuntu-latest
+    # Images only run on the CPU they were built on. ARM VPS (Oracle A1): set the variable VPS_ARCH to arm64.
+    runs-on: ${{ vars.VPS_ARCH == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
       contents: read
       packages: write

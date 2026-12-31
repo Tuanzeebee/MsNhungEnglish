@@ -48,13 +48,14 @@ Lưu một bản `.env` ở nơi an toàn, ví dụ trình quản lý mật kh�
 
 **Settings → Secrets and variables → Actions:**
 
-| Loại     | Tên               | Giá trị                                                          |
-| -------- | ----------------- | ---------------------------------------------------------------- |
-| Secret   | `VPS_SSH_KEY`     | Toàn bộ nội dung `~/.ssh/msnhung_deploy` (khóa riêng)            |
-| Variable | `VPS_KNOWN_HOSTS` | Dòng `vps ssh-ed25519 …` mà `setup-vps.sh` in ra                 |
-| Variable | `VPS_PORT`        | Chỉ cần khi SSH không dùng cổng 22                               |
-| Variable | `SITE_HOST`       | Chỉ cần khi tên miền khác `msnhungenglish.com`                   |
-| Variable | `VPS_HOST`        | IP của VPS. **Đặt sau cùng**: có biến này là deploy bắt đầu chạy |
+| Loại     | Tên               | Giá trị                                                            |
+| -------- | ----------------- | ------------------------------------------------------------------ |
+| Secret   | `VPS_SSH_KEY`     | Toàn bộ nội dung `~/.ssh/msnhung_deploy` (khóa riêng)              |
+| Variable | `VPS_KNOWN_HOSTS` | Dòng `vps ssh-ed25519 …` mà `setup-vps.sh` in ra                   |
+| Variable | `VPS_PORT`        | Chỉ cần khi SSH không dùng cổng 22                                 |
+| Variable | `SITE_HOST`       | Chỉ cần khi tên miền khác `msnhungenglish.com`                     |
+| Variable | `VPS_ARCH`        | `arm64` khi VPS dùng CPU ARM (Oracle A1). Máy thường thì không đặt |
+| Variable | `VPS_HOST`        | IP của VPS. **Đặt sau cùng**: có biến này là deploy bắt đầu chạy   |
 
 Muốn tự duyệt từng lần deploy: **Settings → Environments → production → Required reviewers**.
 
