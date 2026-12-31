@@ -921,6 +921,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/manage/vocab-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File từ vựng AI đang đọc hoặc chờ cô xem, mới nhất trước (không kèm từ) */
+        get: operations["listVocabImports"];
+        put?: never;
+        /**
+         * Nhờ AI đọc từ vựng trong file PDF hoặc Word đã tải lên
+         * @description Chỉ xếp hàng: `ocr-worker` đọc file rồi ghi kết quả. Từ chỉ vào kho khi cô bấm lưu. 409 khi chưa cài khóa AI.
+         */
+        post: operations["createVocabImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Tiến độ và kết quả đọc một file từ vựng */
+        get: operations["getVocabImport"];
+        put?: never;
+        post?: never;
+        /** Hủy đọc, hoặc bỏ kết quả */
+        delete: operations["deleteVocabImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/manage/students": {
         parameters: {
             query?: never;
@@ -1680,6 +1721,46 @@ export interface components {
             /** Format: int64 */
             id: number;
         };
+        VocabImport: {
+            /** Format: int64 */
+            id: number;
+            file_name: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed";
+            /** @description Số trang (PDF) hoặc phần (Word) đã đọc */
+            done: number;
+            /** @description 0 = chưa mở file */
+            total: number;
+            word_count: number;
+            /** @description Lý do lỗi, hoặc lý do phải chờ khi status = queued */
+            error: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VocabImportDetail: components["schemas"]["VocabImport"] & {
+            words: components["schemas"]["ReadWord"][];
+            notes: string[];
+        };
+        VocabImportList: {
+            /** @description false = chưa cài khóa AI */
+            ai_enabled: boolean;
+            imports: components["schemas"]["VocabImport"][];
+        };
+        VocabImportCreate: {
+            file_name: string;
+            /** @description `key` do /v1/uploads/presign cấp, đuôi .pdf hoặc .docx */
+            key: string;
+        };
+        ReadWord: {
+            word: string;
+            meaning: string;
+            family: string;
+            part_of_speech: string;
+            ipa: string;
+            example: string;
+            /** @description Các ô do AI viết, không có trong file */
+            ai: ("meaning" | "part_of_speech" | "ipa" | "example")[];
+        };
         ParseInput: {
             text: string;
         };
@@ -2060,7 +2141,7 @@ export interface components {
         };
         PresignRequest: {
             /** @enum {string} */
-            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip";
+            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             /** @description File của đề bán: lưu ở kho riêng, chỉ mở được bằng link có hạn */
             private?: boolean;
         };
@@ -3870,6 +3951,105 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listVocabImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabImportList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createVocabImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Đã xếp hàng */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabImport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getVocabImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabImportDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteVocabImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã bỏ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStudents: {

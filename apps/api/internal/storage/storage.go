@@ -32,6 +32,8 @@ var allowedTypes = map[string]string{
 	// ETS book import (/quan-tri/nhap-de): scanned PDFs and zipped folders.
 	"application/pdf": ".pdf",
 	"application/zip": ".zip",
+	// Vocabulary lists the AI reads (/quan-tri/tu-vung).
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
 }
 
 type Handler struct {
@@ -140,7 +142,7 @@ func (h *Handler) Presign(w http.ResponseWriter, r *http.Request) {
 	}
 	ext, ok := allowedTypes[req.ContentType]
 	if !ok {
-		httpx.ValidationError(w, map[string]string{"content_type": "Chỉ nhận audio (mp3, m4a, wav), ảnh (jpg, png, webp), PDF hoặc file .zip."})
+		httpx.ValidationError(w, map[string]string{"content_type": "Chỉ nhận audio (mp3, m4a, wav), ảnh (jpg, png, webp), PDF, Word (.docx) hoặc file .zip."})
 		return
 	}
 	b := make([]byte, 12)

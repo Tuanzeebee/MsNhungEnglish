@@ -1135,6 +1135,67 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/manage/vocab-imports:
+    get:
+      tags: [vocab]
+      operationId: listVocabImports
+      summary: File từ vựng AI đang đọc hoặc chờ cô xem, mới nhất trước (không kèm từ)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VocabImportList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [vocab]
+      operationId: createVocabImport
+      summary: Nhờ AI đọc từ vựng trong file PDF hoặc Word đã tải lên
+      description: >-
+        Chỉ xếp hàng: `ocr-worker` đọc file rồi ghi kết quả. Từ chỉ vào kho khi cô bấm lưu. 409 khi chưa cài khóa AI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VocabImportCreate' }
+      responses:
+        '201':
+          description: Đã xếp hàng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VocabImport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/manage/vocab-imports/{id}:
+    parameters: [{ $ref: '#/components/parameters/ID' }]
+    get:
+      tags: [vocab]
+      operationId: getVocabImport
+      summary: Tiến độ và kết quả đọc một file từ vựng
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VocabImportDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [vocab]
+      operationId: deleteVocabImport
+      summary: Hủy đọc, hoặc bỏ kết quả
+      responses:
+        '204': { description: 'Đã bỏ' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/manage/students:
     get:
       tags: [classes]
@@ -2295,6 +2356,55 @@ components:
       required: [id]
       properties:
         id: { type: integer, format: int64 }
+    VocabImport:
+      type: object
+      required: [id, file_name, status, done, total, word_count, error, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        file_name: { type: string }
+        status: { type: string, enum: [queued, running, ready, failed] }
+        done: { type: integer, description: 'Số trang (PDF) hoặc phần (Word) đã đọc' }
+        total: { type: integer, description: '0 = chưa mở file' }
+        word_count: { type: integer }
+        error:
+          type: [string, 'null']
+          description: 'Lý do lỗi, hoặc lý do phải chờ khi status = queued'
+        created_at: { type: string, format: date-time }
+    VocabImportDetail:
+      allOf:
+        - $ref: '#/components/schemas/VocabImport'
+        - type: object
+          required: [words, notes]
+          properties:
+            words: { type: array, items: { $ref: '#/components/schemas/ReadWord' } }
+            notes: { type: array, items: { type: string } }
+    VocabImportList:
+      type: object
+      required: [ai_enabled, imports]
+      properties:
+        ai_enabled: { type: boolean, description: 'false = chưa cài khóa AI' }
+        imports: { type: array, items: { $ref: '#/components/schemas/VocabImport' } }
+    VocabImportCreate:
+      type: object
+      required: [file_name, key]
+      additionalProperties: false
+      properties:
+        file_name: { type: string, maxLength: 255 }
+        key: { type: string, description: '`key` do /v1/uploads/presign cấp, đuôi .pdf hoặc .docx' }
+    ReadWord:
+      type: object
+      required: [word, meaning, family, part_of_speech, ipa, example, ai]
+      properties:
+        word: { type: string }
+        meaning: { type: string }
+        family: { type: string }
+        part_of_speech: { type: string }
+        ipa: { type: string }
+        example: { type: string }
+        ai:
+          type: array
+          description: 'Các ô do AI viết, không có trong file'
+          items: { type: string, enum: [meaning, part_of_speech, ipa, example] }
     ParseInput:
       type: object
       required: [text]
@@ -2852,6 +2962,7 @@ components:
               image/webp,
               application/pdf,
               application/zip,
+              application/vnd.openxmlformats-officedocument.wordprocessingml.document,
             ]
         private:
           {

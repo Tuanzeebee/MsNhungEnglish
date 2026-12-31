@@ -50,6 +50,8 @@ type KnownWords struct {
 type Service struct {
 	pool *pgxpool.Pool
 	q    *store.Queries
+	// AIEnabled: a file can be read (config.AIEnabled).
+	AIEnabled bool
 }
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }

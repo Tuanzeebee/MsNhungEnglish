@@ -306,6 +306,21 @@ type UserKnownWord struct {
 	RemovedAt *time.Time
 }
 
+type VocabImport struct {
+	ID          int64
+	FileName    string
+	FileKey     string
+	Status      string
+	Done        int32
+	Total       int32
+	Words       []byte
+	Notes       []byte
+	Error       *string
+	CreatedBy   *int64
+	CreatedAt   time.Time
+	HeartbeatAt *time.Time
+}
+
 type VocabSet struct {
 	ID        int64
 	Slug      string

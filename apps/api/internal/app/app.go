@@ -56,6 +56,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *App {
 	users := user.NewService(store.New(pool))
 	exams := exam.NewService(pool)
 	words := vocab.NewService(pool)
+	words.AIEnabled = cfg.AIEnabled
 	return &App{
 		Config:   cfg,
 		Pool:     pool,
@@ -176,6 +177,10 @@ func (a *App) Router() (http.Handler, error) {
 			r.Get("/manage/vocab-sets/{id}", a.Vocab.GetDeckHandler)
 			r.Put("/manage/vocab-sets/{id}/words", a.Vocab.SaveWordsHandler)
 			r.Delete("/manage/vocab-sets/{id}", a.Vocab.DeleteDeckHandler)
+			r.Get("/manage/vocab-imports", a.Vocab.ListImports)
+			r.Post("/manage/vocab-imports", a.Vocab.CreateImport)
+			r.Get("/manage/vocab-imports/{id}", a.Vocab.GetImport)
+			r.Delete("/manage/vocab-imports/{id}", a.Vocab.DeleteImport)
 
 			r.Get("/manage/orders", shopH.AllOrders)
 			r.Post("/manage/orders/{code}/confirm", shopH.Confirm)
