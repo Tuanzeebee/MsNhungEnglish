@@ -231,6 +231,18 @@ Kế hoạch và báo cáo: `docs/superpowers/plans/2026-12-28-web-app-ui.md`. Q
   - Kiểm: unit test Go, lint, build; trình duyệt ở 390px và 1440px với API giả (Docker tắt)
   - Chưa kiểm: migration 00019, SQL mới và integration test trên Postgres; API thật; iPhone và Android thật
 
+## Bảng nhập và sửa kho từ (2026-12-31)
+
+Đặc tả: `docs/superpowers/specs/2026-12-31-vocab-editor-ai-design.md` (phần 1). Kế hoạch: `docs/superpowers/plans/2026-12-31-vocab-editor.md`.
+
+- [x] `/quan-tri/tu-vung/moi`: bỏ ô dán chữ, thay bằng bảng chia cột sẵn. Gõ thẳng vào ô, dán từ Excel / Google Sheets, hoặc thêm từ file `.csv`
+- [x] `/quan-tri/tu-vung/{id}`: xem lại, tìm, sửa, thêm, xóa từ của kho đã lưu rồi lưu một lần. Xóa từ có hộp thoại xác nhận; rời trang khi chưa lưu thì hỏi lại
+- [x] Xóa từ thì các từ sau được đánh số lại, mốc và lịch sử buổi của lớp đang dùng kho lùi theo; dấu "Đã nhớ" của từ được sửa vẫn giữ
+- [x] API: `GET /v1/manage/vocab-sets/{id}`, `PUT /v1/manage/vocab-sets/{id}/words`; bỏ `POST …/words` cũ
+  - Kiểm: `make test`, `make lint`, build web; Chrome ở 390px và 1440px với API và Postgres thật (kho mẫu 45 và 1200 từ, hai tab cùng sửa một kho)
+  - Chưa kiểm: iPhone và Android thật; chép dán trực tiếp từ Excel (mới giả lập nội dung dán)
+- [ ] Phần 2: AI đọc file PDF / Word thành bảng từ (`docs/superpowers/plans/2026-12-31-vocab-ai-import.md`)
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")
