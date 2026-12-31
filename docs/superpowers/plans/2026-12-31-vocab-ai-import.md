@@ -27,7 +27,7 @@
 - Không gộp từ trùng, không sắp lại: giữ thứ tự trong file.
 - AI không ghi vào `vocab_words`. Chỉ nút Lưu của cô mới ghi.
 - Migration `00020` phải chạy được up → down → up, và chạy **trước** khi khởi động worker mới.
-- Note in đậm trang kết quả, đúng nguyên văn: "Ô tô cam có chữ AI là do AI viết, không có trong file. Cô đọc lại trước khi lưu."
+- Note in đậm trang kết quả, đúng nguyên văn: "Ô tô cam có chữ AI là do AI viết, không có trong file. Các ô khác AI chép từ file, đôi khi vẫn sai phiên âm. Cô đọc lại cả bảng trước khi lưu."
 - Không dùng lại `PROMPT` và `merge()` của `worker/vocab_pdf.py`; file đó và script của nó giữ nguyên.
 
 ## Review Focus

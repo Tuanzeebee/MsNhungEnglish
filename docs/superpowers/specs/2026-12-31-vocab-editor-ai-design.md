@@ -121,7 +121,7 @@ thể đẩy mốc quá vài từ. Cô chỉnh lại bằng "Sửa mốc". Khôn
    `.doc` cũ: báo "Mở bằng Word rồi lưu thành .docx hoặc PDF". Cạnh nút có câu "Nội dung file được gửi cho OpenAI để đọc."
 2. Chuyển sang `/quan-tri/tu-vung/doc-file/[id]`: "Đang chờ tới lượt", rồi "Đang đọc trang 3 / 8" và thanh tiến độ. Trang hỏi
    lại server mỗi 3 giây. Cô rời trang được; `/quan-tri/tu-vung` liệt kê các file đang đọc hoặc chờ xem.
-3. Đọc xong, kết quả hiện trong `WordGrid` với note "**Ô tô cam có chữ AI là do AI viết, không có trong file. Cô đọc lại trước
+3. Đọc xong, kết quả hiện trong `WordGrid` với note "**Ô tô cam có chữ AI là do AI viết, không có trong file. Các ô khác AI chép từ file, đôi khi vẫn sai phiên âm. Cô đọc lại cả bảng trước
    khi lưu.**" Cô sửa một ô cam thì ô đó hết đánh dấu.
 4. Cô chọn "Tạo kho mới" (kèm tên) hoặc "Thêm vào kho …" rồi bấm Lưu. Mở từ "Thêm từ file" của một kho thì kho đó được chọn
    sẵn. Lưu xong thì lượt đọc được xóa khỏi danh sách.
