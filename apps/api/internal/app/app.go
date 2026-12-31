@@ -252,9 +252,8 @@ func tooMany(w http.ResponseWriter, _ *http.Request) {
 // clientIP keys rate limits by the last X-Forwarded-For entry, else the TCP peer (mobile hits the
 // API directly). Earlier entries and X-Real-IP are client-controlled and ignored.
 // The Next.js proxy forwards X-Forwarded-For as received, so the last entry is only trustworthy
-// when a reverse proxy in front of web appends the real client IP (nginx
-// $proxy_add_x_forwarded_for, Caddy and Cloudflare do). Without one, a client can rotate the header
-// to dodge the limit. See README "Triển khai".
+// when the reverse proxy in front of web sets it to the real client IP (infra/caddy/Caddyfile does).
+// Without one, a client can rotate the header to dodge the limit. See README "Triển khai".
 func clientIP(r *http.Request) (string, error) {
 	if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
 		parts := strings.Split(xff[len(xff)-1], ",")

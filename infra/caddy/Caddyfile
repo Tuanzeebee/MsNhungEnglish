@@ -1,0 +1,31 @@
+# Reverse proxy behind Cloudflare. SITE_HOST and CLOUDFLARE_IPS come from docker-compose.prod.yml.
+{
+	# Certificates come from Cloudflare (/certs); never ask Let's Encrypt for one.
+	auto_https disable_certs
+	servers {
+		trusted_proxies static {$CLOUDFLARE_IPS}
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+(origin) {
+	tls /certs/origin.pem /certs/origin.key
+	# Going around Cloudflare to the VPS address is not allowed.
+	@outside not remote_ip {$CLOUDFLARE_IPS}
+	abort @outside
+}
+
+www.{$SITE_HOST} {
+	import origin
+	redir https://{$SITE_HOST}{uri} permanent
+}
+
+{$SITE_HOST} {
+	import origin
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		# The API rate-limits by the LAST X-Forwarded-For entry. By default that would be Cloudflare's
+		# address, shared by many visitors; send only the visitor's own.
+		header_up X-Forwarded-For {client_ip}
+	}
+}

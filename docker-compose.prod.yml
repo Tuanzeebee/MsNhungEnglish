@@ -1,15 +1,41 @@
-# SAMPLE production stack (single VPS). Build images with `make build` (api, web, worker), put real secrets
-# in the host's environment or a secret manager (never in this file), and terminate TLS in front of `web`
-# (Caddy/Nginx/Cloudflare). Run migrations once per deploy:
-#   docker compose -f docker-compose.prod.yml run --rm api migrate up
-# Files live on Cloudflare R2 (docs/cloudflare-r2.md). After setting S3_*, try them with:
-#   docker compose -f docker-compose.prod.yml run --rm --no-deps api check-storage
+# Production stack for a single VPS: Cloudflare -> caddy -> web -> api -> postgres. Guide: docs/deploy.md.
+# CI copies this file to /opt/msnhung and runs infra/deploy/deploy.sh there. Values come from
+# /opt/msnhung/.env (made from infra/deploy/env.example by infra/deploy/setup-vps.sh), never from this file.
+# Files live on Cloudflare R2 (docs/cloudflare-r2.md).
 name: msnhung-prod
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
+  # The only service reachable from outside. Bound to IPv4 on purpose: Docker forwards IPv6 through its own
+  # proxy, which hides the caller's address and would defeat the "Cloudflare only" check in the Caddyfile.
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SITE_HOST: ${SITE_HOST:?set SITE_HOST}
+      # https://www.cloudflare.com/ips-v4 (IPv4 only: see above)
+      CLOUDFLARE_IPS: >-
+        173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18
+        108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17
+        162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22
+    ports:
+      - '0.0.0.0:80:80'
+      - '0.0.0.0:443:443'
+    volumes:
+      - ./infra/caddy:/etc/caddy:ro
+      - ./certs:/certs:ro # origin.pem + origin.key from Cloudflare
+      - caddydata:/data
+
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -22,14 +48,15 @@ services:
       retries: 20
 
   api:
-    image: msnhung-api:local
+    image: ghcr.io/tuanzeebee/msnhung-api:${IMAGE_TAG:-local}
     restart: unless-stopped
+    logging: *logging
     environment:
       APP_ENV: production
       COOKIE_SECURE: 'true'
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ random chars)}
-      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
+      CORS_ORIGINS: https://${SITE_HOST}
       S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
@@ -39,10 +66,12 @@ services:
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
-      MAIL_FROM: ${MAIL_FROM:-no-reply@msnhungenglish.vn}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@msnhungenglish.com}
       LEAD_NOTIFY_EMAIL: ${LEAD_NOTIFY_EMAIL:-}
-      # Selling exams (docs/thanh-toan-sepay.md). Left empty, the site runs with the buy button off.
-      PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?set NEXT_PUBLIC_SITE_URL}
+      # Selling exams through SePay. Left empty, the site runs with the buy button off.
+      PUBLIC_SITE_URL: https://${SITE_HOST}
       SEPAY_WEBHOOK_SECRET: ${SEPAY_WEBHOOK_SECRET:-}
       SEPAY_ACCOUNT: ${SEPAY_ACCOUNT:-}
       SEPAY_BANK: ${SEPAY_BANK:-}
@@ -54,21 +83,23 @@ services:
         condition: service_healthy
 
   web:
-    image: msnhung-web:local
+    # The site address is baked in at build time (NEXT_PUBLIC_SITE_URL in infra/docker/web.Dockerfile).
+    image: ghcr.io/tuanzeebee/msnhung-web:${IMAGE_TAG:-local}
     restart: unless-stopped
+    logging: *logging
     environment:
       API_INTERNAL_URL: http://api:8080
-      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?set NEXT_PUBLIC_SITE_URL}
-    ports:
-      - '3000:3000'
     depends_on:
       api:
         condition: service_healthy # HEALTHCHECK in infra/docker/api.Dockerfile
 
   # Reads uploaded ETS books (docs/ocr-worker.md). Pages go to OpenAI; whisper runs here, on one CPU.
+  # deploy.sh turns this profile on when OPENAI_API_KEY is set.
   ocr-worker:
-    image: msnhung-ocr-worker:local
+    image: ghcr.io/tuanzeebee/msnhung-ocr-worker:${IMAGE_TAG:-local}
+    profiles: [import]
     restart: unless-stopped
+    logging: *logging
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-msnhung}?sslmode=disable
       S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT}
@@ -77,7 +108,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-msnhung}
       S3_USE_SSL: 'true'
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
       OPENAI_REASONING: ${OPENAI_REASONING:-}
       OPENAI_CONCURRENCY: ${OPENAI_CONCURRENCY:-}
@@ -94,5 +125,20 @@ services:
       api:
         condition: service_healthy
 
+  # Run by infra/deploy/backup.sh only: copies database dumps to a private R2 bucket.
+  rclone:
+    image: rclone/rclone:1
+    profiles: [tools]
+    environment:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ENDPOINT: https://${S3_ENDPOINT}
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true' # the token may not create buckets
+    volumes:
+      - ./backups:/backups
+
 volumes:
   pgdata:
+  caddydata:
