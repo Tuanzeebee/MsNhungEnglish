@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { flattenGroups, formGroups, PERIODS, type Slot } from '@/lib/schedule';
+import { DeckPicker } from './DeckPicker';
 import { SlotEditor } from './SlotEditor';
-import { field, primary, quiet } from '../ui';
+import { field, primary, quiet, useConfirm } from '../ui';
 
 type ClassSummary = Schemas['ClassSummary'];
-type Deck = Schemas['DeckSummary'];
 
 /** The dialog that creates a class (with `slots` already ticked) or edits `cls`. */
 export function ClassForm({
@@ -21,34 +21,46 @@ export function ClassForm({
   onClose: (saved: boolean) => void;
 }) {
   const [name, setName] = useState(cls?.name ?? '');
-  const [picked, setPicked] = useState(cls?.vocab_set_id ?? 0);
+  const had = cls?.vocab_sets.map((d) => d.id) ?? [];
+  const [picked, setPicked] = useState(had);
   const [batch, setBatch] = useState(cls?.batch_size ?? 20);
   const [groups, setGroups] = useState(() => formGroups(slots));
-  const [decks, setDecks] = useState<Deck[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    browserApi
-      .GET('/v1/manage/vocab-sets')
-      .then(({ data }) => setDecks(data ?? []))
-      .catch(() => setError('Không tải được danh sách kho từ, vui lòng tải lại trang.'));
-  }, []);
+  const { ask, dialog } = useConfirm();
+  // Banks taken out that the class has studied: their marks go with them.
+  const lost = cls?.vocab_sets.filter((d) => d.progress > 0 && !picked.includes(d.id)) ?? [];
 
-  const own = decks?.filter((d) => !d.public || d.id === cls?.vocab_set_id) ?? [];
-  const deckId = picked || (own.length === 1 ? own[0].id : 0);
+  function submit() {
+    if (!lost.length) return save();
+    ask({
+      title: 'Gỡ kho lớp đang học?',
+      body: (
+        <>
+          Lớp sẽ mất mốc của <b className="text-brand-ink">{lost.map((d) => d.title).join(', ')}</b>
+          . Sau này gắn lại thì tính từ đầu. Lịch sử các buổi vẫn còn.
+        </>
+      ),
+      action: 'Gỡ và lưu',
+      run: () => {
+        save(); // its error shows in the form
+      },
+    });
+  }
 
   async function save() {
     if (groups.slice(PERIODS.length).some((g) => g.days.length === 0))
       return setError('Chọn ít nhất một thứ cho mỗi giờ khác, hoặc xóa giờ đó.');
     setSaving(true);
-    const body = { name, vocab_set_id: deckId, batch_size: batch, slots: flattenGroups(groups) };
+    // Left out when untouched: banks added elsewhere while this form was open must stay.
+    const vocab_set_ids = picked.join() === had.join() ? undefined : picked;
+    const body = { name, vocab_set_ids, batch_size: batch, slots: flattenGroups(groups) };
     try {
       const { error } = cls
         ? await browserApi.PUT('/v1/manage/classes/{id}', {
             params: { path: { id: cls.id } },
-            // The mark stays as it is; "Sửa mốc" edits it.
-            body: { ...body, progress: cls.progress },
+            body,
           })
         : await browserApi.POST('/v1/manage/classes', { body });
       if (error) setError(errorText(error));
@@ -65,7 +77,7 @@ export function ClassForm({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          save();
+          submit();
         }}
         className="mt-4 grid gap-5"
       >
@@ -80,39 +92,27 @@ export function ClassForm({
           />
         </label>
         <SlotEditor value={groups} onChange={setGroups} />
-        <div className="grid gap-4 sm:grid-cols-[1fr_150px]">
-          <label className="text-[15px] font-bold text-brand-ink">
-            Kho từ vựng
-            <select
-              value={deckId}
-              onChange={(e) => setPicked(Number(e.target.value))}
-              className={`${field} mt-1 w-full font-normal`}
-            >
-              <option value={0}>Chọn kho từ…</option>
-              {own.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title} ({d.word_count} từ)
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-[15px] font-bold text-brand-ink">
-            Số từ mỗi buổi
-            <input
-              type="number"
-              min={1}
-              max={200}
-              value={batch}
-              onChange={(e) => setBatch(Number(e.target.value))}
-              className={`${field} mt-1 w-full font-normal`}
-            />
-          </label>
-        </div>
-        {decks && own.length === 0 && (
-          <p className="text-[14px] text-body">
-            Chưa có kho từ. Vào “Kho từ vựng” để nhập kho trước.
+        <label className="text-[15px] font-bold text-brand-ink">
+          Số từ mỗi buổi
+          <input
+            type="number"
+            min={1}
+            max={200}
+            value={batch}
+            onChange={(e) => setBatch(Number(e.target.value))}
+            className={`${field} mt-1 block w-28 font-normal`}
+          />
+        </label>
+        <fieldset className="min-w-0">
+          <legend className="text-[15px] font-bold text-brand-ink">
+            Kho từ của lớp{picked.length > 0 && ` (${picked.length})`}
+          </legend>
+          <p className="mt-1 mb-3 text-[14px] text-body">
+            Học sinh thấy mọi kho được chọn. Chưa cần thì để trống, lúc dạy tới chủ đề nào cô thêm
+            kho đó ở trang lớp.
           </p>
-        )}
+          <DeckPicker value={picked} onChange={setPicked} />
+        </fieldset>
         {error && (
           <p role="alert" className="text-[14px] font-bold text-danger">
             {error}
@@ -122,11 +122,12 @@ export function ClassForm({
           <button type="button" onClick={() => onClose(false)} className={quiet}>
             Hủy
           </button>
-          <button disabled={saving || !name.trim() || !deckId} className={primary}>
+          <button disabled={saving || !name.trim()} className={primary}>
             {cls ? 'Lưu' : 'Tạo lớp'}
           </button>
         </div>
       </form>
+      {dialog}
     </Modal>
   );
 }

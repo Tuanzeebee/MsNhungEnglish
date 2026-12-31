@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { move, position, reset, reverse, size, type Deck } from './deck';
 
-type View = Schemas['ClassView'];
+type View = Schemas['ClassView'] & Schemas['ClassWords'] & { deck: Schemas['ClassDeck'] };
 type Kind = 'normal' | 'makeup';
 
 const btn =
@@ -17,15 +17,21 @@ export function CheckRunner({ id }: { id: number }) {
   const params = useSearchParams();
   const [cls, setCls] = useState<View | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  const setId = Number(params.get('kho')) || -1;
   useEffect(() => {
-    browserApi
-      .GET('/v1/classes/{id}', { params: { path: { id } } })
-      .then(({ data }) => setCls(data ?? null))
+    Promise.all([
+      browserApi.GET('/v1/classes/{id}', { params: { path: { id } } }),
+      browserApi.GET('/v1/classes/{id}/vocab-sets/{setId}', { params: { path: { id, setId } } }),
+    ])
+      .then(([{ data: view }, { data: bank }]) => {
+        const deck = view?.vocab_sets.find((d) => d.id === setId);
+        setCls(view && bank && deck ? { ...view, ...bank, deck } : null);
+      })
       .catch(() => {
         setFailed(true);
         setCls(null);
       });
-  }, [id]);
+  }, [id, setId]);
 
   if (cls === undefined)
     return <div className="m-8 h-[420px] rounded-2xl bg-white/70 animate-pulse" />;
@@ -38,10 +44,10 @@ export function CheckRunner({ id }: { id: number }) {
       <main className="mx-auto max-w-site px-4 py-8">
         <p className="font-bold text-brand-ink">
           {cls
-            ? 'Đoạn từ không nằm trong kho từ của lớp.'
+            ? 'Đoạn từ không nằm trong kho từ này.'
             : failed
               ? 'Không tải được dữ liệu lớp, vui lòng tải lại trang.'
-              : 'Không tìm thấy lớp.'}
+              : 'Lớp không còn học kho từ này.'}
         </p>
         <Link href={`/quan-tri/lop/${id}`} className="mt-4 inline-block font-bold text-brand">
           ← Về trang lớp
@@ -101,7 +107,7 @@ function Runner({
     setError('');
     const { error } = await browserApi.POST('/v1/manage/classes/{id}/sessions', {
       params: { path: { id: cls.id } },
-      body: { from: deck.from, to: deck.to, kind },
+      body: { vocab_set_id: cls.deck.id, from: deck.from, to: deck.to, kind },
     });
     if (error) {
       setSending(false);
@@ -123,7 +129,7 @@ function Runner({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href={`/quan-tri/lop/${cls.id}`} className="text-[14px] font-bold text-brand">
-            ← {cls.name}
+            ← {cls.name} · {cls.deck.title}
           </Link>
           <p className="mt-1 text-[15px] font-bold text-brand-ink" aria-live="polite">
             Thẻ {deck.step + 1}/{size(deck)} · từ số {pos} ·{' '}

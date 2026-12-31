@@ -54,7 +54,7 @@ export function FileResult({ id }: { id: number }) {
         // Before the grid shows: without the banks the words would go into a new one.
         const banks = await browserApi.GET('/v1/manage/vocab-sets');
         if (!banks.data) return setFailed(errorText(banks.error));
-        setDecks(banks.data.filter((d) => !d.public));
+        setDecks(banks.data);
       }
       if (isDirty.current) return; // typed while this was on its way
       setFailed('');

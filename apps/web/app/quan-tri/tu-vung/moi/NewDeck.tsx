@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { browserApi, errorText } from '@/lib/api';
+import type { Level } from '@/lib/levels';
 import { card, field, primary, quiet, useConfirm } from '../../ui';
 import { badKeys, blankRows, changesOf, isBlank } from '../rows';
 import { AiFilePick } from '../AiFilePick';
+import { LevelSelect } from '../DeckInfo';
 import { useUnsaved } from '../useUnsaved';
 import { WordGrid } from '../WordGrid';
 
@@ -17,6 +19,7 @@ export function NewDeck() {
   const router = useRouter();
   const { ask, dialog } = useConfirm();
   const [title, setTitle] = useState('');
+  const [level, setLevel] = useState<Level>('');
   const [rows, setRows] = useState(() => blankRows(10));
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -27,6 +30,7 @@ export function NewDeck() {
   // Next keeps this page alive behind the next one: leave an empty form to come back to.
   const reset = useCallback(() => {
     setTitle('');
+    setLevel('');
     setRows(blankRows(10));
     setError('');
   }, []);
@@ -37,7 +41,7 @@ export function NewDeck() {
     setError('');
     try {
       const { data, error } = await browserApi.POST('/v1/manage/vocab-sets', {
-        body: { title, words: changesOf([], rows).add },
+        body: { title, level, words: changesOf([], rows).add },
       });
       if (data) {
         reset();
@@ -66,16 +70,19 @@ export function NewDeck() {
       <h1 className="mt-1 text-[26px] font-extrabold text-brand-ink">Tạo kho mới</h1>
       <section className={`${card} mt-5`}>
         <fieldset disabled={busy} className="min-w-0">
-          <label className="block px-4 pt-4 text-[14px] font-bold text-brand-ink md:px-5 md:pt-5">
-            Tên kho
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={200}
-              placeholder="Ví dụ: 1200 từ vựng thông dụng"
-              className={`${field} mt-1 w-full font-normal`}
-            />
-          </label>
+          <div className="grid gap-4 px-4 pt-4 sm:grid-cols-[1fr_160px] md:px-5 md:pt-5">
+            <label className="block text-[14px] font-bold text-brand-ink">
+              Tên kho
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={200}
+                placeholder="Ví dụ: Travel"
+                className={`${field} mt-1 w-full font-normal`}
+              />
+            </label>
+            <LevelSelect value={level} onChange={setLevel} />
+          </div>
           <WordGrid
             rows={rows}
             setRows={setRows}

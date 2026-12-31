@@ -246,6 +246,7 @@ const vocab = seed.vocab_sets.map((s, i) => ({
   slug: s.slug,
   title: s.title,
   icon: s.icon,
+  level: ['A2', 'B1', 'B1'][i] ?? '',
   is_sample: true,
   words: s.words.map((w) => ({ id: nextId(), family: '', ...w })),
 }));
@@ -317,11 +318,16 @@ const slots = [
 const oneClass = (id, name, s, progressTo = 8) => ({
   id,
   name,
-  vocab_set_id: 1,
-  vocab_set_title: vocab[0].title,
   batch_size: 8,
-  progress: progressTo,
-  word_count: 24,
+  // The first class has every sample topic, the others one.
+  vocab_sets: vocab.slice(0, id === 1 ? 3 : 1).map((v, i) => ({
+    id: v.id,
+    title: v.title,
+    level: v.level,
+    word_count: v.words.length,
+    progress: i ? 0 : Math.min(progressTo, v.words.length),
+  })),
+  current_set_id: 1,
   member_count: 3,
   visit: false,
   slots: s,
@@ -548,10 +554,11 @@ const word = (
   ipa,
   example,
 });
-const deck = (id, title, class_count, words) => ({
+const deck = (id, title, class_count, words, level = '', isPublic = false) => ({
   id,
   title,
-  public: false,
+  level,
+  public: isPublic,
   class_count,
   word_count: words.length,
   words: words.map((w) => ({ ...word(null), ...w, id: w.id ?? nextId() })),
@@ -750,16 +757,7 @@ const routes = {
   'GET /v1/imports/:id': ({ id }) => byId(books, id),
   'GET /v1/import-drafts/:id': ({ id }) => draftDetail(Number(id)),
   'PUT /v1/import-drafts/:id': ({ id }) => draftDetail(Number(id)),
-  'GET /v1/manage/vocab-sets': () => [
-    ...decks.map((d) => without(d, 'words')),
-    ...vocab.map((s) => ({
-      id: s.id,
-      title: s.title,
-      public: true,
-      word_count: s.words.length,
-      class_count: 0,
-    })),
-  ],
+  'GET /v1/manage/vocab-sets': () => decks.map((d) => without(d, 'words')),
   // Tab-separated only, STT first: the real reader is internal/vocab/parse.go.
   'POST /v1/manage/vocab-sets/parse': ({ body }) => ({
     words: body.text
@@ -773,7 +771,7 @@ const routes = {
   'POST /v1/manage/vocab-sets': ({ body }) => {
     takeVocabFile(body.import_id);
     const id = nextId();
-    decks.unshift(deck(id, body.title, 0, body.words));
+    decks.unshift(deck(id, body.title, 0, body.words, body.level));
     return { id };
   },
   'GET /v1/manage/vocab-sets/:id': ({ id }) => byId(decks, id),
@@ -786,8 +784,12 @@ const routes = {
     const now = d.words
       .filter((w) => !gone.includes(w.id))
       .map((w) => update.find((u) => u.id === w.id) ?? w);
-    return Object.assign(d, deck(d.id, d.title, d.class_count, [...now, ...add]));
+    return Object.assign(
+      d,
+      deck(d.id, d.title, d.class_count, [...now, ...add], d.level, d.public),
+    );
   },
+  'PUT /v1/manage/vocab-sets/:id': ({ id, body }) => Object.assign(byId(decks, id), body),
   'DELETE /v1/manage/vocab-sets/:id': ({ id }) => {
     decks.splice(decks.indexOf(byId(decks, id)), 1);
   },
@@ -859,17 +861,44 @@ const routes = {
     ...byId(classes, id),
     join_code: 'MAU234',
     members,
-    sessions: [{ id: 1, from: 1, to: 8, kind: 'normal', ended_at: ago(3 * DAY) }],
+    sessions: [
+      {
+        id: 1,
+        vocab_set_id: 1,
+        vocab_set_title: vocab[0].title,
+        from: 1,
+        to: 8,
+        kind: 'normal',
+        ended_at: ago(3 * DAY),
+      },
+    ],
   }),
-  'PUT /v1/manage/classes/:id': ({ id, body }) => Object.assign(byId(classes, id), body),
+  'PUT /v1/manage/classes/:id': ({ id, body: { vocab_set_ids, ...rest } }) => {
+    const c = byId(classes, id);
+    const known = [...c.vocab_sets, ...decks.map((d) => ({ ...d, progress: 0 }))];
+    if (vocab_set_ids)
+      c.vocab_sets = vocab_set_ids.map((x) =>
+        only(byId(known, x), 'id title level word_count progress'),
+      );
+    c.current_set_id = c.vocab_sets.find((d) => d.progress < d.word_count)?.id ?? null;
+    return Object.assign(c, rest);
+  },
+  'PUT /v1/manage/classes/:id/vocab-sets/:setId': ({ id, setId, body }) => {
+    const c = byId(classes, id);
+    Object.assign(byId(c.vocab_sets, setId), body);
+    return c;
+  },
   'POST /v1/manage/classes/:id/sessions': ({ id }) => byId(classes, id),
   'GET /v1/me/classes': ({ me }) => (need(me) === 'student' ? classes.slice(0, 1) : []),
   'GET /v1/classes/:id': ({ me, id }) => {
     need(me);
     return {
-      ...only(byId(classes, id), 'id name batch_size progress'),
-      words: vocab.flatMap((s) => s.words),
+      ...only(byId(classes, id), 'id name batch_size vocab_sets current_set_id'),
     };
+  },
+  'GET /v1/classes/:id/vocab-sets/:setId': ({ me, setId }) => {
+    need(me);
+    return { words: byId([...vocab, ...decks], setId).words };
   },
   'GET /v1/class-codes/:id': ({ me }) => {
     need(me);
@@ -891,7 +920,7 @@ const table = Object.entries(routes).map(([key, run]) => {
     method,
     run,
     manage: path.startsWith('/v1/manage') || path.startsWith('/v1/import'),
-    re: new RegExp(`^${path.replace(':id', '(?<id>[^/]+)')}$`),
+    re: new RegExp(`^${path.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`),
   };
 });
 
@@ -913,7 +942,7 @@ http
         me,
         cookies,
         query: url.searchParams,
-        id: url.pathname.match(hit.re).groups?.id,
+        ...url.pathname.match(hit.re).groups,
         body:
           /json/.test(req.headers['content-type'] ?? '') && chunks.length
             ? JSON.parse(Buffer.concat(chunks).toString())

@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { LevelBadge } from '@/components/LevelFilter';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { nextRange } from '@/lib/ranges';
 import { slotText } from '@/lib/schedule';
 import { ClassForm } from '../ClassForm';
+import { AddDecks, saveDecks } from '../DeckPicker';
 import { Review } from '../Review';
 import { JoinCode } from './JoinCode';
 import { checkUrl } from '../styles';
@@ -17,7 +19,7 @@ type Member = Schemas['ClassMember'];
 
 const when = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
-/** One class for the teacher: settings, students, and (see ClassSessions) the in-class checks. */
+/** One class for the teacher: settings, students, and the word banks with their in-class checks. */
 export function ClassDetail({ id }: { id: number }) {
   const [cls, setCls] = useState<Detail | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
@@ -63,7 +65,7 @@ export function ClassDetail({ id }: { id: number }) {
         <div>
           <h1 className="text-[26px] font-extrabold text-brand-ink">{cls.name}</h1>
           <p className="text-[14px] text-body">
-            {cls.vocab_set_title} · {cls.batch_size} từ mỗi buổi
+            {cls.vocab_sets.length} kho từ · {cls.batch_size} từ mỗi buổi
           </p>
           <p className="text-[14px] font-bold text-brand-ink">
             {slotText(cls.slots) || 'Chưa xếp lịch học'}
@@ -88,7 +90,7 @@ export function ClassDetail({ id }: { id: number }) {
       <JoinCode classId={cls.id} className={cls.name} code={cls.join_code} onChange={load} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <Sessions cls={cls} onChange={load} onError={setError} />
+        <Decks cls={cls} onChange={load} onError={setError} />
         <Members cls={cls} onChange={load} onError={setError} />
       </div>
     </main>
@@ -205,8 +207,8 @@ function Members({
   );
 }
 
-/** Progress, the button that starts today's check, "Sửa mốc", and the history with its reopen buttons. */
-function Sessions({
+/** The class's word banks, each with its own mark and checks, then the history of all of them. */
+function Decks({
   cls,
   onChange,
   onError,
@@ -215,80 +217,39 @@ function Sessions({
   onChange: () => void;
   onError: (msg: string) => void;
 }) {
-  const next = nextRange(cls.progress, cls.batch_size, cls.word_count);
-  const [fixing, setFixing] = useState(false);
-  const [mark, setMark] = useState(cls.progress);
-
-  async function saveMark() {
-    const { error } = await browserApi.PUT('/v1/manage/classes/{id}', {
-      params: { path: { id: cls.id } },
-      body: {
-        name: cls.name,
-        vocab_set_id: cls.vocab_set_id,
-        batch_size: cls.batch_size,
-        progress: mark,
-      },
-    });
-    if (error) return onError(errorText(error));
-    setFixing(false);
-    onChange();
-  }
+  const [adding, setAdding] = useState(false);
+  const attached = new Set(cls.vocab_sets.map((d) => d.id));
 
   return (
     <section className={`${card} p-5 md:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[15px] font-bold text-brand-ink">
-          Đã học tới từ {cls.progress} / {cls.word_count}
-        </p>
-        {!fixing && (
-          <button
-            onClick={() => {
-              setMark(cls.progress);
-              setFixing(true);
-            }}
-            className={rowBtn}
-          >
-            <Icon name="pencil" className="h-4 w-4" /> Sửa mốc
-          </button>
-        )}
+        <h2 className="text-[18px] font-extrabold text-brand-ink">
+          Kho từ của lớp ({cls.vocab_sets.length})
+        </h2>
+        <button onClick={() => setAdding(true)} className={outline}>
+          <Icon name="plus" className="h-4 w-4" /> Thêm kho
+        </button>
       </div>
-      {fixing && (
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <label className="text-[14px] font-bold text-brand-ink">
-            Đã học tới từ số
-            <input
-              type="number"
-              min={0}
-              max={cls.word_count}
-              value={mark}
-              onChange={(e) => setMark(Number(e.target.value))}
-              className={`${field} mt-1 block w-28 font-normal`}
-            />
-          </label>
-          <button onClick={saveMark} className={primary}>
-            Lưu mốc
-          </button>
-          <button onClick={() => setFixing(false)} className={quiet}>
-            Hủy
-          </button>
-        </div>
+      {adding && (
+        <AddDecks
+          cls={cls}
+          onClose={(saved) => {
+            setAdding(false);
+            if (saved) onChange();
+          }}
+        />
       )}
-
-      {next ? (
-        <Link
-          href={checkUrl(cls.id, next.from, next.to, 'normal')}
-          className="mt-4 flex h-14 items-center justify-center rounded-xl bg-brand px-4 text-center text-[17px] font-extrabold text-white hover:bg-brand-dark"
-        >
-          Kiểm tra buổi này (từ {next.from} → {next.to})
-        </Link>
-      ) : (
-        <p className="mt-4 rounded-xl bg-tint-mint p-4 text-[15px] font-bold text-brand-ink">
-          Lớp đã học hết kho từ. Vẫn ôn lại được ở dưới.
+      {cls.vocab_sets.length === 0 ? (
+        <p className="mt-3 text-[14px] text-body">
+          Lớp chưa có kho từ. Bấm “Thêm kho” để chọn chủ đề, học sinh sẽ thấy và học được ngay.
         </p>
+      ) : (
+        <ul className="mt-2 divide-y divide-gray-100">
+          {cls.vocab_sets.map((d) => (
+            <DeckRow key={d.id} cls={cls} deck={d} onChange={onChange} onError={onError} />
+          ))}
+        </ul>
       )}
-
-      <h2 className="mt-6 mb-1 text-[16px] font-extrabold text-brand-ink">Ôn lại / kiểm tra lại</h2>
-      <Review key={cls.progress} cls={cls} />
 
       <h2 className="mt-6 text-[16px] font-extrabold text-brand-ink">Các buổi đã kiểm</h2>
       {cls.sessions.length === 0 ? (
@@ -300,22 +261,170 @@ function Sessions({
               key={s.id}
               className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]"
             >
-              <span>
+              <span className="min-w-0 wrap-anywhere">
                 <b className="text-brand-ink">
-                  Từ {s.from} → {s.to}
+                  {s.vocab_set_title ?? 'Kho đã xóa'}: từ {s.from} → {s.to}
                 </b>{' '}
                 <span className="text-body">
                   · {s.kind === 'makeup' ? 'Ôn lại' : 'Buổi thường'} ·{' '}
                   {when.format(new Date(s.ended_at))}
                 </span>
               </span>
-              <Link href={checkUrl(cls.id, s.from, s.to, 'makeup')} className={rowBtn}>
-                <Icon name="eye" className="h-4 w-4" /> Mở lại
-              </Link>
+              {s.vocab_set_id !== null && attached.has(s.vocab_set_id) && (
+                <Link
+                  href={checkUrl(cls.id, s.vocab_set_id, s.from, s.to, 'makeup')}
+                  className={rowBtn}
+                >
+                  <Icon name="eye" className="h-4 w-4" /> Mở lại
+                </Link>
+              )}
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** One bank of the class: today's check, a review, "Sửa mốc", and taking it out. */
+function DeckRow({
+  cls,
+  deck,
+  onChange,
+  onError,
+}: {
+  cls: Detail;
+  deck: Schemas['ClassDeck'];
+  onChange: () => void;
+  onError: (msg: string) => void;
+}) {
+  const next = nextRange(deck.progress, cls.batch_size, deck.word_count);
+  const [open, setOpen] = useState<'review' | 'mark' | null>(null);
+  const [mark, setMark] = useState(deck.progress);
+  const { ask, dialog } = useConfirm();
+  const toggle = (what: 'review' | 'mark') => {
+    setMark(deck.progress);
+    setOpen((o) => (o === what ? null : what));
+  };
+
+  async function saveMark() {
+    const { error } = await browserApi.PUT('/v1/manage/classes/{id}/vocab-sets/{setId}', {
+      params: { path: { id: cls.id, setId: deck.id } },
+      body: { progress: mark },
+    });
+    if (error) return onError(errorText(error));
+    onError('');
+    setOpen(null);
+    onChange();
+  }
+
+  const remove = () =>
+    ask({
+      title: 'Gỡ kho khỏi lớp?',
+      body: (
+        <>
+          Học sinh sẽ không còn thấy <b className="text-brand-ink">{deck.title}</b> trong lớp này.
+          {deck.progress > 0 &&
+            ` Mốc ${deck.progress}/${deck.word_count} sẽ mất, sau này gắn lại thì tính từ đầu.`}{' '}
+          Kho vẫn còn trong Kho từ vựng.
+        </>
+      ),
+      action: 'Gỡ kho',
+      run: async () => {
+        const failed = await saveDecks(
+          cls,
+          cls.vocab_sets.map((d) => d.id).filter((id) => id !== deck.id),
+        );
+        if (failed) return failed;
+        onChange();
+      },
+    });
+
+  return (
+    <li className="py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="min-w-0 text-[16px] font-bold text-brand-ink wrap-anywhere">
+          {deck.title} <LevelBadge level={deck.level} />{' '}
+          {deck.id === cls.current_set_id && (
+            <span className="inline-block rounded-full bg-tint-cream px-2.5 py-0.5 align-middle text-[13px] font-bold">
+              Đang học
+            </span>
+          )}
+        </span>
+        <span className="text-[14px] text-body">
+          Đã học {deck.progress}/{deck.word_count} từ
+        </span>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-brand-sky">
+        <div
+          className="h-full rounded-full bg-brand"
+          style={{ width: `${deck.word_count ? (deck.progress / deck.word_count) * 100 : 0}%` }}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {next ? (
+          <Link
+            href={checkUrl(cls.id, deck.id, next.from, next.to, 'normal')}
+            className={`${deck.id === cls.current_set_id ? primary : outline} max-sm:w-full`}
+          >
+            Kiểm tra từ {next.from} → {next.to}
+          </Link>
+        ) : (
+          <span className="inline-flex min-h-11 items-center rounded-lg bg-tint-mint px-4 text-[14px] font-bold text-brand-ink">
+            Đã học hết
+          </span>
+        )}
+        <button
+          onClick={() => toggle('review')}
+          aria-expanded={open === 'review'}
+          aria-label={`Ôn lại ${deck.title}`}
+          className={rowBtn}
+        >
+          Ôn lại
+        </button>
+        <button
+          onClick={() => toggle('mark')}
+          aria-expanded={open === 'mark'}
+          aria-label={`Sửa mốc ${deck.title}`}
+          className={rowBtn}
+        >
+          Sửa mốc
+        </button>
+        <button
+          onClick={remove}
+          aria-label={`Gỡ ${deck.title} khỏi lớp`}
+          className={`${danger} ml-auto`}
+        >
+          Gỡ
+        </button>
+      </div>
+      {open === 'review' && (
+        <div className="mt-3 rounded-xl bg-brand-soft p-4">
+          <Review key={deck.progress} cls={cls} deck={deck} />
+        </div>
+      )}
+      {open === 'mark' && (
+        <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl bg-brand-soft p-4">
+          <label className="text-[14px] font-bold text-brand-ink">
+            Đã học tới từ số
+            <input
+              type="number"
+              min={0}
+              max={deck.word_count}
+              value={mark}
+              onChange={(e) => setMark(Number(e.target.value))}
+              className={`${field} mt-1 block w-28 font-normal`}
+            />
+          </label>
+          <button onClick={saveMark} className={primary}>
+            Lưu mốc
+          </button>
+          <button onClick={() => setOpen(null)} className={quiet}>
+            Hủy
+          </button>
+        </div>
+      )}
+      {dialog}
+    </li>
   );
 }

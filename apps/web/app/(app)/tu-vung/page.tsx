@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { AppPage } from '@/components/app/AppPage';
 import { getVocabSets } from '@/lib/data';
@@ -17,7 +18,14 @@ async function Trainer() {
 
 export default function VocabPage() {
   return (
-    <AppPage title="Từ vựng">
+    <AppPage title="Từ vựng" intro="Kho từ vựng cộng đồng: chọn chủ đề bạn thích rồi học.">
+      <p className="mb-5 text-[15px] text-body">
+        Tìm từ cô giao ở lớp? Vào{' '}
+        <Link href="/lop-cua-toi" className="font-bold text-brand underline">
+          Lớp của tôi
+        </Link>
+        .
+      </p>
       <Suspense fallback={<div className="h-[420px] rounded-2xl bg-gray-100 animate-pulse" />}>
         <Trainer />
       </Suspense>

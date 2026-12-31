@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { LevelBadge } from '@/components/LevelFilter';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
-import { card, primary, quiet, useConfirm } from '../../ui';
+import { card, outline, primary, quiet, useConfirm } from '../../ui';
 import { badKeys, changesOf, countChanges, oneLine, rowsOf, type Row } from '../rows';
 import { AiFilePick } from '../AiFilePick';
+import { DeckInfo } from '../DeckInfo';
 import { useUnsaved } from '../useUnsaved';
 import { WordGrid } from '../WordGrid';
 
@@ -24,6 +26,7 @@ export function DeckEditor({ id }: { id: number }) {
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [savedNow, setSavedNow] = useState(false);
+  const [naming, setNaming] = useState(false);
 
   const changes = useMemo(() => changesOf(deck?.words ?? [], rows), [deck, rows]);
   const dirty = countChanges(changes) > 0;
@@ -114,10 +117,34 @@ export function DeckEditor({ id }: { id: number }) {
   return (
     <main className="mx-auto max-w-site px-4 py-8">
       {back}
-      <h1 className="mt-1 text-[26px] font-extrabold text-brand-ink wrap-anywhere">{deck.title}</h1>
-      <p className="mt-1 text-[14px] text-body">
-        {deck.word_count} từ · {deck.class_count} lớp đang dùng
-      </p>
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-extrabold text-brand-ink wrap-anywhere">
+            {deck.title} <LevelBadge level={deck.level} />
+          </h1>
+          <p className="mt-1 text-[14px] text-body">
+            {deck.word_count} từ · {deck.class_count} lớp đang dùng ·{' '}
+            {deck.public ? 'Công khai cho mọi người' : 'Chưa công khai'}
+          </p>
+        </div>
+        <button type="button" onClick={() => setNaming(true)} className={outline}>
+          <Icon name="pencil" className="h-4 w-4" />
+          Tên, trình độ, công khai
+        </button>
+      </div>
+      {naming && (
+        <DeckInfo
+          deck={deck}
+          onClose={(saved) => {
+            setNaming(false);
+            // Only what the dialog edits: words typed in the grid stay unsaved, as they were.
+            if (saved)
+              setDeck(
+                (d) => d && { ...d, title: saved.title, level: saved.level, public: saved.public },
+              );
+          }}
+        />
+      )}
       <section className={`${card} mt-5`}>
         <fieldset disabled={busy} className="min-w-0">
           <WordGrid

@@ -74,7 +74,7 @@ async function VocabGrid() {
   const sets = await getVocabSets();
   return (
     <div className="mt-10 grid sm:grid-cols-3 gap-6">
-      {sets.map((s) => (
+      {sets.slice(0, 6).map((s) => (
         <VocabSetCard key={s.id} set={s} />
       ))}
     </div>

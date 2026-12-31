@@ -18,7 +18,7 @@ var (
 	errEmptyDeck = errors.New("a word bank needs at least one word")
 )
 
-// DeckDetail is a class word bank with its words in order.
+// DeckDetail is a word bank with its words in order.
 type DeckDetail struct {
 	DeckSummary
 	Words []Word `json:"words"`
@@ -39,11 +39,16 @@ type WordChanges struct {
 	ImportID int64 `json:"import_id"`
 }
 
-func (s *Service) GetDeck(ctx context.Context, id int64) (DeckDetail, error) {
+func (s *Service) summary(ctx context.Context, id int64) (DeckSummary, error) {
 	r, err := s.q.GetDeck(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return DeckDetail{}, ErrNotFound
+		return DeckSummary{}, ErrNotFound
 	}
+	return DeckSummary{ID: r.ID, Title: r.Title, Level: r.Level, Public: r.Public, WordCount: int(r.WordCount), ClassCount: int(r.ClassCount)}, err
+}
+
+func (s *Service) GetDeck(ctx context.Context, id int64) (DeckDetail, error) {
+	sum, err := s.summary(ctx, id)
 	if err != nil {
 		return DeckDetail{}, err
 	}
@@ -51,10 +56,7 @@ func (s *Service) GetDeck(ctx context.Context, id int64) (DeckDetail, error) {
 	if err != nil {
 		return DeckDetail{}, err
 	}
-	return DeckDetail{
-		DeckSummary: DeckSummary{ID: r.ID, Title: r.Title, Public: r.Public, WordCount: int(r.WordCount), ClassCount: int(r.ClassCount)},
-		Words:       words,
-	}, nil
+	return DeckDetail{DeckSummary: sum, Words: words}, nil
 }
 
 // SaveWords applies one save of the grid. Words that stay keep their id, which students' known words hang on.

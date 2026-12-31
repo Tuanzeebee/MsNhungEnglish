@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { LevelBadge, LevelFilter } from '@/components/LevelFilter';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
+import type { Level } from '@/lib/levels';
 import { card, danger, primary, rowBtn, useConfirm } from '../ui';
+import { DeckInfo } from './DeckInfo';
 import { importStatus, isReading } from './table-file';
 
 type Deck = Schemas['DeckSummary'];
@@ -14,6 +17,8 @@ export function DeckList() {
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [files, setFiles] = useState<Schemas['VocabImport'][]>([]);
   const [error, setError] = useState('');
+  const [level, setLevel] = useState<Level>('');
+  const [naming, setNaming] = useState<Deck | null>(null);
   const { ask, dialog } = useConfirm();
 
   const load = useCallback(
@@ -81,7 +86,7 @@ export function DeckList() {
       },
     });
 
-  const own = (decks ?? []).filter((d) => !d.public);
+  const shown = (decks ?? []).filter((d) => !level || d.level === level);
 
   return (
     <main className="mx-auto max-w-site px-4 py-8">
@@ -93,15 +98,22 @@ export function DeckList() {
         </Link>
       </div>
       <p className="mt-2 text-[14px] text-body">
-        Kho từ dùng cho lớp học. Học sinh chỉ thấy kho của lớp mình, kho không hiện ở trang Từ vựng
-        công khai.
+        Mỗi chủ đề một kho. Gắn kho vào lớp ở trang{' '}
+        <Link href="/quan-tri/lop" className="font-bold text-brand underline">
+          Lớp học
+        </Link>{' '}
+        thì học sinh lớp đó học được. Bật Công khai thì mọi người học được ở trang{' '}
+        <Link href="/tu-vung" className="font-bold text-brand underline">
+          Từ vựng
+        </Link>
+        .
       </p>
       <p className="mt-3 rounded-lg bg-tint-cream px-4 py-3 text-[14px] text-brand-ink">
         <b>Lưu ý:</b> kho đang có lớp dùng thì không xóa được. Muốn xóa, cô hoặc trợ giảng vào{' '}
         <Link href="/quan-tri/lop" className="font-bold text-brand underline">
           Lớp học
         </Link>{' '}
-        đổi các lớp đó sang kho khác (hoặc xóa lớp) trước.
+        gỡ kho khỏi các lớp đó trước.
       </p>
       {error && <p className="mt-4 text-[14px] font-bold text-danger">{error}</p>}
 
@@ -141,25 +153,47 @@ export function DeckList() {
         </section>
       )}
 
-      <div className={`${card} mt-6 divide-y divide-gray-100`}>
+      {decks && (
+        <div className="mt-6">
+          <LevelFilter items={decks} value={level} onChange={setLevel} />
+        </div>
+      )}
+      <div className={`${card} mt-4 divide-y divide-gray-100`}>
         {decks === null ? (
           <div className="h-32 animate-pulse" />
-        ) : own.length === 0 ? (
-          <p className="p-6 text-[14px] text-body">Chưa có kho từ nào. Bấm “Tạo kho mới”.</p>
+        ) : shown.length === 0 ? (
+          <p className="p-6 text-[14px] text-body">
+            {decks.length
+              ? `Chưa có kho nào ở trình độ ${level}.`
+              : 'Chưa có kho từ nào. Bấm “Tạo kho mới”.'}
+          </p>
         ) : (
-          own.map((d) => (
+          shown.map((d) => (
             <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div>
-                <b className="text-brand-ink">{d.title}</b>
+              <div className="min-w-0">
+                <b className="text-brand-ink wrap-anywhere">{d.title}</b>{' '}
+                <LevelBadge level={d.level} />{' '}
+                {d.public && (
+                  <span className="inline-block rounded-full bg-tint-mint px-2.5 py-0.5 align-middle text-[13px] font-bold text-brand-ink">
+                    Công khai
+                  </span>
+                )}
                 <p className="text-[13px] text-body">
                   {d.word_count} từ · {d.class_count} lớp đang dùng
                 </p>
               </div>
-              <div className="flex w-full gap-2 sm:w-auto">
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                 <Link href={`/quan-tri/tu-vung/${d.id}`} className={rowBtn}>
                   <Icon name="pencil" className="h-4 w-4" />
                   Xem / sửa từ
                 </Link>
+                <button
+                  onClick={() => setNaming(d)}
+                  aria-label={`Tên, trình độ, công khai: ${d.title}`}
+                  className={rowBtn}
+                >
+                  Trình độ, công khai
+                </button>
                 <button
                   onClick={() => remove(d)}
                   disabled={d.class_count > 0}
@@ -174,6 +208,15 @@ export function DeckList() {
           ))
         )}
       </div>
+      {naming && (
+        <DeckInfo
+          deck={naming}
+          onClose={(saved) => {
+            setNaming(null);
+            if (saved) load();
+          }}
+        />
+      )}
       {dialog}
     </main>
   );

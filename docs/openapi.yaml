@@ -1027,7 +1027,7 @@ paths:
     get:
       tags: [vocab]
       operationId: listDecks
-      summary: Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên)
+      summary: Mọi kho từ của cô, kèm số từ và số lớp đang dùng (không gồm bộ từ mẫu)
       responses:
         '200':
           description: OK
@@ -1041,7 +1041,7 @@ paths:
     post:
       tags: [vocab]
       operationId: createDeck
-      summary: Tạo kho từ của lớp (không hiện ở trang từ vựng công khai)
+      summary: Tạo kho từ (chưa công khai)
       description: 409 khi file `import_id` đã được lưu hoặc đã bỏ.
       requestBody:
         required: true
@@ -1117,7 +1117,7 @@ paths:
     get:
       tags: [vocab]
       operationId: getDeck
-      summary: Một kho từ của lớp kèm toàn bộ từ, theo thứ tự (404 với bộ từ công khai)
+      summary: Một kho từ kèm toàn bộ từ, theo thứ tự (404 với bộ từ mẫu)
       responses:
         '200':
           description: OK
@@ -1127,6 +1127,27 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [vocab]
+      operationId: updateDeck
+      summary: Đổi tên, trình độ, công khai kho từ
+      description: Kho công khai thì ai cũng học được ở trang từ vựng. Các lớp đang dùng kho không bị ảnh hưởng.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeckInfo' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       tags: [vocab]
       operationId: deleteDeck
@@ -1284,8 +1305,8 @@ paths:
     put:
       tags: [classes]
       operationId: updateClass
-      summary: Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ, lịch học)
-      description: Mốc phải nằm trong khoảng 0 đến số từ của kho.
+      summary: Sửa lớp (tên, các kho từ, số từ mỗi buổi, lịch học)
+      description: Kho ở lại lớp thì giữ nguyên mốc, kho bị gỡ thì mất mốc. Sửa mốc ở `/vocab-sets/{setId}`.
       requestBody:
         required: true
         content:
@@ -1311,6 +1332,31 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/manage/classes/{id}/vocab-sets/{setId}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+      - { name: setId, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [classes]
+      operationId: setClassProgress
+      summary: Sửa mốc của lớp trong một kho từ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassProgressInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/manage/classes/{id}/join-code:
     parameters: [{ $ref: '#/components/parameters/ID' }]
@@ -1395,7 +1441,8 @@ paths:
       operationId: endClassSession
       summary: Kết thúc buổi kiểm tra từ vựng
       description: >-
-        Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn;
+        Ghi lịch sử buổi của một kho từ trong lớp (404 khi lớp không học kho đó). Mốc và đoạn từ đều tính theo kho
+        này. `normal` đặt mốc = max(mốc, to), nên bấm hai lần không nhảy hai đoạn;
         `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có
         from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây
         (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
@@ -1436,7 +1483,7 @@ paths:
     get:
       tags: [classes]
       operationId: viewClass
-      summary: Lớp kèm toàn bộ từ của kho, theo thứ tự
+      summary: Lớp và các kho từ của lớp (chưa kèm từ)
       description: >-
         Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được;
         người khác nhận 404.
@@ -1446,6 +1493,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClassView' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/classes/{id}/vocab-sets/{setId}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+      - { name: setId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [classes]
+      operationId: viewClassWords
+      summary: Toàn bộ từ của một kho trong lớp, theo thứ tự
+      description: Ai xem được lớp thì xem được. 404 khi lớp không học kho này.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassWords' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -2260,14 +2326,19 @@ components:
           type: array
           items: { $ref: '#/components/schemas/FullOption' }
 
+    VocabLevel:
+      type: string
+      enum: ['', A1, A2, B1, B2, C1, C2]
+      description: Trình độ của kho từ, trống = chưa đặt
     VocabSet:
       type: object
-      required: [id, slug, title, icon, is_sample, words]
+      required: [id, slug, title, icon, level, is_sample, words]
       properties:
         id: { type: integer, format: int64 }
         slug: { type: string }
         title: { type: string }
         icon: { type: string, description: 'Khóa icon (work, travel, family, ...)' }
+        level: { $ref: '#/components/schemas/VocabLevel' }
         is_sample: { type: boolean }
         words:
           type: array
@@ -2296,15 +2367,12 @@ components:
         example: { type: string, maxLength: 500 }
     DeckSummary:
       type: object
-      required: [id, title, public, word_count, class_count]
+      required: [id, title, level, public, word_count, class_count]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
-        public:
-          {
-            type: boolean,
-            description: 'true = bộ từ theo chủ đề ở trang /tu-vung; false = kho của lớp',
-          }
+        level: { $ref: '#/components/schemas/VocabLevel' }
+        public: { type: boolean, description: Ai cũng học được ở trang /tu-vung }
         word_count: { type: integer }
         class_count: { type: integer }
     DeckDetail:
@@ -2346,12 +2414,21 @@ components:
           maxItems: 5000
           items: { $ref: '#/components/schemas/VocabWordInput' }
         import_id: { $ref: '#/components/schemas/SavedImport' }
+    DeckInfo:
+      type: object
+      required: [title, level, public]
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 200 }
+        level: { $ref: '#/components/schemas/VocabLevel' }
+        public: { type: boolean }
     DeckInput:
       type: object
       required: [title, words]
       additionalProperties: false
       properties:
         title: { type: string, maxLength: 200 }
+        level: { $ref: '#/components/schemas/VocabLevel' }
         words:
           type: array
           maxItems: 5000
@@ -2443,29 +2520,33 @@ components:
       properties:
         row: { type: integer }
         message: { type: string }
+    ClassDeck:
+      type: object
+      required: [id, title, level, word_count, progress]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        level: { $ref: '#/components/schemas/VocabLevel' }
+        word_count: { type: integer }
+        progress:
+          { type: integer, description: 'Lớp đã kiểm tới từ số mấy của kho (0 = chưa kiểm)' }
+    CurrentSetID:
+      type: [integer, 'null']
+      format: int64
+      description: >-
+        Kho lớp học tiếp: kho của buổi thường gần nhất nếu chưa hết, không thì kho chưa hết đầu tiên. null = lớp chưa có
+        kho nào hoặc đã học hết.
     ClassSummary:
       type: object
-      required:
-        [
-          id,
-          name,
-          vocab_set_id,
-          vocab_set_title,
-          batch_size,
-          progress,
-          word_count,
-          member_count,
-          visit,
-          slots,
-        ]
+      required: [id, name, batch_size, vocab_sets, current_set_id, member_count, visit, slots]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        vocab_set_id: { type: integer, format: int64 }
-        vocab_set_title: { type: string }
         batch_size: { type: integer, description: 'Số từ mặc định mỗi buổi kiểm tra' }
-        progress: { type: integer, description: 'Lớp đã kiểm tới từ số mấy (0 = chưa kiểm)' }
-        word_count: { type: integer }
+        vocab_sets:
+          type: array
+          items: { $ref: '#/components/schemas/ClassDeck' }
+        current_set_id: { $ref: '#/components/schemas/CurrentSetID' }
         member_count: { type: integer }
         visit:
           type: boolean
@@ -2502,9 +2583,12 @@ components:
         email: { type: string }
     ClassSession:
       type: object
-      required: [id, from, to, kind, ended_at]
+      required: [id, vocab_set_id, vocab_set_title, from, to, kind, ended_at]
       properties:
         id: { type: integer, format: int64 }
+        vocab_set_id:
+          { type: [integer, 'null'], format: int64, description: 'null = kho đã bị xoá' }
+        vocab_set_title: { type: [string, 'null'] }
         from: { type: integer }
         to: { type: integer }
         kind:
@@ -2832,11 +2916,15 @@ components:
           items: { type: integer, format: int64 }
     ClassInput:
       type: object
-      required: [name, vocab_set_id]
+      required: [name]
       additionalProperties: false
       properties:
         name: { type: string, maxLength: 100 }
-        vocab_set_id: { type: integer, format: int64 }
+        vocab_set_ids:
+          type: array
+          maxItems: 200
+          description: 'Các kho từ của lớp, theo thứ tự muốn hiện. Bỏ trống thì gắn kho sau.'
+          items: { type: integer, format: int64 }
         batch_size: { type: integer, minimum: 0, maximum: 200, description: '0 hoặc bỏ trống = 20' }
         slots:
           type: array
@@ -2845,34 +2933,51 @@ components:
           items: { $ref: '#/components/schemas/ClassSlot' }
     ClassUpdate:
       type: object
-      required: [name, vocab_set_id, batch_size, progress]
+      required: [name, batch_size]
       additionalProperties: false
       properties:
         name: { type: string, maxLength: 100 }
-        vocab_set_id: { type: integer, format: int64 }
+        vocab_set_ids:
+          type: array
+          maxItems: 200
+          description: 'Thay danh sách kho. Bỏ trường này thì giữ nguyên các kho, mảng rỗng thì gỡ hết.'
+          items: { type: integer, format: int64 }
         batch_size: { type: integer, minimum: 1, maximum: 200 }
-        progress: { type: integer, minimum: 0 }
         slots:
           type: array
           maxItems: 21
           description: 'Thay toàn bộ lịch học. Bỏ trường này thì giữ nguyên lịch, mảng rỗng thì xoá lịch.'
           items: { $ref: '#/components/schemas/ClassSlot' }
-    SessionInput:
+    ClassProgressInput:
       type: object
-      required: [from, to, kind]
+      required: [progress]
       additionalProperties: false
       properties:
+        progress: { type: integer, minimum: 0, description: 'Không quá số từ của kho' }
+    SessionInput:
+      type: object
+      required: [vocab_set_id, from, to, kind]
+      additionalProperties: false
+      properties:
+        vocab_set_id: { type: integer, format: int64 }
         from: { type: integer, minimum: 1 }
         to: { type: integer, minimum: 1 }
         kind: { type: string, enum: [normal, makeup] }
     ClassView:
       type: object
-      required: [id, name, batch_size, progress, words]
+      required: [id, name, batch_size, vocab_sets, current_set_id]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
         batch_size: { type: integer }
-        progress: { type: integer }
+        vocab_sets:
+          type: array
+          items: { $ref: '#/components/schemas/ClassDeck' }
+        current_set_id: { $ref: '#/components/schemas/CurrentSetID' }
+    ClassWords:
+      type: object
+      required: [words]
+      properties:
         words:
           type: array
           items: { $ref: '#/components/schemas/VocabWord' }
@@ -2940,7 +3045,7 @@ components:
       properties:
         word_ids:
           type: array
-          maxItems: 5000
+          maxItems: 20000
           items: { type: integer, format: int64 }
 
     LeadInput:

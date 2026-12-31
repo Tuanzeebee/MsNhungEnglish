@@ -848,11 +848,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên) */
+        /** Mọi kho từ của cô, kèm số từ và số lớp đang dùng (không gồm bộ từ mẫu) */
         get: operations["listDecks"];
         put?: never;
         /**
-         * Tạo kho từ của lớp (không hiện ở trang từ vựng công khai)
+         * Tạo kho từ (chưa công khai)
          * @description 409 khi file `import_id` đã được lưu hoặc đã bỏ.
          */
         post: operations["createDeck"];
@@ -913,9 +913,13 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Một kho từ của lớp kèm toàn bộ từ, theo thứ tự (404 với bộ từ công khai) */
+        /** Một kho từ kèm toàn bộ từ, theo thứ tự (404 với bộ từ mẫu) */
         get: operations["getDeck"];
-        put?: never;
+        /**
+         * Đổi tên, trình độ, công khai kho từ
+         * @description Kho công khai thì ai cũng học được ở trang từ vựng. Các lớp đang dùng kho không bị ảnh hưởng.
+         */
+        put: operations["updateDeck"];
         post?: never;
         /** Xoá kho từ (409 khi còn lớp dùng) */
         delete: operations["deleteDeck"];
@@ -1012,13 +1016,33 @@ export interface paths {
         /** Lớp, học sinh trong lớp và 30 buổi kiểm tra gần nhất */
         get: operations["getClass"];
         /**
-         * Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ, lịch học)
-         * @description Mốc phải nằm trong khoảng 0 đến số từ của kho.
+         * Sửa lớp (tên, các kho từ, số từ mỗi buổi, lịch học)
+         * @description Kho ở lại lớp thì giữ nguyên mốc, kho bị gỡ thì mất mốc. Sửa mốc ở `/vocab-sets/{setId}`.
          */
         put: operations["updateClass"];
         post?: never;
         /** Xoá lớp */
         delete: operations["deleteClass"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/vocab-sets/{setId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa mốc của lớp trong một kho từ */
+        put: operations["setClassProgress"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1100,7 +1124,7 @@ export interface paths {
         put?: never;
         /**
          * Kết thúc buổi kiểm tra từ vựng
-         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
+         * @description Ghi lịch sử buổi của một kho từ trong lớp (404 khi lớp không học kho đó). Mốc và đoạn từ đều tính theo kho này. `normal` đặt mốc = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
          */
         post: operations["endClassSession"];
         delete?: never;
@@ -1136,10 +1160,33 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Lớp kèm toàn bộ từ của kho, theo thứ tự
+         * Lớp và các kho từ của lớp (chưa kèm từ)
          * @description Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được; người khác nhận 404.
          */
         get: operations["viewClass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/classes/{id}/vocab-sets/{setId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Toàn bộ từ của một kho trong lớp, theo thứ tự
+         * @description Ai xem được lớp thì xem được. 404 khi lớp không học kho này.
+         */
+        get: operations["viewClassWords"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1659,6 +1706,11 @@ export interface components {
             is_correct: boolean;
             options: components["schemas"]["FullOption"][];
         };
+        /**
+         * @description Trình độ của kho từ, trống = chưa đặt
+         * @enum {string}
+         */
+        VocabLevel: "" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
         VocabSet: {
             /** Format: int64 */
             id: number;
@@ -1666,6 +1718,7 @@ export interface components {
             title: string;
             /** @description Khóa icon (work, travel, family, ...) */
             icon: string;
+            level: components["schemas"]["VocabLevel"];
             is_sample: boolean;
             words: components["schemas"]["VocabWord"][];
         };
@@ -1692,7 +1745,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             title: string;
-            /** @description true = bộ từ theo chủ đề ở trang /tu-vung; false = kho của lớp */
+            level: components["schemas"]["VocabLevel"];
+            /** @description Ai cũng học được ở trang /tu-vung */
             public: boolean;
             word_count: number;
             class_count: number;
@@ -1717,8 +1771,14 @@ export interface components {
             add?: components["schemas"]["VocabWordInput"][];
             import_id?: components["schemas"]["SavedImport"];
         };
+        DeckInfo: {
+            title: string;
+            level: components["schemas"]["VocabLevel"];
+            public: boolean;
+        };
         DeckInput: {
             title: string;
+            level?: components["schemas"]["VocabLevel"];
             words: components["schemas"]["VocabWordInput"][];
             import_id?: components["schemas"]["SavedImport"];
         };
@@ -1792,18 +1852,28 @@ export interface components {
             row: number;
             message: string;
         };
+        ClassDeck: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            level: components["schemas"]["VocabLevel"];
+            word_count: number;
+            /** @description Lớp đã kiểm tới từ số mấy của kho (0 = chưa kiểm) */
+            progress: number;
+        };
+        /**
+         * Format: int64
+         * @description Kho lớp học tiếp: kho của buổi thường gần nhất nếu chưa hết, không thì kho chưa hết đầu tiên. null = lớp chưa có kho nào hoặc đã học hết.
+         */
+        CurrentSetID: number | null;
         ClassSummary: {
             /** Format: int64 */
             id: number;
             name: string;
-            /** Format: int64 */
-            vocab_set_id: number;
-            vocab_set_title: string;
             /** @description Số từ mặc định mỗi buổi kiểm tra */
             batch_size: number;
-            /** @description Lớp đã kiểm tới từ số mấy (0 = chưa kiểm) */
-            progress: number;
-            word_count: number;
+            vocab_sets: components["schemas"]["ClassDeck"][];
+            current_set_id: components["schemas"]["CurrentSetID"];
             member_count: number;
             /** @description Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh */
             visit: boolean;
@@ -1827,6 +1897,12 @@ export interface components {
         ClassSession: {
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description null = kho đã bị xoá
+             */
+            vocab_set_id: number | null;
+            vocab_set_title: string | null;
             from: number;
             to: number;
             /**
@@ -2061,8 +2137,8 @@ export interface components {
         };
         ClassInput: {
             name: string;
-            /** Format: int64 */
-            vocab_set_id: number;
+            /** @description Các kho từ của lớp, theo thứ tự muốn hiện. Bỏ trống thì gắn kho sau. */
+            vocab_set_ids?: number[];
             /** @description 0 hoặc bỏ trống = 20 */
             batch_size?: number;
             /** @description Lịch học. Các khung giờ của cùng một lớp không được trùng nhau. */
@@ -2070,14 +2146,19 @@ export interface components {
         };
         ClassUpdate: {
             name: string;
-            /** Format: int64 */
-            vocab_set_id: number;
+            /** @description Thay danh sách kho. Bỏ trường này thì giữ nguyên các kho, mảng rỗng thì gỡ hết. */
+            vocab_set_ids?: number[];
             batch_size: number;
-            progress: number;
             /** @description Thay toàn bộ lịch học. Bỏ trường này thì giữ nguyên lịch, mảng rỗng thì xoá lịch. */
             slots?: components["schemas"]["ClassSlot"][];
         };
+        ClassProgressInput: {
+            /** @description Không quá số từ của kho */
+            progress: number;
+        };
         SessionInput: {
+            /** Format: int64 */
+            vocab_set_id: number;
             from: number;
             to: number;
             /** @enum {string} */
@@ -2088,7 +2169,10 @@ export interface components {
             id: number;
             name: string;
             batch_size: number;
-            progress: number;
+            vocab_sets: components["schemas"]["ClassDeck"][];
+            current_set_id: components["schemas"]["CurrentSetID"];
+        };
+        ClassWords: {
             words: components["schemas"]["VocabWord"][];
         };
         ClassDirectoryEntry: {
@@ -3950,6 +4034,37 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    updateDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckInfo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     deleteDeck: {
         parameters: {
             query?: never;
@@ -4232,6 +4347,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    setClassProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     renewJoinCode: {
         parameters: {
             query?: never;
@@ -4435,6 +4582,32 @@ export interface operations {
                     "application/json": components["schemas"]["ClassView"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    viewClassWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassWords"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
         };

@@ -14,13 +14,14 @@ import (
 	"msnhung/api/internal/store"
 )
 
-const maxKnownWords = 5000
+const maxKnownWords = 20000 // more than one bank holds (MaxRows): a class can have many
 
 type Set struct {
 	ID       int64  `json:"id"`
 	Slug     string `json:"slug"`
 	Title    string `json:"title"`
 	Icon     string `json:"icon"`
+	Level    string `json:"level"` // A1 … C2, "" = not set
 	IsSample bool   `json:"is_sample"`
 	Words    []Word `json:"words"`
 }
@@ -56,6 +57,8 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: store.New(pool)} }
 
+// List returns the public sets with every word.
+// ponytail: one big answer; load the words per set when many large banks are public.
 func (s *Service) List(ctx context.Context) ([]Set, error) {
 	sets, err := s.q.ListVocabSets(ctx)
 	if err != nil {
@@ -75,7 +78,7 @@ func (s *Service) List(ctx context.Context) ([]Set, error) {
 		if ws == nil {
 			ws = []Word{}
 		}
-		out = append(out, Set{ID: st.ID, Slug: st.Slug, Title: st.Title, Icon: st.Icon, IsSample: st.IsSample, Words: ws})
+		out = append(out, Set{ID: st.ID, Slug: st.Slug, Title: st.Title, Icon: st.Icon, Level: st.Level, IsSample: st.IsSample, Words: ws})
 	}
 	return out, nil
 }

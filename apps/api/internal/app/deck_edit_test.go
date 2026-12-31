@@ -52,12 +52,12 @@ func TestEditDeck(t *testing.T) {
 	student := registerStudent(t, srv.URL, "sua-kho@example.com", "Học sinh")
 
 	classA := createClass(t, teacher, 10)
-	deck := classA.VocabSetID
+	deck := classA.VocabSets[0].ID
 	var classB classSummary
-	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "[Dữ liệu mẫu] Lớp B", "vocab_set_id": deck}, 201, &classB)
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "[Dữ liệu mẫu] Lớp B", "vocab_set_ids": []int64{deck}}, 201, &classB)
 	end := func(class int64, from, to int) {
 		t.Helper()
-		teacher.json("POST", fmt.Sprintf("/v1/manage/classes/%d/sessions", class), map[string]any{"from": from, "to": to, "kind": "normal"}, 201, nil)
+		teacher.json("POST", fmt.Sprintf("/v1/manage/classes/%d/sessions", class), map[string]any{"vocab_set_id": deck, "from": from, "to": to, "kind": "normal"}, 201, nil)
 	}
 	end(classA.ID, 1, 3)
 	end(classA.ID, 4, 5)
@@ -104,8 +104,8 @@ func TestEditDeck(t *testing.T) {
 		for _, s := range d.Sessions { // newest first
 			ranges = append(ranges, [2]int{s.From, s.To})
 		}
-		if d.Progress != progress || !slices.Equal(ranges, sessions) {
-			t.Fatalf("class %d: progress %d sessions %v, want %d %v", class, d.Progress, ranges, progress, sessions)
+		if !slices.Equal(d.marks(), []int{progress}) || !slices.Equal(ranges, sessions) {
+			t.Fatalf("class %d: progress %v sessions %v, want %d %v", class, d.marks(), ranges, progress, sessions)
 		}
 	}
 	check(classA.ID, 3, [2]int{3, 3}, [2]int{1, 2})

@@ -79,7 +79,7 @@ export function ClassList() {
                 <Link href={`/quan-tri/lop/${c.id}`} className="min-w-0 hover:underline">
                   <b className="block text-[15px] text-brand-ink wrap-anywhere">{c.name}</b>
                   <span className="text-[13px] text-body">
-                    {c.member_count} học sinh · Đã học {c.progress}/{c.word_count} từ
+                    {c.member_count} học sinh · {c.vocab_sets.length} kho từ
                   </span>
                 </Link>
                 <button
@@ -113,7 +113,8 @@ function Today({ classes }: { classes: ClassSummary[] }) {
       ) : (
         <ul className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {lessons.map(({ item: c, slot }) => {
-            const next = nextRange(c.progress, c.batch_size, c.word_count);
+            const deck = c.vocab_sets.find((d) => d.id === c.current_set_id);
+            const next = deck && nextRange(deck.progress, c.batch_size, deck.word_count);
             return (
               <li key={`${c.id}-${slot.start}`} className={`${card} flex flex-col p-5`}>
                 <p className="text-[15px] font-extrabold text-brand">
@@ -128,23 +129,32 @@ function Today({ classes }: { classes: ClassSummary[] }) {
                 <p className="mb-4 text-[14px] text-body">{c.member_count} học sinh</p>
                 {next ? (
                   <Link
-                    href={checkUrl(c.id, next.from, next.to, 'normal')}
-                    className="mt-auto flex h-12 items-center justify-center rounded-xl bg-brand px-3 text-center text-[15px] font-bold text-white hover:bg-brand-dark"
+                    href={checkUrl(c.id, deck.id, next.from, next.to, 'normal')}
+                    className="mt-auto flex min-h-12 items-center justify-center rounded-xl bg-brand px-3 py-2 text-center text-[15px] font-bold text-white wrap-anywhere hover:bg-brand-dark"
                   >
-                    Kiểm tra từ {next.from} → {next.to}
+                    Kiểm tra {deck.title}: từ {next.from} → {next.to}
                   </Link>
                 ) : (
                   <p className="mt-auto rounded-xl bg-tint-mint p-3 text-center text-[14px] font-bold text-brand-ink">
-                    Đã học hết kho từ
+                    {c.vocab_sets.length ? 'Đã học hết các kho từ' : 'Lớp chưa có kho từ'}
                   </p>
                 )}
-                <button
-                  onClick={() => setReview(c)}
-                  aria-label={`Ôn lại ${c.name}`}
-                  className="mt-2 h-11 rounded-xl border border-brand text-[15px] font-bold text-brand hover:bg-brand-soft"
-                >
-                  Ôn lại
-                </button>
+                {c.vocab_sets.length > 0 ? (
+                  <button
+                    onClick={() => setReview(c)}
+                    aria-label={`Ôn lại ${c.name}`}
+                    className="mt-2 h-11 rounded-xl border border-brand text-[15px] font-bold text-brand hover:bg-brand-soft"
+                  >
+                    Ôn lại / chọn kho khác
+                  </button>
+                ) : (
+                  <Link
+                    href={`/quan-tri/lop/${c.id}`}
+                    className="mt-2 flex h-11 items-center justify-center rounded-xl border border-brand text-[15px] font-bold text-brand hover:bg-brand-soft"
+                  >
+                    Thêm kho từ
+                  </Link>
+                )}
               </li>
             );
           })}
