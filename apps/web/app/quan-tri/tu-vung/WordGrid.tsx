@@ -44,12 +44,16 @@ export function WordGrid({
   note,
   saved,
   classCount = 0,
+  reading,
+  setReading,
 }: {
   rows: Row[];
   setRows: Dispatch<SetStateAction<Row[]>>;
   note: string;
   saved?: Saved[]; // the bank as stored: what differs is tinted
   classCount?: number;
+  reading: boolean; // a file or a paste is on its way: the page must not save yet, its rows would be lost
+  setReading: (reading: boolean) => void;
 }) {
   const uid = useId();
   const { ask, dialog } = useConfirm();
@@ -58,7 +62,6 @@ export function WordGrid({
   // The rows a filter found when it was set. Not computed again while typing: the row being corrected would vanish.
   const [found, setFound] = useState<Set<number> | null>(null);
   const [page, setPage] = useState(0);
-  const [reading, setReading] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
 
   const latest = useRef(rows);

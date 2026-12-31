@@ -9,6 +9,7 @@ import {
   isBlank,
   matchKeys,
   problems,
+  oneLine,
   rowsOf,
   type Saved,
 } from './rows.ts';
@@ -53,4 +54,5 @@ assert.equal(appendRows([...rows, ...blankRows(10)], [{ word: 'x', meaning: 'y' 
 assert.deepEqual([...matchKeys(rows, ' ĐẾN')], [rows[1]!.key]);
 assert.deepEqual([...matchKeys(rows, 'GO')], [rows[0]!.key]);
 assert.equal(new Set([...blankRows(5), ...rowsOf(saved)].map((r) => r.key)).size, 7);
+assert.deepEqual(oneLine(w(1, 'go', 'đi \r\n lại')), w(1, 'go', 'đi lại'));
 console.log('rows.check.ts: ok');

@@ -31,9 +31,9 @@ func TestParseTable(t *testing.T) {
 			},
 		},
 		{
-			name:      "commas with a quoted multi-line cell",
+			name:      "a line break inside a cell becomes a space: the grid has one-line cells",
 			in:        "1,case,trường hợp,,n.,/keɪs/,\"a, b\nc\"",
-			wantWords: []Word{{Word: "case", Meaning: "trường hợp", PartOfSpeech: "n.", IPA: "/keɪs/", Example: "a, b\nc"}},
+			wantWords: []Word{{Word: "case", Meaning: "trường hợp", PartOfSpeech: "n.", IPA: "/keɪs/", Example: "a, b c"}},
 		},
 		{
 			name:      "header row is skipped",
@@ -84,6 +84,46 @@ func TestParseTable(t *testing.T) {
 			name:      "no STT and the first word is \"word\"",
 			in:        "word\ttừ ngữ\ngo\tđi",
 			wantWords: []Word{{Word: "word", Meaning: "từ ngữ"}, {Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "no STT and \"word\" means \"từ\"",
+			in:        "word\ttừ\ngo\tđi\ncome\tđến",
+			wantWords: []Word{{Word: "word", Meaning: "từ"}, {Word: "go", Meaning: "đi"}, {Word: "come", Meaning: "đến"}},
+		},
+		{
+			name:      "no STT and \"vocabulary\" means \"từ vựng\"",
+			in:        "vocabulary\ttừ vựng\ngo\tđi",
+			wantWords: []Word{{Word: "vocabulary", Meaning: "từ vựng"}, {Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "no STT and the first word is \"no\"",
+			in:        "no\tkhông\ngo\tđi",
+			wantWords: []Word{{Word: "no", Meaning: "không"}, {Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "STT title makes a header whatever the word column is called",
+			in:        "STT\tTiếng Anh (US)\tNghĩa\n1\tgo\tđi",
+			wantWords: []Word{{Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "English header",
+			in:        "No\tVocabulary\tMeaning\n1\tgo\tđi",
+			wantWords: []Word{{Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "title row and an empty row above the header",
+			in:        "1200 TỪ VỰNG\t \t\n\t\t\nBài\tTừ mới\tÝ nghĩa\n1\tgo\tđi",
+			wantWords: []Word{{Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "a lone word above the data is kept, and does not decide the numbering",
+			in:        "UNIT 1\t\t\n1\tgo\tđi",
+			wantWords: []Word{{Word: "UNIT 1"}, {Word: "go", Meaning: "đi"}},
+		},
+		{
+			name:      "numbers written 1. and 2)",
+			in:        "1.\tgo\tđi\n2)\tcome\tđến",
+			wantWords: []Word{{Word: "go", Meaning: "đi"}, {Word: "come", Meaning: "đến"}},
 		},
 		{
 			name:      "blank STT cells still are the STT column",

@@ -28,6 +28,12 @@ function pick(get: (key: FieldKey) => string): Fields {
 }
 const trimmed = (row: Fields): Fields => pick((k) => row[k].trim());
 
+/** An <input> drops line breaks and glues the words around them: older banks may have some, so make them spaces. */
+export const oneLine = <T extends Fields>(w: T): T => ({
+  ...w,
+  ...pick((k) => w[k].replace(/\s*[\r\n]+\s*/g, ' ')),
+});
+
 export const rowsOf = (words: Words): Row[] =>
   words.map((w) => ({
     ...pick((k) => w[k] ?? ''),

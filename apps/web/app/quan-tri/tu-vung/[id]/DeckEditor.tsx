@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { card, primary, quiet, useConfirm } from '../../ui';
-import { badKeys, changesOf, countChanges, rowsOf, type Row } from '../rows';
+import { badKeys, changesOf, countChanges, oneLine, rowsOf, type Row } from '../rows';
 import { useUnsaved } from '../useUnsaved';
 import { WordGrid } from '../WordGrid';
 
@@ -21,18 +21,21 @@ export function DeckEditor({ id }: { id: number }) {
   const [failed, setFailed] = useState(''); // could not open the bank
   const [error, setError] = useState(''); // could not save
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [savedNow, setSavedNow] = useState(false);
 
   const changes = useMemo(() => changesOf(deck?.words ?? [], rows), [deck, rows]);
   const dirty = countChanges(changes) > 0;
   const bad = useMemo(() => badKeys(rows).size, [rows]);
-  useUnsaved(dirty, ask);
 
   const show = useCallback((d: Schemas['DeckDetail']) => {
-    setDeck(d);
-    setRows(rowsOf(d.words));
+    const words = d.words.map(oneLine);
+    setDeck({ ...d, words });
+    setRows(rowsOf(words));
     setError('');
   }, []);
+  const discard = useCallback(() => deck && show(deck), [deck, show]);
+  useUnsaved(dirty, ask, discard);
 
   /** Returns what went wrong, or nothing. */
   const load = useCallback(async () => {
@@ -122,6 +125,8 @@ export function DeckEditor({ id }: { id: number }) {
             note={NOTE}
             saved={deck.words}
             classCount={deck.class_count}
+            reading={reading}
+            setReading={setReading}
           />
         </fieldset>
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-gray-200 bg-white p-4 md:px-5">
@@ -164,7 +169,7 @@ export function DeckEditor({ id }: { id: number }) {
           <button
             type="button"
             onClick={save}
-            disabled={busy || !dirty || bad > 0}
+            disabled={busy || reading || !dirty || bad > 0}
             className={primary}
           >
             <Icon name="save" /> {busy ? 'Đang lưu…' : 'Lưu thay đổi'}

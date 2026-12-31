@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { browserApi, errorText } from '@/lib/api';
 import { card, field, primary, quiet, useConfirm } from '../../ui';
@@ -18,11 +18,18 @@ export function NewDeck() {
   const [title, setTitle] = useState('');
   const [rows, setRows] = useState(() => blankRows(10));
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
 
   const words = rows.filter((r) => !isBlank(r)).length;
   const bad = badKeys(rows).size;
-  useUnsaved(words > 0 || title.trim() !== '', ask);
+  // Next keeps this page alive behind the next one: leave an empty form to come back to.
+  const reset = useCallback(() => {
+    setTitle('');
+    setRows(blankRows(10));
+    setError('');
+  }, []);
+  useUnsaved(words > 0 || title.trim() !== '', ask, reset);
 
   async function save() {
     setBusy(true);
@@ -32,9 +39,7 @@ export function NewDeck() {
         body: { title, words: changesOf([], rows).add },
       });
       if (data) {
-        // Next keeps this page alive behind the next one: leave an empty form to come back to.
-        setTitle('');
-        setRows(blankRows(10));
+        reset();
         router.push(`/quan-tri/tu-vung/${data.id}`);
       } else setError(errorText(error));
     } catch {
@@ -70,7 +75,13 @@ export function NewDeck() {
               className={`${field} mt-1 w-full font-normal`}
             />
           </label>
-          <WordGrid rows={rows} setRows={setRows} note={NOTE} />
+          <WordGrid
+            rows={rows}
+            setRows={setRows}
+            note={NOTE}
+            reading={reading}
+            setReading={setReading}
+          />
         </fieldset>
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-gray-200 bg-white p-4 md:px-5">
           <div className="min-w-0 flex-1 basis-full text-[14px] sm:basis-0">
@@ -91,7 +102,7 @@ export function NewDeck() {
           <button
             type="button"
             onClick={save}
-            disabled={busy || missing !== ''}
+            disabled={busy || reading || missing !== ''}
             className={primary}
           >
             <Icon name="save" /> {busy ? 'Đang lưu…' : `Lưu kho (${words} từ)`}
