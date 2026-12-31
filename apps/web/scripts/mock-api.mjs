@@ -530,6 +530,51 @@ const session = (key) => [
   `refresh_token=${key}; Path=/; HttpOnly; SameSite=Lax`,
 ];
 
+// ---------- Word banks (teacher) ----------
+const word = (
+  id,
+  w = '',
+  meaning = '',
+  family = '',
+  part_of_speech = '',
+  ipa = '',
+  example = '',
+) => ({
+  id,
+  word: w,
+  meaning,
+  family,
+  part_of_speech,
+  ipa,
+  example,
+});
+const deck = (id, title, class_count, words) => ({
+  id,
+  title,
+  public: false,
+  class_count,
+  word_count: words.length,
+  words: words.map((w) => ({ ...word(null), ...w, id: w.id ?? nextId() })),
+});
+const decks = [
+  deck(
+    501,
+    `${SAMPLE} Kho 120 từ`,
+    2,
+    Array.from({ length: 120 }, (_, i) =>
+      word(
+        null,
+        `word${i + 1}`,
+        `nghĩa ${i + 1}`,
+        '',
+        'n.',
+        '/wɜːd/',
+        `Example sentence ${i + 1}.`,
+      ),
+    ),
+  ),
+];
+
 const routes = {
   'POST /v1/auth/login': ({ body, cookies }) => {
     const hit = Object.entries(users).find(([, u]) => u.email === body.email);
@@ -674,14 +719,45 @@ const routes = {
   'GET /v1/imports/:id': ({ id }) => byId(books, id),
   'GET /v1/import-drafts/:id': ({ id }) => draftDetail(Number(id)),
   'PUT /v1/import-drafts/:id': ({ id }) => draftDetail(Number(id)),
-  'GET /v1/manage/vocab-sets': () =>
-    vocab.map((s, i) => ({
+  'GET /v1/manage/vocab-sets': () => [
+    ...decks.map((d) => without(d, 'words')),
+    ...vocab.map((s) => ({
       id: s.id,
       title: s.title,
-      public: i > 0,
+      public: true,
       word_count: s.words.length,
-      class_count: i === 0 ? 3 : 0,
+      class_count: 0,
     })),
+  ],
+  // Tab-separated only, STT first: the real reader is internal/vocab/parse.go.
+  'POST /v1/manage/vocab-sets/parse': ({ body }) => ({
+    words: body.text
+      .split(/\r?\n/)
+      .filter((l) => l.trim())
+      .map((l) => l.split(l.includes('\t') ? '\t' : ','))
+      .map((c) => word(null, ...(/^\d*$/.test(c[0]) ? c.slice(1) : c)))
+      .map((w) => without(w, 'id')),
+    errors: [],
+  }),
+  'POST /v1/manage/vocab-sets': ({ body }) => {
+    const id = nextId();
+    decks.unshift(deck(id, body.title, 0, body.words));
+    return { id };
+  },
+  'GET /v1/manage/vocab-sets/:id': ({ id }) => byId(decks, id),
+  'PUT /v1/manage/vocab-sets/:id/words': ({ id, body }) => {
+    const d = byId(decks, id);
+    const { update = [], delete: gone = [], add = [] } = body;
+    if ([...update.map((w) => w.id), ...gone].some((x) => !d.words.some((w) => w.id === x)))
+      throw new Fail(409, 'conflict', 'Kho vừa được sửa ở nơi khác, cô tải lại trang rồi sửa lại.');
+    const now = d.words
+      .filter((w) => !gone.includes(w.id))
+      .map((w) => update.find((u) => u.id === w.id) ?? w);
+    return Object.assign(d, deck(d.id, d.title, d.class_count, [...now, ...add]));
+  },
+  'DELETE /v1/manage/vocab-sets/:id': ({ id }) => {
+    decks.splice(decks.indexOf(byId(decks, id)), 1);
+  },
   'GET /v1/manage/students': () => ({
     items: members.map((m, i) => ({
       ...m,
