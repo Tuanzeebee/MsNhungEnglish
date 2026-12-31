@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { card, primary, quiet, useConfirm } from '../../ui';
 import { badKeys, changesOf, countChanges, oneLine, rowsOf, type Row } from '../rows';
+import { AiFilePick } from '../AiFilePick';
 import { useUnsaved } from '../useUnsaved';
 import { WordGrid } from '../WordGrid';
 
@@ -35,7 +36,7 @@ export function DeckEditor({ id }: { id: number }) {
     setError('');
   }, []);
   const discard = useCallback(() => deck && show(deck), [deck, show]);
-  useUnsaved(dirty, ask, discard);
+  const guard = useUnsaved(dirty, ask, discard);
 
   /** Returns what went wrong, or nothing. */
   const load = useCallback(async () => {
@@ -127,6 +128,7 @@ export function DeckEditor({ id }: { id: number }) {
             classCount={deck.class_count}
             reading={reading}
             setReading={setReading}
+            tools={<AiFilePick guard={guard} deckId={id} />}
           />
         </fieldset>
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-gray-200 bg-white p-4 md:px-5">

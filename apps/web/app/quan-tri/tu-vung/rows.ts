@@ -14,12 +14,15 @@ export const FIELDS: { key: FieldKey; label: string }[] = [
 
 const MAX_CELL = 500; // characters, as in internal/vocab/parse.go
 
-/** A row being edited. `key` is its React key; `id` is set when the word is already in the bank. */
-export type Row = Fields & { key: number; id?: number };
+/**
+ * A row being edited. `key` is its React key; `id` is set when the word is already in the bank; `ai` names the cells
+ * the AI wrote because the file had nothing there.
+ */
+export type Row = Fields & { key: number; id?: number; ai?: FieldKey[] };
 /** A word as the server has it. */
 export type Saved = Fields & { id: number };
 export type Changes = { update: Saved[]; delete: number[]; add: Fields[] };
-type Words = (Partial<Fields> & { id?: number })[];
+type Words = (Partial<Fields> & { id?: number; ai?: FieldKey[] })[];
 
 let nextKey = -1; // new rows count down; a stored word keeps its id, so a filter survives a save
 
@@ -39,9 +42,17 @@ export const rowsOf = (words: Words): Row[] =>
     ...pick((k) => w[k] ?? ''),
     key: w.id ?? nextKey--,
     ...(w.id === undefined ? {} : { id: w.id }),
+    ...(w.ai?.length ? { ai: w.ai } : {}),
   }));
 
 export const blankRows = (n: number): Row[] => rowsOf(Array.from({ length: n }, () => ({})));
+
+/** The row with one cell typed over: that cell is the teacher's now, not the AI's. */
+export const setCell = (row: Row, field: FieldKey, value: string): Row => ({
+  ...row,
+  [field]: value,
+  ...(row.ai && { ai: row.ai.filter((f) => f !== field) }),
+});
 
 /** Nothing typed yet. A stored word that was emptied is not blank: it has to be deleted on purpose. */
 export const isBlank = (row: Row): boolean =>
@@ -97,4 +108,15 @@ export const countChanges = (c: Changes): number =>
 /** Adds words after the last row with something in it. */
 export function appendRows(rows: Row[], words: Words): Row[] {
   return [...rows.slice(0, rows.findLastIndex((r) => !isBlank(r)) + 1), ...rowsOf(words)];
+}
+
+const FILE_TYPES = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+
+/** The type of a file the AI can read, or null. By name: without Office installed the browser knows no .docx. */
+export function vocabFileType(name: string): (typeof FILE_TYPES)[keyof typeof FILE_TYPES] | null {
+  const ext = /\.(pdf|docx)$/i.exec(name)?.[1]?.toLowerCase();
+  return ext ? FILE_TYPES[ext as keyof typeof FILE_TYPES] : null;
 }

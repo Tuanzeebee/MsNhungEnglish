@@ -8,6 +8,7 @@ import {
   useState,
   type ClipboardEvent,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
 } from 'react';
 import { Icon } from '@/components/Icon';
@@ -20,6 +21,7 @@ import {
   isBlank,
   matchKeys,
   problems,
+  setCell,
   type FieldKey,
   type Row,
   type Saved,
@@ -46,6 +48,7 @@ export function WordGrid({
   classCount = 0,
   reading,
   setReading,
+  tools,
 }: {
   rows: Row[];
   setRows: Dispatch<SetStateAction<Row[]>>;
@@ -54,6 +57,7 @@ export function WordGrid({
   classCount?: number;
   reading: boolean; // a file or a paste is on its way: the page must not save yet, its rows would be lost
   setReading: (reading: boolean) => void;
+  tools?: ReactNode; // next to the .csv button
 }) {
   const uid = useId();
   const { ask, dialog } = useConfirm();
@@ -126,8 +130,8 @@ export function WordGrid({
     add(readTable(text));
   }
 
-  const setCell = (key: number, name: FieldKey, value: string) =>
-    setRows((list) => list.map((r) => (r.key === key ? { ...r, [name]: value } : r)));
+  const edit = (key: number, name: FieldKey, value: string) =>
+    setRows((list) => list.map((r) => (r.key === key ? setCell(r, name, value) : r)));
 
   function remove(row: Row) {
     const drop = () => setRows((list) => list.filter((r) => r.key !== row.key));
@@ -167,6 +171,7 @@ export function WordGrid({
 
   function tint(row: Row, name: FieldKey, problem?: string) {
     if (problem) return 'bg-danger/10';
+    if (row.ai?.includes(name)) return 'bg-tint-peach pr-8';
     if (!saved) return '';
     const old = row.id === undefined ? '' : stored.get(row.id)?.[name];
     return row[name].trim() !== (old ?? '') ? 'bg-tint-mint' : '';
@@ -198,6 +203,7 @@ export function WordGrid({
               }}
             />
           </label>
+          {tools}
           <p className="min-w-0 flex-1 basis-[260px] text-[13px] text-body">
             Chép bảng trong Excel hoặc Google Sheets rồi dán vào một ô bất kỳ cũng được. Thứ tự cột
             như bảng dưới, có hay không có cột STT đều được.
@@ -297,20 +303,29 @@ export function WordGrid({
                   </td>
                   {FIELDS.map(({ key, label }) => {
                     const hint = `${uid}-${row.key}-${key}`;
+                    const ai = row.ai?.includes(key);
                     return (
                       <td
                         key={key}
-                        className={`border-l border-t border-gray-100 bg-white ${key === 'word' ? 'sticky left-[52px] z-10' : ''}`}
+                        className={`border-l border-t border-gray-100 bg-white ${key === 'word' ? 'sticky left-[52px] z-10' : 'relative'}`}
                       >
                         <input
                           value={row[key]}
-                          onChange={(e) => setCell(row.key, key, e.target.value)}
-                          aria-label={`${label}, dòng ${n}`}
+                          onChange={(e) => edit(row.key, key, e.target.value)}
+                          aria-label={`${label}, dòng ${n}${ai ? ', AI viết' : ''}`}
                           aria-invalid={!!wrong[key]}
                           aria-describedby={wrong[key] ? hint : undefined}
                           title={row[key] || undefined}
                           className={`h-11 w-full px-3 text-brand-ink focus:outline-2 focus:-outline-offset-2 focus:outline-brand ${key === 'word' ? 'font-bold' : ''} ${tint(row, key, wrong[key])}`}
                         />
+                        {ai && (
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute right-1.5 top-3 rounded bg-white/70 px-1 text-[11px] font-bold leading-5 text-brand-ink"
+                          >
+                            AI
+                          </span>
+                        )}
                         {wrong[key] && (
                           <p id={hint} className="px-3 pb-1 text-[12px] font-bold text-danger">
                             {wrong[key]}

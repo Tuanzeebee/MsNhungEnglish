@@ -22,12 +22,16 @@ export async function shrinkImage(file: File): Promise<Blob> {
 export const uploadImage = (blob: Blob): Promise<string> =>
   uploadFile(blob, false, 'Tải ảnh lên thất bại, cô bấm Lưu lại lần nữa nhé.');
 
-/** Uploads any allowed file. `secret` files (of exams for sale) only open through links the API signs. */
-export async function uploadFile(
+/** Uploads any allowed file and returns its public URL. */
+export const uploadFile = async (blob: Blob, secret: boolean, failed?: string): Promise<string> =>
+  (await putUpload(blob, secret, failed)).public_url;
+
+/** The same, with the key too. `secret` files (of exams for sale) only open through links the API signs. */
+export async function putUpload(
   blob: Blob,
   secret: boolean,
   failed = 'Tải file thất bại, cô thử lại nhé.',
-): Promise<string> {
+): Promise<Schemas['PresignResponse']> {
   const { data, error } = await browserApi.POST('/v1/uploads/presign', {
     body: {
       content_type: blob.type as Schemas['PresignRequest']['content_type'],
@@ -41,5 +45,5 @@ export async function uploadFile(
     body: blob,
   }).catch(() => null);
   if (!put?.ok) throw new Error(failed);
-  return data.public_url;
+  return data;
 }

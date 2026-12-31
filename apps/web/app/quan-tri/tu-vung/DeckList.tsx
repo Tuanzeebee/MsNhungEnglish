@@ -5,12 +5,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { browserApi, errorText, type Schemas } from '@/lib/api';
 import { card, danger, primary, rowBtn, useConfirm } from '../ui';
+import { importStatus, isReading } from './table-file';
 
 type Deck = Schemas['DeckSummary'];
 
 /** The teacher's word banks: open one, make a new one, delete an unused one. */
 export function DeckList() {
   const [decks, setDecks] = useState<Deck[] | null>(null);
+  const [files, setFiles] = useState<Schemas['VocabImport'][]>([]);
   const [error, setError] = useState('');
   const { ask, dialog } = useConfirm();
 
@@ -22,9 +24,24 @@ export function DeckList() {
         .catch(() => setError('Không tải được danh sách kho từ, vui lòng tải lại trang.')),
     [],
   );
+  const loadFiles = useCallback(
+    () =>
+      browserApi
+        .GET('/v1/manage/vocab-imports')
+        .then(({ data }) => data && setFiles(data.imports))
+        .catch(() => {}),
+    [],
+  );
   useEffect(() => {
     load();
-  }, [load]);
+    loadFiles();
+  }, [load, loadFiles]);
+  const reading = files.some(isReading);
+  useEffect(() => {
+    if (!reading) return;
+    const t = setInterval(loadFiles, 3000);
+    return () => clearInterval(t);
+  }, [reading, loadFiles]);
 
   const remove = (d: Deck) =>
     ask({
@@ -42,6 +59,25 @@ export function DeckList() {
         });
         if (error) return errorText(error);
         load();
+      },
+    });
+
+  const drop = (f: Schemas['VocabImport']) =>
+    ask({
+      title: isReading(f) ? 'Hủy đọc file này?' : 'Bỏ kết quả đọc file này?',
+      body: (
+        <>
+          <b className="text-brand-ink">“{f.file_name}”</b> chưa được lưu vào kho nào. Muốn đọc lại
+          thì cô phải tải file lên lần nữa.
+        </>
+      ),
+      action: isReading(f) ? 'Hủy đọc' : 'Bỏ kết quả',
+      run: async () => {
+        const { error, response } = await browserApi.DELETE('/v1/manage/vocab-imports/{id}', {
+          params: { path: { id: f.id } },
+        });
+        if (error && response.status !== 404) return errorText(error);
+        loadFiles();
       },
     });
 
@@ -68,6 +104,42 @@ export function DeckList() {
         đổi các lớp đó sang kho khác (hoặc xóa lớp) trước.
       </p>
       {error && <p className="mt-4 text-[14px] font-bold text-danger">{error}</p>}
+
+      {files.length > 0 && (
+        <section className={`${card} mt-6`} aria-labelledby="ai-files">
+          <h2 id="ai-files" className="px-4 pt-4 text-[16px] font-extrabold text-brand-ink">
+            File AI đang đọc hoặc chờ cô xem
+          </h2>
+          <ul className="divide-y divide-gray-100">
+            {files.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-0 flex-1 basis-[220px]">
+                  <b className="text-brand-ink wrap-anywhere">{f.file_name}</b>
+                  <p
+                    className={`text-[13px] ${f.status === 'failed' ? 'text-danger' : 'text-body'}`}
+                  >
+                    {importStatus(f)}
+                  </p>
+                </div>
+                <div className="flex w-full gap-2 sm:w-auto">
+                  <Link href={`/quan-tri/tu-vung/doc-file/${f.id}`} className={rowBtn}>
+                    <Icon name="eye" className="h-4 w-4" />
+                    Xem
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => drop(f)}
+                    aria-label={`Xóa file ${f.file_name}`}
+                    className={`${danger} ml-auto sm:ml-6`}
+                  >
+                    <Icon name="trash" className="h-4 w-4" /> Xóa
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className={`${card} mt-6 divide-y divide-gray-100`}>
         {decks === null ? (

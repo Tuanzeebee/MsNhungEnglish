@@ -11,6 +11,8 @@ import {
   problems,
   oneLine,
   rowsOf,
+  setCell,
+  vocabFileType,
   type Saved,
 } from './rows.ts';
 
@@ -55,4 +57,14 @@ assert.deepEqual([...matchKeys(rows, ' ĐẾN')], [rows[1]!.key]);
 assert.deepEqual([...matchKeys(rows, 'GO')], [rows[0]!.key]);
 assert.equal(new Set([...blankRows(5), ...rowsOf(saved)].map((r) => r.key)).size, 7);
 assert.deepEqual(oneLine(w(1, 'go', 'đi \r\n lại')), w(1, 'go', 'đi lại'));
+
+const [r] = rowsOf([{ word: 'go', meaning: 'đi', ipa: '/ɡəʊ/', ai: ['meaning', 'ipa'] }]);
+assert.deepEqual(setCell(r!, 'ipa', '/goʊ/').ai, ['meaning']); // the teacher's text now, not the AI's
+assert.equal(setCell(r!, 'ipa', '/goʊ/').ipa, '/goʊ/');
+assert.deepEqual(setCell(r!, 'word', 'goes').ai, ['meaning', 'ipa']);
+assert.equal('ai' in changesOf([], [r!]).add[0]!, false); // the API refuses unknown fields
+assert.equal(vocabFileType('Unit 5.PDF'), 'application/pdf');
+assert.match(vocabFileType('unit.docx')!, /wordprocessingml/);
+assert.equal(vocabFileType('unit.doc'), null);
+assert.equal(vocabFileType('pdf'), null);
 console.log('rows.check.ts: ok');

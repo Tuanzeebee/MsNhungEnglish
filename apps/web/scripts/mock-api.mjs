@@ -556,6 +556,25 @@ const deck = (id, title, class_count, words) => ({
   word_count: words.length,
   words: words.map((w) => ({ ...word(null), ...w, id: w.id ?? nextId() })),
 });
+// Vocabulary files "read by the AI"
+const AI = process.env.MOCK_AI !== '0';
+const vocabFiles = [];
+const readWords = [
+  ['society', 'xã hội', 'social adj.', 'n.', '/səˈsaɪəti/', 'We live in a modern society.', []],
+  ['local', 'địa phương', '', 'adj.', '/ˈləʊkl/', 'She works at a local shop.', ['ipa', 'example']],
+  [
+    'power',
+    'quyền lực',
+    '',
+    'n.',
+    '/ˈpaʊə(r)/',
+    'Knowledge is power.',
+    ['meaning', 'part_of_speech'],
+  ],
+].map(([w, meaning, family, part_of_speech, ipa, example, ai]) => {
+  return { word: w, meaning, family, part_of_speech, ipa, example, ai };
+});
+
 const decks = [
   deck(
     501,
@@ -758,6 +777,59 @@ const routes = {
   'DELETE /v1/manage/vocab-sets/:id': ({ id }) => {
     decks.splice(decks.indexOf(byId(decks, id)), 1);
   },
+  // A file waits 4 s, is read for 6 s, then is ready; "loi…" fails. AI off: MOCK_AI=0.
+  'GET /v1/manage/vocab-imports': () => ({
+    ai_enabled: AI,
+    imports: vocabFiles.map((f) => without(f, 'words', 'notes', 'since')),
+  }),
+  'POST /v1/manage/vocab-imports': ({ body }) => {
+    if (!AI) throw new Fail(409, 'conflict', 'Chưa cài khóa AI nên chưa đọc file được.');
+    const f = {
+      id: nextId(),
+      file_name: body.file_name,
+      status: 'queued',
+      done: 0,
+      total: 0,
+      word_count: 0,
+      error: null,
+      created_at: ago(0),
+      words: [],
+      notes: [],
+      since: Date.now(),
+    };
+    vocabFiles.unshift(f);
+    return without(f, 'words', 'notes', 'since');
+  },
+  'GET /v1/manage/vocab-imports/:id': ({ id }) => {
+    const f = byId(vocabFiles, id);
+    const age = Date.now() - f.since;
+    if (f.file_name.startsWith('loi')) {
+      Object.assign(f, {
+        status: 'failed',
+        error: 'File PDF có mật khẩu. Cô bỏ mật khẩu rồi tải lại.',
+      });
+    } else if (age > 4000 && age <= 10000)
+      Object.assign(f, { status: 'running', done: 2, total: 8 });
+    else if (age > 10000)
+      Object.assign(f, {
+        status: 'ready',
+        done: 8,
+        total: 8,
+        word_count: readWords.length,
+        words: readWords,
+        notes: ['Trang 5: AI không đọc được, cô nhập tay trang này.'],
+      });
+    return without(f, 'since');
+  },
+  'DELETE /v1/manage/vocab-imports/:id': ({ id }) => {
+    vocabFiles.splice(vocabFiles.indexOf(byId(vocabFiles, id)), 1);
+  },
+  'POST /v1/uploads/presign': ({ body }) => {
+    const ext = body.content_type === 'application/pdf' ? 'pdf' : 'docx';
+    const key = `uploads/2026/12/0123456789abcdef01234567.${ext}`;
+    return { upload_url: '/api/v1/mock-upload', public_url: `/x/${key}`, key, expires_at: ago(0) };
+  },
+  'PUT /v1/mock-upload': () => ({}),
   'GET /v1/manage/students': () => ({
     items: members.map((m, i) => ({
       ...m,
@@ -827,7 +899,10 @@ http
         cookies,
         query: url.searchParams,
         id: url.pathname.match(hit.re).groups?.id,
-        body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined,
+        body:
+          /json/.test(req.headers['content-type'] ?? '') && chunks.length
+            ? JSON.parse(Buffer.concat(chunks).toString())
+            : undefined,
       });
       if (out === undefined) status = 204;
     } catch (e) {

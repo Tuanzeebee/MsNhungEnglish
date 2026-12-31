@@ -4,27 +4,28 @@ import type { useConfirm } from '../ui';
 
 type Ask = ReturnType<typeof useConfirm>['ask'];
 
+/** What leaves the page; returns (a promise of) an error to stay for, or nothing. */
+export type Leave = () => void | string | Promise<void | string>;
+export type Guard = (go: Leave) => ReturnType<Leave>;
+
 /**
  * While there is unsaved work, asks before the tab closes and before any link of the site (the side menu too).
- * The returned guard does the same for a button: guard(go) runs `go` at once, or after a yes.
- * `discard` drops the work after that yes: Next keeps the page alive, so it would come back with the page.
+ * The returned guard does the same for a button: guard(go) runs `go` at once, or after a yes; then the dialog shows
+ * its error. `discard` drops the work once `go` is done: Next keeps the page alive, so it would come back with it.
  */
-export function useUnsaved(
-  dirty: boolean,
-  ask: Ask,
-  discard: () => void,
-): (go: () => void) => void {
+export function useUnsaved(dirty: boolean, ask: Ask, discard: () => void): Guard {
   const router = useRouter();
   const guard = useCallback(
-    (go: () => void) => {
+    (go: Leave) => {
       if (!dirty) return go();
       ask({
         title: 'Rời trang mà chưa lưu?',
         body: 'Những gì cô vừa nhập hoặc sửa sẽ mất.',
         action: 'Rời trang',
-        run: () => {
+        run: async () => {
+          const failed = await go();
+          if (failed) return failed;
           discard();
-          go();
         },
       });
     },

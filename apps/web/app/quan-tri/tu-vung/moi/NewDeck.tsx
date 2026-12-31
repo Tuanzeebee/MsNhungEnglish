@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icon';
 import { browserApi, errorText } from '@/lib/api';
 import { card, field, primary, quiet, useConfirm } from '../../ui';
 import { badKeys, blankRows, changesOf, isBlank } from '../rows';
+import { AiFilePick } from '../AiFilePick';
 import { useUnsaved } from '../useUnsaved';
 import { WordGrid } from '../WordGrid';
 
@@ -29,7 +30,7 @@ export function NewDeck() {
     setRows(blankRows(10));
     setError('');
   }, []);
-  useUnsaved(words > 0 || title.trim() !== '', ask, reset);
+  const guard = useUnsaved(words > 0 || title.trim() !== '', ask, reset);
 
   async function save() {
     setBusy(true);
@@ -81,6 +82,7 @@ export function NewDeck() {
             note={NOTE}
             reading={reading}
             setReading={setReading}
+            tools={<AiFilePick guard={guard} />}
           />
         </fieldset>
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-gray-200 bg-white p-4 md:px-5">
