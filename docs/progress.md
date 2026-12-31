@@ -255,6 +255,17 @@ Kế hoạch và báo cáo: `docs/superpowers/plans/2026-12-28-web-app-ui.md`. Q
   - Kiểm: `make test`, `make lint`, `make build`; chạy thật với OpenAI trên API, Postgres và S3 thật: 5 file, tính cả file thử hủy giữa chừng. Số đo ở `docs/ocr-worker.md`
   - Chưa kiểm: file Word có bảng lồng nhau phức tạp từ máy cô; iPhone và Android thật; R2 thật
 
+## Nhiều kho từ cho một lớp, kho từ cộng đồng (2026-12-31)
+
+Đặc tả: `docs/superpowers/specs/2026-12-31-class-multi-vocab-design.md`.
+
+- [x] Một lớp gắn nhiều kho, mỗi kho có mốc riêng (migration 00022). Gắn kho là học sinh lớp đó thấy ngay; cô tích chọn, lọc theo trình độ A1–C2, thêm được ngay ở trang lớp
+- [x] Kiểm tra, ôn lại, sửa mốc và lịch sử buổi đều theo từng kho. Gỡ kho đang học thì hỏi lại
+- [x] Kho từ có trình độ và nút Công khai; kho công khai hiện ở `/tu-vung` cho mọi người, lọc theo trình độ
+- [x] `/lop-cua-toi/[id]`: học sinh chọn chủ đề rồi chọn đoạn; chỉ tải được từ của kho đang gắn với lớp
+  - Kiểm: 47 integration test trên Postgres thật (mới: `TestClassDecks`, `TestPublicDeck`, `TestClassDecksMigration`); migration chạy xuôi và ngược trên bản sao database dev (10 lớp, 15 buổi, giữ đủ kho và mốc); chạy cả luồng cô, học sinh, khách trên Chrome ở 390px và 1440px với API thật; tương phản chữ ở ba giao diện
+  - Chưa kiểm: iPhone và Android thật; hai cô cùng sửa một lớp một lúc
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

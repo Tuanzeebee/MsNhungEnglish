@@ -120,7 +120,7 @@ export function ClassStudy({ id }: { id: number }) {
         <div
           role="tablist"
           aria-label="Chọn kho từ"
-          className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-4 flex gap-3 overflow-x-auto pb-1 sm:grid sm:max-h-64 sm:grid-cols-2 sm:overflow-y-auto lg:grid-cols-3"
         >
           {cls.vocab_sets.map((d) => (
             <button
@@ -128,7 +128,7 @@ export function ClassStudy({ id }: { id: number }) {
               role="tab"
               aria-selected={d.id === deck.id}
               onClick={() => go(`kho=${d.id}`)}
-              className={`rounded-xl border-2 px-4 py-3 text-left ${d.id === deck.id ? 'border-brand bg-brand-sky' : 'border-gray-200 bg-white hover:border-brand/50'}`}
+              className={`rounded-xl border-2 px-4 py-3 text-left max-sm:w-[240px] max-sm:shrink-0 ${d.id === deck.id ? 'border-brand bg-brand-sky' : 'border-gray-200 bg-white hover:border-brand/50'}`}
             >
               <b className="text-[16px] text-brand-ink wrap-anywhere">{d.title}</b>{' '}
               <LevelBadge level={d.level} />

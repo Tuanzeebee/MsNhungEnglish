@@ -31,7 +31,7 @@ export function LevelFilter({
 
 export function LevelBadge({ level }: { level: Level }) {
   return level ? (
-    <span className="inline-block rounded-full bg-brand-sky px-2.5 py-0.5 align-middle text-[13px] font-bold text-brand-ink">
+    <span className="inline-block rounded-full border border-brand/30 bg-brand-sky px-2.5 py-0.5 align-middle text-[13px] font-bold text-brand-ink">
       {level}
     </span>
   ) : null;
