@@ -851,7 +851,10 @@ export interface paths {
         /** Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên) */
         get: operations["listDecks"];
         put?: never;
-        /** Tạo kho từ của lớp (không hiện ở trang từ vựng công khai) */
+        /**
+         * Tạo kho từ của lớp (không hiện ở trang từ vựng công khai)
+         * @description 409 khi file `import_id` đã được lưu hoặc đã bỏ.
+         */
         post: operations["createDeck"];
         delete?: never;
         options?: never;
@@ -891,7 +894,7 @@ export interface paths {
         get?: never;
         /**
          * Sửa, xoá, thêm từ của kho trong một lần lưu
-         * @description Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác).
+         * @description Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác), hoặc file `import_id` đã được lưu hay đã bỏ.
          */
         put: operations["saveDeckWords"];
         post?: never;
@@ -1712,11 +1715,18 @@ export interface components {
             update?: components["schemas"]["VocabWordUpdate"][];
             delete?: number[];
             add?: components["schemas"]["VocabWordInput"][];
+            import_id?: components["schemas"]["SavedImport"];
         };
         DeckInput: {
             title: string;
             words: components["schemas"]["VocabWordInput"][];
+            import_id?: components["schemas"]["SavedImport"];
         };
+        /**
+         * Format: int64
+         * @description File AI đọc ra các từ này. File được bỏ cùng lúc với lần lưu, nên không lưu trùng được.
+         */
+        SavedImport: number;
         Created: {
             /** Format: int64 */
             id: number;
@@ -1736,6 +1746,11 @@ export interface components {
             error: string | null;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: int64
+             * @description Kho cô đang mở lúc chọn file; null = kho mới
+             */
+            set_id: number | null;
         };
         VocabImportDetail: components["schemas"]["VocabImport"] & {
             words: components["schemas"]["ReadWord"][];
@@ -1750,6 +1765,11 @@ export interface components {
             file_name: string;
             /** @description `key` do /v1/uploads/presign cấp, đuôi .pdf hoặc .docx */
             key: string;
+            /**
+             * Format: int64
+             * @description Kho sẽ thêm từ vào; không gửi = kho mới
+             */
+            set_id?: number;
         };
         ReadWord: {
             word: string;
@@ -3842,6 +3862,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };
@@ -4000,6 +4021,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };

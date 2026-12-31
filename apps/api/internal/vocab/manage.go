@@ -61,11 +61,14 @@ func (s *Service) ListDecks(ctx context.Context) ([]DeckSummary, error) {
 	return out, nil
 }
 
-// CreateDeck stores a class word bank (hidden from the public vocab page).
-func (s *Service) CreateDeck(ctx context.Context, title string, words []Word) (int64, error) {
+// CreateDeck stores a class word bank (hidden from the public vocab page). importID: see useImport.
+func (s *Service) CreateDeck(ctx context.Context, title string, words []Word, importID int64) (int64, error) {
 	var id int64
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := useImport(ctx, q, importID); err != nil {
+			return err
+		}
 		var err error
 		id, err = q.CreateDeck(ctx, store.CreateDeckParams{Slug: fmt.Sprintf("deck-%d", time.Now().UnixNano()), Title: title})
 		if err != nil {
@@ -185,8 +188,9 @@ func (s *Service) Parse(w http.ResponseWriter, r *http.Request) {
 }
 
 type deckInput struct {
-	Title string      `json:"title"`
-	Words []WordInput `json:"words"`
+	Title    string      `json:"title"`
+	Words    []WordInput `json:"words"`
+	ImportID int64       `json:"import_id"`
 }
 
 // CreateDeckHandler handles POST /v1/manage/vocab-sets.
@@ -205,9 +209,9 @@ func (s *Service) CreateDeckHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.ValidationError(w, details)
 		return
 	}
-	id, err := s.CreateDeck(r.Context(), title, words)
+	id, err := s.CreateDeck(r.Context(), title, words, req.ImportID)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		failEdit(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]int64{"id": id})

@@ -66,10 +66,14 @@ Worker đọc file, cô xem và sửa kết quả rồi mới lưu thành kho. C
   tự; ảnh trong file Word không được đọc.
 - **Giới hạn:** 20 MB; PDF 100 trang, không có mật khẩu; `.doc` cũ phải lưu lại thành `.docx` hoặc PDF.
 - **Ô thiếu:** AI tự viết nghĩa, từ loại, phiên âm, ví dụ và ghi tên ô trong `ai` để web tô cam. "Họ của từ" thiếu thì để trống.
+- **Lỗi chính tả rõ ràng** ở Nghĩa và Ví dụ (mất chữ, mất dấu) thì AI sửa và cũng tô cam. Cột Từ, Họ của từ, Phiên âm chép nguyên như file.
 - **Thứ tự:** file từ vựng được lấy trước sách và đề, nhưng không cắt ngang việc đang chạy. Một cuốn sách đang đọc thì file phải
   chờ sách đó xong; cần nhanh hơn thì chạy thêm một worker.
-- **Trang lỗi:** gọi lại một lần, vẫn lỗi thì bỏ qua và ghi chú "Trang N: AI không đọc được…". Hết tiền, sai khóa hay mất mạng thì
-  hoãn như bảng ở trên.
+- **Phần không đọc được:** trang PDF gọi lại một lần; phần chữ Word dài thì chia đôi rồi đọc từng nửa (tối đa hai lần chia), vì có
+  thể quá nhiều từ cho một câu trả lời. Vẫn lỗi thì bỏ qua và ghi chú để cô nhập tay. Trang đọc được mà không có từ nào, hoặc PDF
+  bị hỏng một phần, cũng có ghi chú. Hết tiền, sai khóa hay mất mạng thì hoãn như bảng ở trên.
+- **Lưu:** kho cô đang mở lúc chọn file nằm ở `set_id`. Lúc lưu, web gửi `import_id`; API lưu từ và bỏ file trong cùng một
+  transaction, nên bấm lưu lại sau khi rớt mạng không nhân đôi từ.
 - **Hủy đọc:** worker dừng ở nhịp kế tiếp. Các trang đang gọi dở (tối đa 4) vẫn chạy xong và vẫn tính tiền.
 
 Đo ngày 2026-12-31 với `gpt-5.6-luna` (0,20 / 1,20 USD cho 1 triệu token vào / ra):
@@ -84,7 +88,7 @@ Worker đọc file, cô xem và sửa kết quả rồi mới lưu thành kho. C
 Vậy một trang PDF tốn khoảng 0,002–0,003 USD, file 100 trang khoảng 0,3 USD.
 
 Điểm đã biết: từ, nghĩa và ví dụ chép đúng, nhưng **phiên âm chép từ PDF đôi khi sai một ký hiệu mà không được tô cam**, nhất là khi
-bị xuống dòng trong cột hẹp. Lỗi chính tả có sẵn trong file cũng được giữ nguyên. Vì vậy trang kết quả nhắc cô đọc lại cả bảng.
+bị xuống dòng trong cột hẹp. Vì vậy trang kết quả nhắc cô đọc lại cả bảng.
 
 ## Chạy ở máy dev
 
@@ -115,7 +119,7 @@ API còn có thêm `S3_INTERNAL_ENDPOINT`: địa chỉ để chính API đọc/
 1. `make build` (gồm cả image `msnhung-ocr-worker:local`).
 2. Đặt `OPENAI_API_KEY` trong môi trường của máy chủ. Thiếu khóa thì compose báo lỗi "set OPENAI_API_KEY" và dừng.
 3. Chạy migration (lệnh ở đầu `docker-compose.prod.yml`) rồi `up -d`. Từ bản dùng Gemini lên, dừng `ocr-worker` cũ trước
-   khi migrate: 00009 đổi tên cột và trạng thái mà bản cũ đang dùng. Migration 00020 (`vocab_imports`) phải chạy trước khi
+   khi migrate: 00009 đổi tên cột và trạng thái mà bản cũ đang dùng. Migration 00020 và 00021 (`vocab_imports`) phải chạy trước khi
    khởi động worker mới, nếu không worker báo thiếu bảng và không đọc được cả sách.
 
 Máy chủ chỉ vẽ ảnh trang và chạy whisper; phần đọc trang chạy ở OpenAI và tính tiền theo token. Đặt hạn mức chi tiêu

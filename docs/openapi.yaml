@@ -1042,6 +1042,7 @@ paths:
       tags: [vocab]
       operationId: createDeck
       summary: Tạo kho từ của lớp (không hiện ở trang từ vựng công khai)
+      description: 409 khi file `import_id` đã được lưu hoặc đã bỏ.
       requestBody:
         required: true
         content:
@@ -1056,6 +1057,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/manage/vocab-sets/parse:
@@ -1090,7 +1092,8 @@ paths:
       summary: Sửa, xoá, thêm từ của kho trong một lần lưu
       description: >-
         Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi
-        theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác).
+        theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác), hoặc
+        file `import_id` đã được lưu hay đã bỏ.
       requestBody:
         required: true
         content:
@@ -1168,6 +1171,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -2341,6 +2345,7 @@ components:
           type: array
           maxItems: 5000
           items: { $ref: '#/components/schemas/VocabWordInput' }
+        import_id: { $ref: '#/components/schemas/SavedImport' }
     DeckInput:
       type: object
       required: [title, words]
@@ -2351,6 +2356,11 @@ components:
           type: array
           maxItems: 5000
           items: { $ref: '#/components/schemas/VocabWordInput' }
+        import_id: { $ref: '#/components/schemas/SavedImport' }
+    SavedImport:
+      type: integer
+      format: int64
+      description: File AI đọc ra các từ này. File được bỏ cùng lúc với lần lưu, nên không lưu trùng được.
     Created:
       type: object
       required: [id]
@@ -2358,7 +2368,7 @@ components:
         id: { type: integer, format: int64 }
     VocabImport:
       type: object
-      required: [id, file_name, status, done, total, word_count, error, created_at]
+      required: [id, file_name, status, done, total, word_count, error, created_at, set_id]
       properties:
         id: { type: integer, format: int64 }
         file_name: { type: string }
@@ -2370,6 +2380,10 @@ components:
           type: [string, 'null']
           description: 'Lý do lỗi, hoặc lý do phải chờ khi status = queued'
         created_at: { type: string, format: date-time }
+        set_id:
+          type: [integer, 'null']
+          format: int64
+          description: 'Kho cô đang mở lúc chọn file; null = kho mới'
     VocabImportDetail:
       allOf:
         - $ref: '#/components/schemas/VocabImport'
@@ -2391,6 +2405,8 @@ components:
       properties:
         file_name: { type: string, maxLength: 255 }
         key: { type: string, description: '`key` do /v1/uploads/presign cấp, đuôi .pdf hoặc .docx' }
+        set_id:
+          { type: integer, format: int64, description: 'Kho sẽ thêm từ vào; không gửi = kho mới' }
     ReadWord:
       type: object
       required: [word, meaning, family, part_of_speech, ipa, example, ai]

@@ -25,17 +25,24 @@ def _halves(img):
     return [img]
 
 
-def render_pages(data, name, dpi=DPI, only=None, split=True):
+def draw(page, dpi=DPI, parts=1):
+    """A PDF page as an RGB array, its longer side (of each part it will be cut into) at most PAGE_LONGEST px: some
+    photo PDFs have pages of several metres, which take gigabytes at a fixed DPI."""
+    longest = max(page.rect.width / parts, page.rect.height)
+    pix = page.get_pixmap(dpi=max(1, min(dpi, int(PAGE_LONGEST * 72 / longest))))
+    return np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w, pix.n)[:, :, :3].copy()
+
+
+def render_pages(data, name, dpi=DPI, only=None):
     """Yields (index, RGB array) of a PDF (its /Rotate applied) or of one image file. only: the indexes
-    wanted (None = all); other PDF pages are not rasterized. split=False: a landscape page stays whole."""
+    wanted (None = all); other PDF pages are not rasterized."""
     if name.lower().endswith(".pdf"):
         with pymupdf.open(stream=data, filetype="pdf") as doc:
             index = 0
             for page in doc:
-                n = _split(page.rect.width, page.rect.height) if split else 1
+                n = _split(page.rect.width, page.rect.height)
                 if only is None or any(i in only for i in range(index, index + n)):
-                    pix = page.get_pixmap(dpi=dpi)
-                    img = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w, pix.n)[:, :, :3].copy()
+                    img = draw(page, dpi, n)
                     parts = _halves(img) if n == 2 else [img]
                     for k, part in enumerate(parts):
                         if only is None or index + k in only:
@@ -43,7 +50,7 @@ def render_pages(data, name, dpi=DPI, only=None, split=True):
                 index += n
     else:
         img = cv2.cvtColor(cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-        for k, part in enumerate(_halves(img) if split else [img]):
+        for k, part in enumerate(_halves(img)):
             if only is None or k in only:
                 yield k, part
 

@@ -241,7 +241,7 @@ Kế hoạch và báo cáo: `docs/superpowers/plans/2026-12-28-web-app-ui.md`. Q
 - [x] API: `GET /v1/manage/vocab-sets/{id}`, `PUT /v1/manage/vocab-sets/{id}/words`; bỏ `POST …/words` cũ
   - Kiểm: `make test`, `make lint`, build web; Chrome ở 390px và 1440px với API và Postgres thật (kho mẫu 45 và 1200 từ, hai tab cùng sửa một kho)
   - Chưa kiểm: iPhone và Android thật; chép dán trực tiếp từ Excel (mới giả lập nội dung dán)
-- [x] Phần 2: AI đọc file PDF / Word thành bảng từ (`docs/superpowers/plans/2026-12-31-vocab-ai-import.md`). Ô AI tự viết được tô cam, cô xem và sửa trước khi lưu. Migration 00020, API `/v1/manage/vocab-imports`, worker `vocab_import.py`
+- [x] Phần 2: AI đọc file PDF / Word thành bảng từ (`docs/superpowers/plans/2026-12-31-vocab-ai-import.md`). Ô AI tự viết được tô cam, cô xem và sửa trước khi lưu. Migration 00020 và 00021, API `/v1/manage/vocab-imports`, worker `vocab_import.py`
   - Kiểm: `make test`, `make lint`, `make build`; chạy thật với OpenAI trên API, Postgres và S3 thật: 5 file, tính cả file thử hủy giữa chừng. Số đo ở `docs/ocr-worker.md`
   - Chưa kiểm: file Word có bảng lồng nhau phức tạp từ máy cô; iPhone và Android thật; R2 thật
 

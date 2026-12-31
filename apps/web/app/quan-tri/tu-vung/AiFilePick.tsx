@@ -40,12 +40,10 @@ export function AiFilePick({ deckId, guard }: { deckId?: number; guard: Guard })
       const blob = new Blob([file], { type: vocabFileType(file.name) ?? '' });
       const { key } = await putUpload(blob, false);
       const { data, error } = await browserApi.POST('/v1/manage/vocab-imports', {
-        body: { file_name: file.name, key },
+        body: { file_name: file.name, key, set_id: deckId },
       });
       if (!data) return errorText(error);
-      router.push(
-        `/quan-tri/tu-vung/doc-file/${data.id}${deckId === undefined ? '' : `?kho=${deckId}`}`,
-      );
+      router.push(`/quan-tri/tu-vung/doc-file/${data.id}`);
     } catch (e) {
       // putUpload throws a message for the teacher; a TypeError is the browser's "Failed to fetch".
       return e instanceof TypeError

@@ -35,6 +35,8 @@ type WordChanges struct {
 	Update []WordUpdate `json:"update"`
 	Delete []int64      `json:"delete"`
 	Add    []WordInput  `json:"add"`
+	// ImportID is the file the added words were read from, 0 = none.
+	ImportID int64 `json:"import_id"`
 }
 
 func (s *Service) GetDeck(ctx context.Context, id int64) (DeckDetail, error) {
@@ -56,13 +58,16 @@ func (s *Service) GetDeck(ctx context.Context, id int64) (DeckDetail, error) {
 }
 
 // SaveWords applies one save of the grid. Words that stay keep their id, which students' known words hang on.
-// Positions stay 1..N because classes count their progress in them.
-func (s *Service) SaveWords(ctx context.Context, id int64, update []Word, del []int64, add []Word) (DeckDetail, error) {
+// Positions stay 1..N because classes count their progress in them. importID: see useImport.
+func (s *Service) SaveWords(ctx context.Context, id int64, update []Word, del []int64, add []Word, importID int64) (DeckDetail, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if _, err := q.LockDeck(ctx, id); errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
+			return err
+		}
+		if err := useImport(ctx, q, importID); err != nil {
 			return err
 		}
 
@@ -164,7 +169,7 @@ func (s *Service) SaveWordsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		var add []Word
 		if add, details = validWords(req.Add); details == nil {
-			d, err := s.SaveWords(r.Context(), id, update, req.Delete, add)
+			d, err := s.SaveWords(r.Context(), id, update, req.Delete, add, req.ImportID)
 			if err != nil {
 				failEdit(w, r, err)
 				return
@@ -182,6 +187,8 @@ func failEdit(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy kho từ.")
 	case errors.Is(err, ErrChanged):
 		httpx.Error(w, http.StatusConflict, "conflict", "Kho vừa được sửa ở nơi khác, cô tải lại trang rồi sửa lại.")
+	case errors.Is(err, errImportGone):
+		httpx.Error(w, http.StatusConflict, "conflict", "File này đã được lưu vào kho hoặc đã bỏ, nên không lưu thêm lần nữa. Cô xem lại ở danh sách kho.")
 	case errors.Is(err, errEmptyDeck):
 		httpx.ValidationError(w, map[string]string{"words": "Kho cần ít nhất 1 từ. Muốn bỏ cả kho thì dùng nút Xóa ở danh sách kho."})
 	case errors.Is(err, errTooMany):

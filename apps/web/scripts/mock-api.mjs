@@ -559,6 +559,18 @@ const deck = (id, title, class_count, words) => ({
 // Vocabulary files "read by the AI"
 const AI = process.env.MOCK_AI !== '0';
 const vocabFiles = [];
+// Saving the words of a file drops it, so they cannot be saved twice.
+const takeVocabFile = (id) => {
+  if (!id) return;
+  const i = vocabFiles.findIndex((f) => f.id === id);
+  if (i < 0)
+    throw new Fail(
+      409,
+      'conflict',
+      'File này đã được lưu vào kho hoặc đã bỏ, nên không lưu thêm lần nữa.',
+    );
+  vocabFiles.splice(i, 1);
+};
 const readWords = [
   ['society', 'xã hội', 'social adj.', 'n.', '/səˈsaɪəti/', 'We live in a modern society.', []],
   ['local', 'địa phương', '', 'adj.', '/ˈləʊkl/', 'She works at a local shop.', ['ipa', 'example']],
@@ -759,6 +771,7 @@ const routes = {
     errors: [],
   }),
   'POST /v1/manage/vocab-sets': ({ body }) => {
+    takeVocabFile(body.import_id);
     const id = nextId();
     decks.unshift(deck(id, body.title, 0, body.words));
     return { id };
@@ -769,6 +782,7 @@ const routes = {
     const { update = [], delete: gone = [], add = [] } = body;
     if ([...update.map((w) => w.id), ...gone].some((x) => !d.words.some((w) => w.id === x)))
       throw new Fail(409, 'conflict', 'Kho vừa được sửa ở nơi khác, cô tải lại trang rồi sửa lại.');
+    takeVocabFile(body.import_id);
     const now = d.words
       .filter((w) => !gone.includes(w.id))
       .map((w) => update.find((u) => u.id === w.id) ?? w);
@@ -793,6 +807,7 @@ const routes = {
       word_count: 0,
       error: null,
       created_at: ago(0),
+      set_id: body.set_id ?? null,
       words: [],
       notes: [],
       since: Date.now(),

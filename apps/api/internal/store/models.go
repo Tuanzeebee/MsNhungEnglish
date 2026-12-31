@@ -319,6 +319,7 @@ type VocabImport struct {
 	CreatedBy   *int64
 	CreatedAt   time.Time
 	HeartbeatAt *time.Time
+	SetID       *int64
 }
 
 type VocabSet struct {

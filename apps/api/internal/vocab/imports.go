@@ -1,6 +1,7 @@
 package vocab
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -26,6 +27,7 @@ type Import struct {
 	WordCount int       `json:"word_count"`
 	Error     *string   `json:"error"`
 	CreatedAt time.Time `json:"created_at"`
+	SetID     *int64    `json:"set_id"` // the bank it was picked in; null = a new one
 }
 
 // ImportDetail adds what was read, as the worker wrote it.
@@ -43,7 +45,10 @@ type importList struct {
 type importInput struct {
 	FileName string `json:"file_name"`
 	Key      string `json:"key"`
+	SetID    *int64 `json:"set_id"`
 }
+
+var errImportGone = errors.New("vocabulary file already saved or dropped")
 
 // importKey matches the keys storage.Presign gives to PDF and Word files.
 var importKey = regexp.MustCompile(`^uploads/\d{4}/\d{2}/[0-9a-f]{24}\.(pdf|docx)$`)
@@ -58,7 +63,7 @@ func (s *Service) ListImports(w http.ResponseWriter, r *http.Request) {
 	out := importList{AIEnabled: s.AIEnabled, Imports: make([]Import, len(rows))}
 	for i, m := range rows {
 		out.Imports[i] = Import{ID: m.ID, FileName: m.FileName, Status: m.Status, Done: int(m.Done), Total: int(m.Total),
-			WordCount: int(m.WordCount), Error: m.Error, CreatedAt: m.CreatedAt}
+			WordCount: int(m.WordCount), Error: m.Error, CreatedAt: m.CreatedAt, SetID: m.SetID}
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }
@@ -82,13 +87,22 @@ func (s *Service) CreateImport(w http.ResponseWriter, r *http.Request) {
 		httpx.ValidationError(w, map[string]string{"key": "Chỉ đọc được file PDF hoặc Word (.docx) vừa tải lên."})
 		return
 	}
+	if req.SetID != nil {
+		if _, err := s.q.GetDeck(r.Context(), *req.SetID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				err = ErrNotFound
+			}
+			failEdit(w, r, err)
+			return
+		}
+	}
 	by := principal.From(r.Context()).UserID
-	m, err := s.q.CreateVocabImport(r.Context(), store.CreateVocabImportParams{FileName: name, FileKey: req.Key, CreatedBy: &by})
+	m, err := s.q.CreateVocabImport(r.Context(), store.CreateVocabImportParams{FileName: name, FileKey: req.Key, CreatedBy: &by, SetID: req.SetID})
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusCreated, Import{ID: m.ID, FileName: m.FileName, Status: m.Status, CreatedAt: m.CreatedAt})
+	httpx.JSON(w, http.StatusCreated, Import{ID: m.ID, FileName: m.FileName, Status: m.Status, CreatedAt: m.CreatedAt, SetID: m.SetID})
 }
 
 // GetImport handles GET /v1/manage/vocab-imports/{id}.
@@ -112,7 +126,7 @@ func (s *Service) GetImport(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, ImportDetail{
 		Import: Import{ID: m.ID, FileName: m.FileName, Status: m.Status, Done: int(m.Done), Total: int(m.Total),
-			WordCount: len(words), Error: m.Error, CreatedAt: m.CreatedAt},
+			WordCount: len(words), Error: m.Error, CreatedAt: m.CreatedAt, SetID: m.SetID},
 		Words: m.Words, Notes: m.Notes,
 	})
 }
@@ -133,6 +147,19 @@ func (s *Service) DeleteImport(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// useImport drops the file whose words are being saved, in the same transaction: a second save of it (a lost reply,
+// another person) finds nothing and is refused. id 0 = the words do not come from a file.
+func useImport(ctx context.Context, q *store.Queries, id int64) error {
+	if id == 0 {
+		return nil
+	}
+	n, err := q.DeleteVocabImport(ctx, id)
+	if err == nil && n == 0 {
+		return errImportGone
+	}
+	return err
 }
 
 func importNotFound(w http.ResponseWriter) {

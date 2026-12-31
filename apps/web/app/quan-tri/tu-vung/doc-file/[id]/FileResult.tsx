@@ -12,13 +12,13 @@ import { useUnsaved } from '../../useUnsaved';
 import { WordGrid } from '../../WordGrid';
 
 const NOTE =
-  'Ô tô cam có chữ AI là do AI viết, không có trong file. Các ô khác AI chép từ file, đôi khi vẫn sai phiên âm. Cô đọc lại cả bảng trước khi lưu.';
+  'Ô tô cam có chữ AI là do AI viết thêm hoặc đã sửa chính tả. Các ô khác AI chép từ file, đôi khi vẫn sai phiên âm. Cô đọc lại cả bảng trước khi lưu.';
 const OFFLINE = 'Không kết nối được máy chủ, vui lòng thử lại.';
 const LIST = '/quan-tri/tu-vung';
 const NONE: Row[] = [];
 
 /** A file the AI reads: its progress, then what it read, for the teacher to correct and save into a bank. */
-export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
+export function FileResult({ id }: { id: number }) {
   const router = useRouter();
   const { ask, dialog } = useConfirm();
   const [item, setItem] = useState<Schemas['VocabImportDetail'] | null>(null);
@@ -26,7 +26,7 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
   const [read, setRead] = useState(NONE); // the rows as the AI left them
   const [rows, setRows] = useState(NONE);
   const [decks, setDecks] = useState<Schemas['DeckSummary'][]>([]);
-  const [target, setTarget] = useState(deckId); // undefined = a new bank
+  const [target, setTarget] = useState<number | null>(); // null = a new bank; undefined = as when the file was picked
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -35,6 +35,10 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
   const dirty = rows !== read;
   const discard = useCallback(() => setRows(read), [read]);
   useUnsaved(dirty, ask, discard);
+  const isDirty = useRef(dirty);
+  useEffect(() => {
+    isDirty.current = dirty;
+  }, [dirty]);
 
   const load = useCallback(async () => {
     try {
@@ -42,13 +46,17 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
         params: { path: { id } },
       });
       if (!data) {
+        if (response.status !== 404) return setFailed(errorText(error)); // while it reads: the next look clears it
         setItem(null);
-        return setFailed(
-          response.status === 404
-            ? 'Không tìm thấy file này. Có thể file đã được lưu vào kho hoặc đã bỏ.'
-            : errorText(error),
-        );
+        return setFailed('Không tìm thấy file này. Có thể file đã được lưu vào kho hoặc đã bỏ.');
       }
+      if (data.status === 'ready') {
+        // Before the grid shows: without the banks the words would go into a new one.
+        const banks = await browserApi.GET('/v1/manage/vocab-sets');
+        if (!banks.data) return setFailed(errorText(banks.error));
+        setDecks(banks.data.filter((d) => !d.public));
+      }
+      if (isDirty.current) return; // typed while this was on its way
       setFailed('');
       setItem(data);
       if (data.status !== 'ready') return;
@@ -57,21 +65,13 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
       setRows(words);
       setTitle((t) => t || data.file_name.replace(/\.\w+$/, '').slice(0, 200));
     } catch {
-      setFailed(OFFLINE); // while it reads: the next look clears it
+      setFailed(OFFLINE);
     }
   }, [id]);
 
-  const isDirty = useRef(dirty);
-  useEffect(() => {
-    isDirty.current = dirty;
-  }, [dirty]);
   useEffect(() => {
     // Next runs effects again when the browser's Back returns here: what was typed must still be there.
     if (!isDirty.current) load();
-    browserApi
-      .GET('/v1/manage/vocab-sets')
-      .then(({ data }) => setDecks((data ?? []).filter((d) => !d.public)))
-      .catch(() => {});
   }, [load]);
 
   const waiting = !!item && isReading(item);
@@ -89,22 +89,21 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
     router.push(href);
   }
 
-  const remove = () =>
-    browserApi.DELETE('/v1/manage/vocab-imports/{id}', { params: { path: { id } } });
-
   const drop = () =>
     ask({
       title: waiting ? 'Hủy đọc file này?' : 'Bỏ kết quả đọc file này?',
       body: 'Chưa có từ nào được lưu vào kho. Muốn đọc lại thì cô phải tải file lên lần nữa.',
       action: waiting ? 'Hủy đọc' : 'Bỏ kết quả',
       run: async () => {
-        const { error, response } = await remove();
+        const { error, response } = await browserApi.DELETE('/v1/manage/vocab-imports/{id}', {
+          params: { path: { id } },
+        });
         if (error && response.status !== 404) return errorText(error);
         leave(LIST);
       },
     });
 
-  const deck = decks.find((d) => d.id === target); // undefined = a new bank
+  const deck = decks.find((d) => d.id === (target === undefined ? item?.set_id : target)); // undefined = a new bank
 
   async function save() {
     setBusy(true);
@@ -114,13 +113,11 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
       const { data, error } = deck
         ? await browserApi.PUT('/v1/manage/vocab-sets/{id}/words', {
             params: { path: { id: deck.id } },
-            body: { update: [], delete: [], add: words },
+            body: { add: words, import_id: id },
           })
-        : await browserApi.POST('/v1/manage/vocab-sets', { body: { title, words } });
-      if (data) {
-        await remove().catch(() => {}); // saved: a file left in the list does no harm
-        leave(`${LIST}/${data.id}`);
-      } else setError(errorText(error));
+        : await browserApi.POST('/v1/manage/vocab-sets', { body: { title, words, import_id: id } });
+      if (data) leave(`${LIST}/${data.id}`);
+      else setError(errorText(error));
     } catch {
       setError(OFFLINE);
     }
@@ -239,7 +236,7 @@ export function FileResult({ id, deckId }: { id: number; deckId?: number }) {
               Lưu vào
               <select
                 value={deck?.id ?? ''}
-                onChange={(e) => setTarget(e.target.value ? Number(e.target.value) : undefined)}
+                onChange={(e) => setTarget(e.target.value ? Number(e.target.value) : null)}
                 className={`${field} mt-1 w-full font-normal`}
               >
                 <option value="">Tạo kho mới</option>

@@ -11,17 +11,23 @@ import (
 )
 
 const createVocabImport = `-- name: CreateVocabImport :one
-INSERT INTO vocab_imports (file_name, file_key, created_by) VALUES ($1, $2, $3) RETURNING id, file_name, file_key, status, done, total, words, notes, error, created_by, created_at, heartbeat_at
+INSERT INTO vocab_imports (file_name, file_key, created_by, set_id) VALUES ($1, $2, $3, $4) RETURNING id, file_name, file_key, status, done, total, words, notes, error, created_by, created_at, heartbeat_at, set_id
 `
 
 type CreateVocabImportParams struct {
 	FileName  string
 	FileKey   string
 	CreatedBy *int64
+	SetID     *int64
 }
 
 func (q *Queries) CreateVocabImport(ctx context.Context, arg CreateVocabImportParams) (VocabImport, error) {
-	row := q.db.QueryRow(ctx, createVocabImport, arg.FileName, arg.FileKey, arg.CreatedBy)
+	row := q.db.QueryRow(ctx, createVocabImport,
+		arg.FileName,
+		arg.FileKey,
+		arg.CreatedBy,
+		arg.SetID,
+	)
 	var i VocabImport
 	err := row.Scan(
 		&i.ID,
@@ -36,6 +42,7 @@ func (q *Queries) CreateVocabImport(ctx context.Context, arg CreateVocabImportPa
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.HeartbeatAt,
+		&i.SetID,
 	)
 	return i, err
 }
@@ -53,7 +60,7 @@ func (q *Queries) DeleteVocabImport(ctx context.Context, id int64) (int64, error
 }
 
 const getVocabImport = `-- name: GetVocabImport :one
-SELECT id, file_name, file_key, status, done, total, words, notes, error, created_by, created_at, heartbeat_at FROM vocab_imports WHERE id = $1
+SELECT id, file_name, file_key, status, done, total, words, notes, error, created_by, created_at, heartbeat_at, set_id FROM vocab_imports WHERE id = $1
 `
 
 func (q *Queries) GetVocabImport(ctx context.Context, id int64) (VocabImport, error) {
@@ -72,12 +79,13 @@ func (q *Queries) GetVocabImport(ctx context.Context, id int64) (VocabImport, er
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.HeartbeatAt,
+		&i.SetID,
 	)
 	return i, err
 }
 
 const listVocabImports = `-- name: ListVocabImports :many
-SELECT id, file_name, status, done, total, jsonb_array_length(words)::int AS word_count, error, created_at
+SELECT id, file_name, status, done, total, jsonb_array_length(words)::int AS word_count, error, created_at, set_id
 FROM vocab_imports ORDER BY id DESC LIMIT 50
 `
 
@@ -90,6 +98,7 @@ type ListVocabImportsRow struct {
 	WordCount int32
 	Error     *string
 	CreatedAt time.Time
+	SetID     *int64
 }
 
 func (q *Queries) ListVocabImports(ctx context.Context) ([]ListVocabImportsRow, error) {
@@ -110,6 +119,7 @@ func (q *Queries) ListVocabImports(ctx context.Context) ([]ListVocabImportsRow, 
 			&i.WordCount,
 			&i.Error,
 			&i.CreatedAt,
+			&i.SetID,
 		); err != nil {
 			return nil, err
 		}

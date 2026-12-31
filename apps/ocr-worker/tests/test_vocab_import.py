@@ -147,12 +147,81 @@ def test_word_parts_are_sent_as_text():
     fake = Fake(rows("go"), BROKEN, BROKEN)
     words, notes = read(fake, docx("".join(p(f"w{i}") for i in range(81))), "Unit.DOCX", quiet)
     assert [w["word"] for w in words] == ["go"]
-    assert notes == ["Phần 2: AI không đọc được, cô nhập tay phần này."]
+    assert notes == ["Phần bắt đầu từ “w80”: AI không đọc được, cô nhập tay phần này."]
     kind, parts = fake.seen[0]
     assert kind == "vocab_import" and parts[1]["text"].startswith("w0\nw1\n")
 
 
+def test_dense_text_is_read_in_halves():
+    """Too many entries for one reply: the same request again would only be cut off again."""
+
+    class Short:
+        def __init__(self, bad=""):
+            self.bad, self.seen = bad, []
+
+        def call(self, kind, parts, schema, version=1, check=None):
+            text = parts[1]["text"]
+            self.seen.append(text)
+            entries = [e.split(":")[0].strip() for e in text.replace("\n", ";").split(";") if e.strip()]
+            if len(entries) > 100 or (self.bad and self.bad in text):
+                raise ValueError("AI reply is not JSON")
+            return rows(*entries)
+
+    names = [f"word{i}" for i in range(300)]
+    data = docx(p("; ".join(f"{n}: nghĩa" for n in names)))
+    fake = Short()
+    words, notes = read(fake, data, "a.docx", quiet)
+    assert [w["word"] for w in words] == names and notes == []
+    assert len(set(fake.seen)) == len(fake.seen)  # nothing asked, and paid for, twice
+
+    words, notes = read(Short(bad="word299"), data, "a.docx", quiet)
+    assert 200 <= len(words) < 300 and len(notes) == 1
+    first_lost = f"word{len(words)}: nghĩa"
+    assert notes[0].startswith(f"Phần bắt đầu từ “{first_lost}") and notes[0].endswith("…”: AI không đọc được, cô nhập tay phần này.")
+
+
 # ---- PDF ----
+
+
+def test_pages_without_words_are_told():
+    words, notes = read(Fake(rows("go"), rows(), rows("see"), rows()), pdf(A4, A4, A4, A4), "a.pdf", quiet)
+    assert [w["word"] for w in words] == ["go", "see"]
+    assert notes == ["Trang 2, 4: không thấy từ vựng nào, cô xem lại trong file."]
+
+
+def test_cut_off_pdf_is_told():
+    whole = pdf(*[A4] * 8)
+    words, notes = read(Fake(rows("go")), whole[: len(whole) * 6 // 10], "a.pdf", quiet)
+    assert words and notes[0] == "File PDF bị hỏng một phần nên có thể thiếu trang hoặc thiếu chữ. Cô so lại với file gốc."
+    assert read(Fake(rows("go")), whole, "a.pdf", quiet)[1] == []
+
+
+def test_huge_page_is_drawn_small(monkeypatch):
+    from worker import pages
+
+    sizes, fit = [], pages.fit
+    monkeypatch.setattr(pages, "fit", lambda img: sizes.append(img.shape[:2]) or fit(img))
+    fake = Fake(rows("go"))
+    read(fake, pdf((8160, 6120), A4), "a.pdf", quiet)
+    assert max(sizes[0]) <= pages.PAGE_LONGEST + 1  # shrunk while drawing: at 200 DPI this page takes gigabytes
+    assert size(fake.seen[1][1][1]) == (1653, 2339) or size(fake.seen[1][1][1]) == (1654, 2339)
+
+
+def test_page_that_cannot_be_drawn_becomes_a_note(monkeypatch):
+    from worker import pages
+
+    draw, seen = pages.draw, []
+
+    def broken(page, *a, **k):
+        seen.append(page.number)
+        if page.number == 1:
+            raise MemoryError
+        return draw(page, *a, **k)
+
+    monkeypatch.setattr(pages, "draw", broken)
+    words, notes = read(Fake(rows("go"), rows("see")), pdf(A4, A4, A4), "a.pdf", quiet)
+    assert [w["word"] for w in words] == ["go", "see"] and seen == [0, 1, 2]
+    assert notes == ["Trang 2: AI không đọc được, cô nhập tay trang này."]
 
 
 def test_repeated_and_missing_numbers():
@@ -232,6 +301,13 @@ def test_clean():
 
 
 CANNOT_OPEN = "Không mở được file. Cô kiểm tra lại file rồi tải lại."
+
+
+def damaged_docx():
+    data = bytearray(docx(p("go đi " * 500)))
+    at = data.index(b"document.xml") + len(b"document.xml")
+    data[at : at + 12] = b"\xff" * 12
+    return bytes(data)
 NO_WORDS = "Không tìm thấy từ vựng nào trong file."
 
 
@@ -242,6 +318,7 @@ NO_WORDS = "Không tìm thấy từ vựng nào trong file."
     ("a.docx", b"", CANNOT_OPEN),
     ("a.docx", b"PK\x03\x04 broken", CANNOT_OPEN),
     ("a.docx", docx("", name="other.xml"), CANNOT_OPEN),
+    ("a.docx", damaged_docx(), CANNOT_OPEN),
     ("a.docx", docx("<w:p>"), CANNOT_OPEN),
     ("a.pdf", pdf(*[(72, 72)] * 101), "File có 101 trang, tối đa 100 trang mỗi lần. Cô tách file rồi tải từng phần."),
     ("a.docx", docx(p("x") * 8001), "File Word quá dài. Cô tách file rồi tải từng phần."),
