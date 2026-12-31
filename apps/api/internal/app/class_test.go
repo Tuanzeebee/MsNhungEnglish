@@ -17,6 +17,7 @@ import (
 type deckSummary struct {
 	ID         int64  `json:"id"`
 	Title      string `json:"title"`
+	Level      string `json:"level"`
 	Public     bool   `json:"public"`
 	WordCount  int    `json:"word_count"`
 	ClassCount int    `json:"class_count"`
@@ -53,7 +54,7 @@ func TestVocabDecks(t *testing.T) {
 		} `json:"errors"`
 	}
 	teacher.json("POST", "/v1/manage/vocab-sets/parse", map[string]string{"text": "STT\tTừ\tNghĩa\n1\tlocal\tđịa phương\n2\tcase\t"}, 200, &parsed)
-	if len(parsed.Words) != 1 || parsed.Words[0]["word"] != "local" || len(parsed.Errors) != 1 || parsed.Errors[0].Row != 3 {
+	if len(parsed.Words) != 2 || parsed.Words[0]["word"] != "local" || parsed.Words[1]["word"] != "case" || len(parsed.Errors) != 0 {
 		t.Fatalf("parse = %+v", parsed)
 	}
 
@@ -96,7 +97,7 @@ func TestVocabDecks(t *testing.T) {
 	var appended struct {
 		WordCount int `json:"word_count"`
 	}
-	teacher.json("POST", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"words": sampleWords(1)}, 200, &appended)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"add": sampleWords(1)}, 200, &appended)
 	if appended.WordCount != 3 {
 		t.Fatalf("word_count after append = %d, want 3", appended.WordCount)
 	}
@@ -113,7 +114,7 @@ func TestVocabDecks(t *testing.T) {
 	if findDeck(decks, created.ID) != nil {
 		t.Fatal("deleted word bank is still listed")
 	}
-	teacher.json("POST", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"words": sampleWords(1)}, 404, nil)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/vocab-sets/%d/words", created.ID), map[string]any{"add": sampleWords(1)}, 404, nil)
 }
 
 // createDeck makes a teacher word bank of n words and returns its id.
@@ -127,15 +128,38 @@ func createDeck(t *testing.T, teacher *client, n int) int64 {
 }
 
 type classSummary struct {
-	ID            int64  `json:"id"`
-	Name          string `json:"name"`
-	VocabSetID    int64  `json:"vocab_set_id"`
-	VocabSetTitle string `json:"vocab_set_title"`
-	BatchSize     int    `json:"batch_size"`
-	Progress      int    `json:"progress"`
-	WordCount     int    `json:"word_count"`
-	MemberCount   int    `json:"member_count"`
-	Visit         bool   `json:"visit"`
+	ID           int64       `json:"id"`
+	Name         string      `json:"name"`
+	BatchSize    int         `json:"batch_size"`
+	VocabSets    []classDeck `json:"vocab_sets"`
+	CurrentSetID *int64      `json:"current_set_id"`
+	MemberCount  int         `json:"member_count"`
+	Visit        bool        `json:"visit"`
+}
+
+type classDeck struct {
+	ID        int64  `json:"id"`
+	Title     string `json:"title"`
+	Level     string `json:"level"`
+	WordCount int    `json:"word_count"`
+	Progress  int    `json:"progress"`
+}
+
+// marks is the progress of each bank, in the class's order.
+func (c classSummary) marks() []int {
+	out := make([]int, len(c.VocabSets))
+	for i, d := range c.VocabSets {
+		out[i] = d.Progress
+	}
+	return out
+}
+
+// current is current_set_id, 0 for none.
+func (c classSummary) current() int64 {
+	if c.CurrentSetID == nil {
+		return 0
+	}
+	return *c.CurrentSetID
 }
 
 type classDetail struct {
@@ -146,10 +170,11 @@ type classDetail struct {
 		Email string `json:"email"`
 	} `json:"members"`
 	Sessions []struct {
-		ID   int64  `json:"id"`
-		From int    `json:"from"`
-		To   int    `json:"to"`
-		Kind string `json:"kind"`
+		ID         int64  `json:"id"`
+		VocabSetID *int64 `json:"vocab_set_id"`
+		From       int    `json:"from"`
+		To         int    `json:"to"`
+		Kind       string `json:"kind"`
 	} `json:"sessions"`
 }
 
@@ -157,7 +182,7 @@ type classDetail struct {
 func createClass(t *testing.T, teacher *client, n int) classSummary {
 	t.Helper()
 	var c classSummary
-	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "[Dữ liệu mẫu] T2-T4-T6 18h", "vocab_set_id": createDeck(t, teacher, n)}, 201, &c)
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "[Dữ liệu mẫu] T2-T4-T6 18h", "vocab_set_ids": []int64{createDeck(t, teacher, n)}}, 201, &c)
 	return c
 }
 
@@ -177,12 +202,13 @@ func TestClasses(t *testing.T) {
 	sid, tid := userID(t, student), userID(t, teacher)
 
 	c := createClass(t, teacher, 45)
-	if c.BatchSize != 20 || c.Progress != 0 || c.WordCount != 45 || c.MemberCount != 0 || c.VocabSetTitle != "[Dữ liệu mẫu] Kho thử" {
+	if c.BatchSize != 20 || c.MemberCount != 0 || len(c.VocabSets) != 1 || c.VocabSets[0].WordCount != 45 || c.VocabSets[0].Progress != 0 || c.VocabSets[0].Title != "[Dữ liệu mẫu] Kho thử" {
 		t.Fatalf("created class = %+v", c)
 	}
-	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": " ", "vocab_set_id": c.VocabSetID}, 422, nil)
-	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "Lớp", "vocab_set_id": c.VocabSetID, "batch_size": 201}, 422, nil)
-	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "Lớp", "vocab_set_id": 999999}, 422, nil)
+	deck := c.VocabSets[0].ID
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": " ", "vocab_set_ids": []int64{deck}}, 422, nil)
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "Lớp", "vocab_set_ids": []int64{deck}, "batch_size": 201}, 422, nil)
+	teacher.json("POST", "/v1/manage/classes", map[string]any{"name": "Lớp", "vocab_set_ids": []int64{deck, 999999}}, 422, nil)
 
 	member := fmt.Sprintf("/v1/manage/classes/%d/members/%d", c.ID, sid)
 	teacher.json("PUT", member, nil, 204, nil)
@@ -206,18 +232,20 @@ func TestClasses(t *testing.T) {
 	}
 
 	path := fmt.Sprintf("/v1/manage/classes/%d", c.ID)
-	update := map[string]any{"name": "Lớp mới", "vocab_set_id": c.VocabSetID, "batch_size": 25, "progress": 46}
-	teacher.json("PUT", path, update, 422, nil)
-	update["progress"] = 30
+	mark := fmt.Sprintf("%s/vocab-sets/%d", path, deck)
+	teacher.json("PUT", mark, map[string]any{"progress": 46}, 422, nil)
+	teacher.json("PUT", mark, map[string]any{"progress": -1}, 422, nil)
+	teacher.json("PUT", mark, map[string]any{"progress": 30}, 200, nil)
+	teacher.json("PUT", path+"/vocab-sets/999999", map[string]any{"progress": 1}, 404, nil)
+	student.json("PUT", mark, map[string]any{"progress": 1}, 403, nil)
 	var updated classSummary
-	teacher.json("PUT", path, update, 200, &updated)
-	if updated.Name != "Lớp mới" || updated.BatchSize != 25 || updated.Progress != 30 {
+	teacher.json("PUT", path, map[string]any{"name": "Lớp mới", "batch_size": 25}, 200, &updated)
+	if updated.Name != "Lớp mới" || updated.BatchSize != 25 || !slices.Equal(updated.marks(), []int{30}) {
 		t.Fatalf("updated = %+v", updated)
 	}
-	update["vocab_set_id"] = createDeck(t, teacher, 10) // shorter than the progress
-	teacher.json("PUT", path, update, 422, nil)
+	teacher.json("PUT", path, map[string]any{"name": "Lớp mới", "batch_size": 25, "vocab_set_ids": make([]int64, 201)}, 422, nil)
 
-	teacher.json("DELETE", fmt.Sprintf("/v1/manage/vocab-sets/%d", c.VocabSetID), nil, 409, nil)
+	teacher.json("DELETE", fmt.Sprintf("/v1/manage/vocab-sets/%d", deck), nil, 409, nil)
 	if status, _ := student.do("GET", "/v1/manage/classes", nil); status != 403 {
 		t.Fatalf("student listing classes: status %d, want 403", status)
 	}
@@ -238,13 +266,14 @@ func TestClassSessions(t *testing.T) {
 	student := registerStudent(t, srv.URL, "buoi@example.com", "Học sinh")
 	c := createClass(t, teacher, 45)
 	sessions := fmt.Sprintf("/v1/manage/classes/%d/sessions", c.ID)
+	deck := c.VocabSets[0].ID
 
 	end := func(from, to int, kind string, wantStatus, wantProgress int) {
 		t.Helper()
 		var got classSummary
-		teacher.json("POST", sessions, map[string]any{"from": from, "to": to, "kind": kind}, wantStatus, &got)
-		if wantStatus == 201 && got.Progress != wantProgress {
-			t.Fatalf("after %s %d-%d: progress %d, want %d", kind, from, to, got.Progress, wantProgress)
+		teacher.json("POST", sessions, map[string]any{"vocab_set_id": deck, "from": from, "to": to, "kind": kind}, wantStatus, &got)
+		if wantStatus == 201 && !slices.Equal(got.marks(), []int{wantProgress}) {
+			t.Fatalf("after %s %d-%d: progress %v, want %d", kind, from, to, got.marks(), wantProgress)
 		}
 	}
 	end(1, 20, "normal", 201, 20)
@@ -256,15 +285,14 @@ func TestClassSessions(t *testing.T) {
 	end(0, 5, "normal", 422, 0)
 	end(10, 5, "makeup", 422, 0)
 	end(1, 5, "x", 422, 0)
-	if _, body := teacher.do("POST", sessions, map[string]any{"from": 1, "to": 5, "kind": "x"}); !strings.Contains(string(body), `"kind"`) {
+	if _, body := teacher.do("POST", sessions, map[string]any{"vocab_set_id": deck, "from": 1, "to": 5, "kind": "x"}); !strings.Contains(string(body), `"kind"`) {
 		t.Fatalf("bad kind: %s, want a kind detail", body)
 	}
 
 	var fixed classSummary
-	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d", c.ID),
-		map[string]any{"name": c.Name, "vocab_set_id": c.VocabSetID, "batch_size": 20, "progress": 20}, 200, &fixed)
-	if fixed.Progress != 20 {
-		t.Fatalf("progress set by hand = %d, want 20", fixed.Progress)
+	teacher.json("PUT", fmt.Sprintf("/v1/manage/classes/%d/vocab-sets/%d", c.ID, deck), map[string]any{"progress": 20}, 200, &fixed)
+	if !slices.Equal(fixed.marks(), []int{20}) {
+		t.Fatalf("progress set by hand = %v, want 20", fixed.marks())
 	}
 	end(22, 40, "normal", 422, 0) // a normal check may not skip words past the mark (word 21 here); "Sửa mốc" does that
 
@@ -282,10 +310,10 @@ func TestClassSessions(t *testing.T) {
 	if s := d.Sessions[1]; s.From != 1 || s.To != 20 || s.Kind != "makeup" {
 		t.Fatalf("second newest session = %+v", s)
 	}
-	if status, _ := student.do("POST", sessions, map[string]any{"from": 1, "to": 20, "kind": "normal"}); status != 403 {
+	if status, _ := student.do("POST", sessions, map[string]any{"vocab_set_id": deck, "from": 1, "to": 20, "kind": "normal"}); status != 403 {
 		t.Fatalf("student ending a check: status %d, want 403", status)
 	}
-	teacher.json("POST", "/v1/manage/classes/999999/sessions", map[string]any{"from": 1, "to": 2, "kind": "normal"}, 404, nil)
+	teacher.json("POST", "/v1/manage/classes/999999/sessions", map[string]any{"vocab_set_id": deck, "from": 1, "to": 2, "kind": "normal"}, 404, nil)
 }
 
 func TestClassAccess(t *testing.T) {
@@ -299,20 +327,23 @@ func TestClassAccess(t *testing.T) {
 
 	var mine []classSummary
 	memberA.json("GET", "/v1/me/classes", nil, 200, &mine)
-	if len(mine) != 1 || mine[0].ID != c.ID || mine[0].WordCount != 45 {
+	if len(mine) != 1 || mine[0].ID != c.ID || mine[0].VocabSets[0].WordCount != 45 {
 		t.Fatalf("my classes = %+v", mine)
 	}
 	type classView struct {
-		ID        int64 `json:"id"`
-		BatchSize int   `json:"batch_size"`
-		Progress  int   `json:"progress"`
-		Words     []struct {
+		classSummary
+		Words []struct {
 			Word   string `json:"word"`
 			Family string `json:"family"`
 		} `json:"words"`
 	}
 	var v classView
 	memberA.json("GET", view, nil, 200, &v)
+	if len(v.VocabSets) != 1 || v.current() != v.VocabSets[0].ID {
+		t.Fatalf("class view = %+v", v)
+	}
+	words := fmt.Sprintf("%s/vocab-sets/%d", view, v.VocabSets[0].ID)
+	memberA.json("GET", words, nil, 200, &v)
 	if len(v.Words) != 45 || v.Words[0].Word != "word1" || v.Words[44].Word != "word45" || v.Words[0].Family != "họ" || v.BatchSize != 20 {
 		t.Fatalf("class view = %+v", v)
 	}
@@ -322,6 +353,11 @@ func TestClassAccess(t *testing.T) {
 		t.Fatalf("outsider's classes = %+v", mine)
 	}
 	outsider.json("GET", view, nil, 404, nil)
+	outsider.json("GET", words, nil, 404, nil)
+	// A bank the class does not study stays closed, to its students and to anyone guessing ids.
+	memberA.json("GET", fmt.Sprintf("%s/vocab-sets/%d", view, createDeck(t, teacher, 3)), nil, 404, nil)
+	teacher.json("GET", words, nil, 200, nil)
+	newClient(t, srv.URL, false).json("GET", words, nil, 401, nil)
 	teacher.json("GET", view, nil, 200, nil)
 	newClient(t, srv.URL, false).json("GET", view, nil, 401, nil)
 
@@ -457,7 +493,7 @@ func TestClassSlots(t *testing.T) {
 		Slots []slot `json:"slots"`
 	}
 	deck := createDeck(t, teacher, 10)
-	in := map[string]any{"name": "Lớp có lịch", "vocab_set_id": deck, "slots": []slot{{6, "14:00", "15:30"}, {1, "18:00", "19:30"}}}
+	in := map[string]any{"name": "Lớp có lịch", "vocab_set_ids": []int64{deck}, "slots": []slot{{6, "14:00", "15:30"}, {1, "18:00", "19:30"}}}
 	want := []slot{{1, "18:00", "19:30"}, {6, "14:00", "15:30"}}
 
 	var c withSlots
@@ -480,7 +516,7 @@ func TestClassSlots(t *testing.T) {
 		t.Fatalf("student's classes = %+v", mine)
 	}
 
-	update := map[string]any{"name": "Lớp có lịch", "vocab_set_id": deck, "batch_size": 20, "progress": 5}
+	update := map[string]any{"name": "Lớp có lịch", "batch_size": 20}
 	var got withSlots
 	teacher.json("PUT", path, update, 200, &got)
 	if !slices.Equal(got.Slots, want) {

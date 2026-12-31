@@ -43,20 +43,22 @@ func (q *Queries) AddClassMembers(ctx context.Context, arg AddClassMembersParams
 }
 
 const addClassSession = `-- name: AddClassSession :exec
-INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5)
+INSERT INTO class_sessions (class_id, vocab_set_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type AddClassSessionParams struct {
-	ClassID   int64
-	FromPos   int32
-	ToPos     int32
-	Kind      string
-	CreatedBy *int64
+	ClassID    int64
+	VocabSetID *int64
+	FromPos    int32
+	ToPos      int32
+	Kind       string
+	CreatedBy  *int64
 }
 
 func (q *Queries) AddClassSession(ctx context.Context, arg AddClassSessionParams) error {
 	_, err := q.db.Exec(ctx, addClassSession,
 		arg.ClassID,
+		arg.VocabSetID,
 		arg.FromPos,
 		arg.ToPos,
 		arg.Kind,
@@ -86,18 +88,25 @@ func (q *Queries) AddClassSlot(ctx context.Context, arg AddClassSlotParams) erro
 	return err
 }
 
-const advanceClassProgress = `-- name: AdvanceClassProgress :exec
-UPDATE classes SET progress = GREATEST(progress, $2::int) WHERE id = $1
+const attachDecks = `-- name: AttachDecks :execrows
+INSERT INTO class_vocab_sets (class_id, vocab_set_id, position)
+SELECT $1::bigint, s.id, array_position($2::bigint[], s.id)::int
+FROM vocab_sets s WHERE s.id = ANY($2::bigint[])
+ON CONFLICT (class_id, vocab_set_id) DO UPDATE SET position = EXCLUDED.position
 `
 
-type AdvanceClassProgressParams struct {
-	ID    int64
-	ToPos int32
+type AttachDecksParams struct {
+	ClassID int64
+	SetIds  []int64
 }
 
-func (q *Queries) AdvanceClassProgress(ctx context.Context, arg AdvanceClassProgressParams) error {
-	_, err := q.db.Exec(ctx, advanceClassProgress, arg.ID, arg.ToPos)
-	return err
+// Banks that stay keep their mark. Counts the banks that exist.
+func (q *Queries) AttachDecks(ctx context.Context, arg AttachDecksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachDecks, arg.ClassID, arg.SetIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const canSeeClass = `-- name: CanSeeClass :one
@@ -172,18 +181,6 @@ func (q *Queries) ClassIDByJoinCode(ctx context.Context, code string) (int64, er
 	return id, err
 }
 
-const classWordCount = `-- name: ClassWordCount :one
-SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int
-FROM classes c WHERE c.id = $1 FOR UPDATE
-`
-
-func (q *Queries) ClassWordCount(ctx context.Context, id int64) (int32, error) {
-	row := q.db.QueryRow(ctx, classWordCount, id)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const clearClassSlots = `-- name: ClearClassSlots :exec
 DELETE FROM class_slots WHERE class_id = $1
 `
@@ -194,17 +191,16 @@ func (q *Queries) ClearClassSlots(ctx context.Context, classID int64) error {
 }
 
 const createClass = `-- name: CreateClass :one
-INSERT INTO classes (name, vocab_set_id, batch_size) VALUES ($1, $2, $3) RETURNING id
+INSERT INTO classes (name, batch_size) VALUES ($1, $2) RETURNING id
 `
 
 type CreateClassParams struct {
-	Name       string
-	VocabSetID int64
-	BatchSize  int32
+	Name      string
+	BatchSize int32
 }
 
 func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createClass, arg.Name, arg.VocabSetID, arg.BatchSize)
+	row := q.db.QueryRow(ctx, createClass, arg.Name, arg.BatchSize)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -254,17 +250,6 @@ func (q *Queries) DecideClassRequest(ctx context.Context, arg DecideClassRequest
 	return err
 }
 
-const deckWordCount = `-- name: DeckWordCount :one
-SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = s.id)::int FROM vocab_sets s WHERE s.id = $1
-`
-
-func (q *Queries) DeckWordCount(ctx context.Context, id int64) (int32, error) {
-	row := q.db.QueryRow(ctx, deckWordCount, id)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const deleteClass = `-- name: DeleteClass :execrows
 DELETE FROM classes WHERE id = $1
 `
@@ -277,23 +262,32 @@ func (q *Queries) DeleteClass(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const detachOtherDecks = `-- name: DetachOtherDecks :exec
+DELETE FROM class_vocab_sets WHERE class_id = $1 AND NOT vocab_set_id = ANY($2::bigint[])
+`
+
+type DetachOtherDecksParams struct {
+	ClassID int64
+	SetIds  []int64
+}
+
+func (q *Queries) DetachOtherDecks(ctx context.Context, arg DetachOtherDecksParams) error {
+	_, err := q.db.Exec(ctx, detachOtherDecks, arg.ClassID, arg.SetIds)
+	return err
+}
+
 const getClass = `-- name: GetClass :one
-SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
-       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+SELECT c.id, c.name, c.batch_size,
        (SELECT count(*) FROM class_members m WHERE m.class_id = c.id)::int AS member_count
-FROM classes c JOIN vocab_sets s ON s.id = c.vocab_set_id
+FROM classes c
 WHERE c.id = $1
 `
 
 type GetClassRow struct {
-	ID            int64
-	Name          string
-	VocabSetID    int64
-	VocabSetTitle string
-	BatchSize     int32
-	Progress      int32
-	WordCount     int32
-	MemberCount   int32
+	ID          int64
+	Name        string
+	BatchSize   int32
+	MemberCount int32
 }
 
 func (q *Queries) GetClass(ctx context.Context, id int64) (GetClassRow, error) {
@@ -302,11 +296,7 @@ func (q *Queries) GetClass(ctx context.Context, id int64) (GetClassRow, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.VocabSetID,
-		&i.VocabSetTitle,
 		&i.BatchSize,
-		&i.Progress,
-		&i.WordCount,
 		&i.MemberCount,
 	)
 	return i, err
@@ -323,6 +313,22 @@ func (q *Queries) GetJoinCode(ctx context.Context, id int64) (*string, error) {
 	return join_code, err
 }
 
+const hasClassDeck = `-- name: HasClassDeck :one
+SELECT EXISTS (SELECT 1 FROM class_vocab_sets WHERE class_id = $1 AND vocab_set_id = $2)
+`
+
+type HasClassDeckParams struct {
+	ClassID    int64
+	VocabSetID int64
+}
+
+func (q *Queries) HasClassDeck(ctx context.Context, arg HasClassDeckParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasClassDeck, arg.ClassID, arg.VocabSetID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const isClassMember = `-- name: IsClassMember :one
 SELECT EXISTS (SELECT 1 FROM class_members WHERE class_id = $1 AND user_id = $2)
 `
@@ -337,6 +343,82 @@ func (q *Queries) IsClassMember(ctx context.Context, arg IsClassMemberParams) (b
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const lastCheckedDecks = `-- name: LastCheckedDecks :many
+SELECT DISTINCT ON (class_id) class_id, vocab_set_id FROM class_sessions
+WHERE class_id = ANY($1::bigint[]) AND kind = 'normal'
+ORDER BY class_id, ended_at DESC, id DESC
+`
+
+type LastCheckedDecksRow struct {
+	ClassID    int64
+	VocabSetID *int64
+}
+
+// The bank of each class's latest normal check.
+func (q *Queries) LastCheckedDecks(ctx context.Context, classIds []int64) ([]LastCheckedDecksRow, error) {
+	rows, err := q.db.Query(ctx, lastCheckedDecks, classIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LastCheckedDecksRow{}
+	for rows.Next() {
+		var i LastCheckedDecksRow
+		if err := rows.Scan(&i.ClassID, &i.VocabSetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClassDecks = `-- name: ListClassDecks :many
+SELECT cs.class_id, cs.vocab_set_id, s.title, s.level, cs.progress,
+       (SELECT count(*) FROM vocab_words w WHERE w.set_id = cs.vocab_set_id)::int AS word_count
+FROM class_vocab_sets cs JOIN vocab_sets s ON s.id = cs.vocab_set_id
+WHERE cs.class_id = ANY($1::bigint[])
+ORDER BY cs.class_id, cs.position, cs.vocab_set_id
+`
+
+type ListClassDecksRow struct {
+	ClassID    int64
+	VocabSetID int64
+	Title      string
+	Level      string
+	Progress   int32
+	WordCount  int32
+}
+
+func (q *Queries) ListClassDecks(ctx context.Context, classIds []int64) ([]ListClassDecksRow, error) {
+	rows, err := q.db.Query(ctx, listClassDecks, classIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClassDecksRow{}
+	for rows.Next() {
+		var i ListClassDecksRow
+		if err := rows.Scan(
+			&i.ClassID,
+			&i.VocabSetID,
+			&i.Title,
+			&i.Level,
+			&i.Progress,
+			&i.WordCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listClassMembers = `-- name: ListClassMembers :many
@@ -446,18 +528,21 @@ func (q *Queries) ListClassRequests(ctx context.Context, arg ListClassRequestsPa
 }
 
 const listClassSessions = `-- name: ListClassSessions :many
-SELECT id, from_pos, to_pos, kind, ended_at FROM class_sessions
-WHERE class_id = $1
-ORDER BY ended_at DESC, id DESC
+SELECT x.id, x.vocab_set_id, s.title AS vocab_set_title, x.from_pos, x.to_pos, x.kind, x.ended_at
+FROM class_sessions x LEFT JOIN vocab_sets s ON s.id = x.vocab_set_id
+WHERE x.class_id = $1
+ORDER BY x.ended_at DESC, x.id DESC
 LIMIT 30
 `
 
 type ListClassSessionsRow struct {
-	ID      int64
-	FromPos int32
-	ToPos   int32
-	Kind    string
-	EndedAt time.Time
+	ID            int64
+	VocabSetID    *int64
+	VocabSetTitle *string
+	FromPos       int32
+	ToPos         int32
+	Kind          string
+	EndedAt       time.Time
 }
 
 func (q *Queries) ListClassSessions(ctx context.Context, classID int64) ([]ListClassSessionsRow, error) {
@@ -471,6 +556,8 @@ func (q *Queries) ListClassSessions(ctx context.Context, classID int64) ([]ListC
 		var i ListClassSessionsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.VocabSetID,
+			&i.VocabSetTitle,
 			&i.FromPos,
 			&i.ToPos,
 			&i.Kind,
@@ -518,22 +605,17 @@ func (q *Queries) ListClassSlots(ctx context.Context, classIds []int64) ([]Class
 }
 
 const listClasses = `-- name: ListClasses :many
-SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
-       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+SELECT c.id, c.name, c.batch_size,
        (SELECT count(*) FROM class_members m WHERE m.class_id = c.id)::int AS member_count
-FROM classes c JOIN vocab_sets s ON s.id = c.vocab_set_id
+FROM classes c
 ORDER BY c.name, c.id
 `
 
 type ListClassesRow struct {
-	ID            int64
-	Name          string
-	VocabSetID    int64
-	VocabSetTitle string
-	BatchSize     int32
-	Progress      int32
-	WordCount     int32
-	MemberCount   int32
+	ID          int64
+	Name        string
+	BatchSize   int32
+	MemberCount int32
 }
 
 func (q *Queries) ListClasses(ctx context.Context) ([]ListClassesRow, error) {
@@ -548,11 +630,7 @@ func (q *Queries) ListClasses(ctx context.Context) ([]ListClassesRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.VocabSetID,
-			&i.VocabSetTitle,
 			&i.BatchSize,
-			&i.Progress,
-			&i.WordCount,
 			&i.MemberCount,
 		); err != nil {
 			return nil, err
@@ -598,12 +676,10 @@ func (q *Queries) ListClassesOfStudents(ctx context.Context, userIds []int64) ([
 }
 
 const listMyClasses = `-- name: ListMyClasses :many
-SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
-       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+SELECT c.id, c.name, c.batch_size,
        (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count,
        NOT EXISTS (SELECT 1 FROM class_members m3 WHERE m3.class_id = c.id AND m3.user_id = $1) AS visit
 FROM classes c
-JOIN vocab_sets s ON s.id = c.vocab_set_id
 WHERE c.id IN (SELECT m.class_id FROM class_members m WHERE m.user_id = $1
                UNION
                SELECT r.to_class_id FROM class_requests r
@@ -617,15 +693,11 @@ type ListMyClassesParams struct {
 }
 
 type ListMyClassesRow struct {
-	ID            int64
-	Name          string
-	VocabSetID    int64
-	VocabSetTitle string
-	BatchSize     int32
-	Progress      int32
-	WordCount     int32
-	MemberCount   int32
-	Visit         bool
+	ID          int64
+	Name        string
+	BatchSize   int32
+	MemberCount int32
+	Visit       bool
 }
 
 func (q *Queries) ListMyClasses(ctx context.Context, arg ListMyClassesParams) ([]ListMyClassesRow, error) {
@@ -640,11 +712,7 @@ func (q *Queries) ListMyClasses(ctx context.Context, arg ListMyClassesParams) ([
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.VocabSetID,
-			&i.VocabSetTitle,
 			&i.BatchSize,
-			&i.Progress,
-			&i.WordCount,
 			&i.MemberCount,
 			&i.Visit,
 		); err != nil {
@@ -728,6 +796,22 @@ func (q *Queries) LockClass(ctx context.Context, id int64) (int64, error) {
 	return id_2, err
 }
 
+const lockClassDeck = `-- name: LockClassDeck :one
+SELECT progress FROM class_vocab_sets WHERE class_id = $1 AND vocab_set_id = $2 FOR UPDATE
+`
+
+type LockClassDeckParams struct {
+	ClassID    int64
+	VocabSetID int64
+}
+
+func (q *Queries) LockClassDeck(ctx context.Context, arg LockClassDeckParams) (int32, error) {
+	row := q.db.QueryRow(ctx, lockClassDeck, arg.ClassID, arg.VocabSetID)
+	var progress int32
+	err := row.Scan(&progress)
+	return progress, err
+}
+
 const lockClassRequest = `-- name: LockClassRequest :one
 SELECT id, user_id, from_class_id, to_class_id, kind, visit_date, status FROM class_requests WHERE id = $1 FOR UPDATE
 `
@@ -794,21 +878,24 @@ func (q *Queries) MatchStudents(ctx context.Context, arg MatchStudentsParams) ([
 
 const recentSameSession = `-- name: RecentSameSession :one
 SELECT EXISTS (SELECT 1 FROM class_sessions
-               WHERE class_id = $1 AND from_pos = $2 AND to_pos = $3 AND kind = $4
+               WHERE class_id = $1 AND vocab_set_id = $2::bigint
+                 AND from_pos = $3 AND to_pos = $4 AND kind = $5
                  AND ended_at > now() - interval '30 seconds')
 `
 
 type RecentSameSessionParams struct {
-	ClassID int64
-	FromPos int32
-	ToPos   int32
-	Kind    string
+	ClassID    int64
+	VocabSetID int64
+	FromPos    int32
+	ToPos      int32
+	Kind       string
 }
 
 // The same check ended a moment ago: a retry after a lost response, not a new session.
 func (q *Queries) RecentSameSession(ctx context.Context, arg RecentSameSessionParams) (bool, error) {
 	row := q.db.QueryRow(ctx, recentSameSession,
 		arg.ClassID,
+		arg.VocabSetID,
 		arg.FromPos,
 		arg.ToPos,
 		arg.Kind,
@@ -832,6 +919,21 @@ func (q *Queries) RemoveClassMember(ctx context.Context, arg RemoveClassMemberPa
 	return err
 }
 
+const setClassDeckProgress = `-- name: SetClassDeckProgress :exec
+UPDATE class_vocab_sets SET progress = $3 WHERE class_id = $1 AND vocab_set_id = $2
+`
+
+type SetClassDeckProgressParams struct {
+	ClassID    int64
+	VocabSetID int64
+	Progress   int32
+}
+
+func (q *Queries) SetClassDeckProgress(ctx context.Context, arg SetClassDeckProgressParams) error {
+	_, err := q.db.Exec(ctx, setClassDeckProgress, arg.ClassID, arg.VocabSetID, arg.Progress)
+	return err
+}
+
 const setJoinCode = `-- name: SetJoinCode :execrows
 UPDATE classes SET join_code = $2 WHERE id = $1
 `
@@ -850,24 +952,16 @@ func (q *Queries) SetJoinCode(ctx context.Context, arg SetJoinCodeParams) (int64
 }
 
 const updateClass = `-- name: UpdateClass :exec
-UPDATE classes SET name = $2, vocab_set_id = $3, batch_size = $4, progress = $5 WHERE id = $1
+UPDATE classes SET name = $2, batch_size = $3 WHERE id = $1
 `
 
 type UpdateClassParams struct {
-	ID         int64
-	Name       string
-	VocabSetID int64
-	BatchSize  int32
-	Progress   int32
+	ID        int64
+	Name      string
+	BatchSize int32
 }
 
 func (q *Queries) UpdateClass(ctx context.Context, arg UpdateClassParams) error {
-	_, err := q.db.Exec(ctx, updateClass,
-		arg.ID,
-		arg.Name,
-		arg.VocabSetID,
-		arg.BatchSize,
-		arg.Progress,
-	)
+	_, err := q.db.Exec(ctx, updateClass, arg.ID, arg.Name, arg.BatchSize)
 	return err
 }

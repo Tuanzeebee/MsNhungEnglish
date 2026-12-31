@@ -17,14 +17,16 @@ const (
 	MaxImportBytes = 8 << 20
 )
 
-// RowError points at a row of the pasted table (1-based, header included) that did not become a word.
+// RowError points at a row of the pasted table (1-based, header included) that could not be read.
 type RowError struct {
 	Row     int    `json:"row"`
 	Message string `json:"message"`
 }
 
 // ParseTable reads a table pasted from Excel/Google Sheets (tab-separated) or a CSV file. Columns: STT, Word,
-// Meaning, Word family, Part of speech, IPA, Example. STT is ignored; missing trailing columns are empty.
+// Meaning, Word family, Part of speech, IPA, Example. STT is ignored and may be missing altogether; missing trailing
+// columns are empty. Rows without a word or a meaning are returned too: the teacher completes them in the grid, and
+// checkWords refuses them on save.
 func ParseTable(text string) ([]Word, []RowError) {
 	text = strings.TrimPrefix(text, "\uFEFF")
 	r := csv.NewReader(strings.NewReader(text))
@@ -34,6 +36,7 @@ func ParseTable(text string) ([]Word, []RowError) {
 	tabs := r.Comma == '\t'
 
 	words, errs := []Word{}, []RowError{}
+	first := -1 // column of the word: 1 after an STT column, 0 without one; -1 = no header or data row seen yet
 	for row := 1; ; row++ {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -46,12 +49,9 @@ func ParseTable(text string) ([]Word, []RowError) {
 		}
 		cell := func(i int) string {
 			if i < len(rec) {
-				return strings.TrimSpace(rec[i])
+				return strings.Join(strings.Fields(rec[i]), " ") // one line: the grid's cells hold no line breaks
 			}
 			return ""
-		}
-		if row == 1 && isHeader(cell(0), cell(1)) {
-			continue
 		}
 		if strings.TrimSpace(strings.Join(rec, "")) == "" {
 			continue
@@ -63,14 +63,29 @@ func ParseTable(text string) ([]Word, []RowError) {
 				"Thêm một ký tự trước dấu ngoặc kép (ví dụ dấu cách) rồi dán lại."})
 			continue
 		}
+		at := first
+		if first < 0 {
+			if first = headerColumn(cell(0), cell(1), cell(2)); first >= 0 {
+				words = words[:0] // only titles stood above the header
+				continue
+			}
+			switch {
+			case cell(0) == "" || isNumber(cell(0)):
+				first, at = 1, 1
+			case strings.TrimSpace(strings.Join(rec[1:], "")) == "": // a title, or a lone word: says nothing about the columns
+				at = 0
+			default:
+				first, at = 0, 0
+			}
+		}
+		w := Word{Word: cell(at), Meaning: cell(at + 1), Family: cell(at + 2), PartOfSpeech: cell(at + 3),
+			IPA: cell(at + 4), Example: cell(at + 5)}
+		if w == (Word{}) { // numbered in advance, not filled in
+			continue
+		}
 		if len(words) == MaxRows {
 			errs = append(errs, RowError{Row: row, Message: fmt.Sprintf("Quá %d dòng.", MaxRows)})
 			break
-		}
-		w := Word{Word: cell(1), Meaning: cell(2), Family: cell(3), PartOfSpeech: cell(4), IPA: cell(5), Example: cell(6)}
-		if msg := wordProblem(w); msg != "" {
-			errs = append(errs, RowError{Row: row, Message: msg})
-			continue
 		}
 		words = append(words, w)
 	}
@@ -96,13 +111,40 @@ func separator(text string) rune {
 	return ','
 }
 
-// isHeader: a first row whose STT is not a number and whose word column is titled "Word"/"Từ".
-func isHeader(stt, word string) bool {
-	if _, err := strconv.Atoi(stt); err == nil {
-		return false
+// isNumber: an STT cell, also written "1." or "1)".
+func isNumber(s string) bool {
+	_, err := strconv.Atoi(strings.TrimRight(s, ".)"))
+	return err == nil
+}
+
+// headerColumn returns the word column (0 or 1) when a row that starts with these cells is the header, else -1. A word
+// title counts only next to a meaning title: "word", "vocabulary" and "no" are words to learn as well.
+func headerColumn(a, b, c string) int {
+	switch strings.ToLower(a) {
+	case "stt", "số tt", "số thứ tự", "tt", "no.", "#":
+		return 1
 	}
-	s := strings.ToLower(word)
-	return s == "word" || s == "từ" || s == "từ vựng"
+	switch {
+	case isWordTitle(a) && isMeaningTitle(b):
+		return 0
+	case !isNumber(a) && isWordTitle(b) && isMeaningTitle(c):
+		return 1
+	}
+	return -1
+}
+
+func isWordTitle(s string) bool {
+	s = strings.ToLower(s)
+	switch s {
+	case "word", "words", "new word", "new words", "vocabulary", "english", "tiếng anh":
+		return true
+	}
+	return s == "từ" || strings.HasPrefix(s, "từ ")
+}
+
+func isMeaningTitle(s string) bool {
+	s = strings.ToLower(s)
+	return s == "meaning" || s == "vietnamese" || s == "tiếng việt" || strings.HasPrefix(strings.TrimPrefix(s, "ý "), "nghĩa")
 }
 
 // wordProblem is the Vietnamese reason a word cannot be saved, or "".

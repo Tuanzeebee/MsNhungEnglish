@@ -3,6 +3,7 @@
 - **Trạng thái:** Đã chốt (2026-12-18)
 - **Bối cảnh:** Worker nhập đề đọc ảnh trang bằng Gemini gói miễn phí. Gói này chỉ cho khoảng 25–30 lượt gọi mỗi ngày (đo ngày 16/12/2026), trong khi một Test cần vài chục lượt, nên một sách 10 Test mất hơn một tuần. Chủ dự án đã có sẵn khóa OpenAI trả phí.
 - **Quyết định:** gọi OpenAI Responses API, model mặc định `gpt-5.6-luna`, trả JSON theo schema strict. Chỉ có một nhà cung cấp, không làm lớp trừu tượng. Audio vẫn chạy whisper trên máy chủ, không gửi đi. Tên trong DB/API/web đổi từ `gemini_*` sang `ai_*` để lần đổi model sau không phải đổi tên nữa.
+- **Từ vựng (2026-12-31):** đọc file PDF / Word ở Kho từ vựng dùng cùng model và cùng khóa; số đo ở `docs/ocr-worker.md`.
 
 ## Kết quả thử trước khi đổi (4 trang đề và 1 bảng đáp án, 62 lượt gọi, 0,2071 USD)
 

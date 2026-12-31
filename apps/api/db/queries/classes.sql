@@ -1,28 +1,55 @@
 -- name: ListClasses :many
-SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
-       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+SELECT c.id, c.name, c.batch_size,
        (SELECT count(*) FROM class_members m WHERE m.class_id = c.id)::int AS member_count
-FROM classes c JOIN vocab_sets s ON s.id = c.vocab_set_id
+FROM classes c
 ORDER BY c.name, c.id;
 
 -- name: GetClass :one
-SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
-       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+SELECT c.id, c.name, c.batch_size,
        (SELECT count(*) FROM class_members m WHERE m.class_id = c.id)::int AS member_count
-FROM classes c JOIN vocab_sets s ON s.id = c.vocab_set_id
+FROM classes c
 WHERE c.id = $1;
 
 -- name: LockClass :one
 SELECT id FROM classes WHERE id = $1 FOR UPDATE;
 
--- name: DeckWordCount :one
-SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = s.id)::int FROM vocab_sets s WHERE s.id = $1;
+-- name: ListClassDecks :many
+SELECT cs.class_id, cs.vocab_set_id, s.title, s.level, cs.progress,
+       (SELECT count(*) FROM vocab_words w WHERE w.set_id = cs.vocab_set_id)::int AS word_count
+FROM class_vocab_sets cs JOIN vocab_sets s ON s.id = cs.vocab_set_id
+WHERE cs.class_id = ANY(@class_ids::bigint[])
+ORDER BY cs.class_id, cs.position, cs.vocab_set_id;
+
+-- name: LastCheckedDecks :many
+-- The bank of each class's latest normal check.
+SELECT DISTINCT ON (class_id) class_id, vocab_set_id FROM class_sessions
+WHERE class_id = ANY(@class_ids::bigint[]) AND kind = 'normal'
+ORDER BY class_id, ended_at DESC, id DESC;
+
+-- name: DetachOtherDecks :exec
+DELETE FROM class_vocab_sets WHERE class_id = @class_id AND NOT vocab_set_id = ANY(@set_ids::bigint[]);
+
+-- name: AttachDecks :execrows
+-- Banks that stay keep their mark. Counts the banks that exist.
+INSERT INTO class_vocab_sets (class_id, vocab_set_id, position)
+SELECT @class_id::bigint, s.id, array_position(@set_ids::bigint[], s.id)::int
+FROM vocab_sets s WHERE s.id = ANY(@set_ids::bigint[])
+ON CONFLICT (class_id, vocab_set_id) DO UPDATE SET position = EXCLUDED.position;
+
+-- name: LockClassDeck :one
+SELECT progress FROM class_vocab_sets WHERE class_id = $1 AND vocab_set_id = $2 FOR UPDATE;
+
+-- name: HasClassDeck :one
+SELECT EXISTS (SELECT 1 FROM class_vocab_sets WHERE class_id = $1 AND vocab_set_id = $2);
+
+-- name: SetClassDeckProgress :exec
+UPDATE class_vocab_sets SET progress = $3 WHERE class_id = $1 AND vocab_set_id = $2;
 
 -- name: CreateClass :one
-INSERT INTO classes (name, vocab_set_id, batch_size) VALUES ($1, $2, $3) RETURNING id;
+INSERT INTO classes (name, batch_size) VALUES ($1, $2) RETURNING id;
 
 -- name: UpdateClass :exec
-UPDATE classes SET name = $2, vocab_set_id = $3, batch_size = $4, progress = $5 WHERE id = $1;
+UPDATE classes SET name = $2, batch_size = $3 WHERE id = $1;
 
 -- name: DeleteClass :execrows
 DELETE FROM classes WHERE id = $1;
@@ -40,34 +67,27 @@ WHERE m.class_id = $1
 ORDER BY u.name, u.id;
 
 -- name: ListClassSessions :many
-SELECT id, from_pos, to_pos, kind, ended_at FROM class_sessions
-WHERE class_id = $1
-ORDER BY ended_at DESC, id DESC
+SELECT x.id, x.vocab_set_id, s.title AS vocab_set_title, x.from_pos, x.to_pos, x.kind, x.ended_at
+FROM class_sessions x LEFT JOIN vocab_sets s ON s.id = x.vocab_set_id
+WHERE x.class_id = $1
+ORDER BY x.ended_at DESC, x.id DESC
 LIMIT 30;
-
--- name: ClassWordCount :one
-SELECT (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int
-FROM classes c WHERE c.id = $1 FOR UPDATE;
 
 -- name: RecentSameSession :one
 -- The same check ended a moment ago: a retry after a lost response, not a new session.
 SELECT EXISTS (SELECT 1 FROM class_sessions
-               WHERE class_id = $1 AND from_pos = $2 AND to_pos = $3 AND kind = $4
+               WHERE class_id = @class_id AND vocab_set_id = @vocab_set_id::bigint
+                 AND from_pos = @from_pos AND to_pos = @to_pos AND kind = @kind
                  AND ended_at > now() - interval '30 seconds');
 
 -- name: AddClassSession :exec
-INSERT INTO class_sessions (class_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5);
-
--- name: AdvanceClassProgress :exec
-UPDATE classes SET progress = GREATEST(progress, sqlc.arg(to_pos)::int) WHERE id = $1;
+INSERT INTO class_sessions (class_id, vocab_set_id, from_pos, to_pos, kind, created_by) VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: ListMyClasses :many
-SELECT c.id, c.name, c.vocab_set_id, s.title AS vocab_set_title, c.batch_size, c.progress,
-       (SELECT count(*) FROM vocab_words w WHERE w.set_id = c.vocab_set_id)::int AS word_count,
+SELECT c.id, c.name, c.batch_size,
        (SELECT count(*) FROM class_members m2 WHERE m2.class_id = c.id)::int AS member_count,
        NOT EXISTS (SELECT 1 FROM class_members m3 WHERE m3.class_id = c.id AND m3.user_id = @user_id) AS visit
 FROM classes c
-JOIN vocab_sets s ON s.id = c.vocab_set_id
 WHERE c.id IN (SELECT m.class_id FROM class_members m WHERE m.user_id = @user_id
                UNION
                SELECT r.to_class_id FROM class_requests r

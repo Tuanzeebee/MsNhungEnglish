@@ -241,6 +241,33 @@ Kế hoạch và báo cáo: `docs/superpowers/plans/2026-12-28-web-app-ui.md`. Q
   - Kiểm: unit test Go, lint, build; trình duyệt ở 390px và 1440px với API giả (Docker tắt)
   - Chưa kiểm: migration 00019, SQL mới và integration test trên Postgres; API thật; iPhone và Android thật
 
+## Bảng nhập và sửa kho từ (2026-12-31)
+
+Đặc tả: `docs/superpowers/specs/2026-12-31-vocab-editor-ai-design.md` (phần 1). Kế hoạch: `docs/superpowers/plans/2026-12-31-vocab-editor.md`.
+
+- [x] `/quan-tri/tu-vung/moi`: bỏ ô dán chữ, thay bằng bảng chia cột sẵn. Gõ thẳng vào ô, dán từ Excel / Google Sheets, hoặc thêm từ file `.csv`
+- [x] `/quan-tri/tu-vung/{id}`: xem lại, tìm, sửa, thêm, xóa từ của kho đã lưu rồi lưu một lần. Xóa từ có hộp thoại xác nhận; rời trang khi chưa lưu thì hỏi lại
+- [x] Xóa từ thì các từ sau được đánh số lại, mốc và lịch sử buổi của lớp đang dùng kho lùi theo; dấu "Đã nhớ" của từ được sửa vẫn giữ
+- [x] API: `GET /v1/manage/vocab-sets/{id}`, `PUT /v1/manage/vocab-sets/{id}/words`; bỏ `POST …/words` cũ
+  - Kiểm: `make test`, `make lint`, build web; Chrome ở 390px và 1440px với API và Postgres thật (kho mẫu 45 và 1200 từ, hai tab cùng sửa một kho)
+  - Chưa kiểm: iPhone và Android thật; chép dán trực tiếp từ Excel (mới giả lập nội dung dán)
+- [x] Phần 2: AI đọc file PDF / Word thành bảng từ (`docs/superpowers/plans/2026-12-31-vocab-ai-import.md`). Ô AI tự viết được tô cam, cô xem và sửa trước khi lưu. Migration 00020 và 00021, API `/v1/manage/vocab-imports`, worker `vocab_import.py`
+  - Kiểm: `make test`, `make lint`, `make build`; chạy thật với OpenAI trên API, Postgres và S3 thật: 5 file, tính cả file thử hủy giữa chừng. Số đo ở `docs/ocr-worker.md`
+  - Chưa kiểm: file Word có bảng lồng nhau phức tạp từ máy cô; iPhone và Android thật; R2 thật
+
+## Nhiều kho từ cho một lớp, kho từ cộng đồng (2026-12-31)
+
+Đặc tả: `docs/superpowers/specs/2026-12-31-class-multi-vocab-design.md`.
+
+- [x] Một lớp gắn nhiều kho, mỗi kho có mốc riêng (migration 00022). Gắn kho là học sinh lớp đó thấy ngay; cô tích chọn, lọc theo trình độ A1–C2, thêm được ngay ở trang lớp
+- [x] Kiểm tra, ôn lại, sửa mốc và lịch sử buổi đều theo từng kho. Gỡ kho đang học thì hỏi lại
+- [x] Kho từ có trình độ và nút Công khai; kho công khai hiện ở `/tu-vung` cho mọi người, lọc theo trình độ
+- [x] `/lop-cua-toi/[id]`: học sinh chọn chủ đề rồi chọn đoạn; chỉ tải được từ của kho đang gắn với lớp
+  - Kiểm: 47 integration test trên Postgres thật (mới: `TestClassDecks`, `TestPublicDeck`, `TestClassDecksMigration`); migration chạy xuôi và ngược trên bản sao database dev (10 lớp, 15 buổi, giữ đủ kho và mốc); chạy cả luồng cô, học sinh, khách trên Chrome ở 390px và 1440px với API thật; tương phản chữ ở ba giao diện
+  - Kiểm thêm: trang lớp mở sẵn ở máy này, thêm kho và kiểm một buổi ở máy khác, rồi thêm / gỡ kho ở máy đầu: mốc vẫn còn
+  - Chưa kiểm: iPhone và Android thật
+  - Biết trước: lịch sử buổi hiện 30 buổi gần nhất của cả lớp, nên nút "Buổi trước" của kho lâu không học có thể không hiện; lưu kho mới từ file AI chưa có ô trình độ (đặt sau khi lưu)
+
 ## Backlog — rà lại và làm sau
 
 - [ ] Sửa đề đã đăng mà giữ kết quả cũ và chấm lại (hiện lưu lại đề đã đăng thì các bài đã nộp mất phần xem lại từng câu, nên sửa xong hết rồi mới bấm "Tạo đề")

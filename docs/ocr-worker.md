@@ -50,12 +50,45 @@ duyệt).
 | Khóa sai/thiếu, sai tên model                                     | Hoãn 1 giờ rồi thử lại; log ghi mã lỗi                                                                                  | "Khóa hoặc model AI chưa đúng, nhờ kỹ thuật kiểm tra; …"  |
 | Lỗi mạng, 5xx                                                     | Thử lại sau 2, 8, 30 giây; vẫn lỗi thì hoãn 15 phút                                                                     | "AI đang quá tải; …"                                      |
 
-Hàng đợi nằm trong Postgres (bảng `import_books`, `import_drafts`). Worker lấy việc bằng
+Hàng đợi nằm trong Postgres (bảng `vocab_imports`, `import_books`, `import_drafts`). Worker lấy việc bằng
 `FOR UPDATE SKIP LOCKED`, nên chạy nhiều worker cùng lúc vẫn không trùng việc. Nếu worker chết giữa chừng, việc đang
 chạy mà quá **10 phút** không có nhịp (`heartbeat_at`) sẽ được worker khác lấy lại. Không cần RabbitMQ hay Redis.
 
 **Xóa sách tải nhầm:** nút "Xóa sách này" ở trang của sách xóa sách và các bản nháp chưa đăng; đề đã đăng vẫn còn. Worker
 đang đọc sách đó sẽ dừng ở nhịp kế tiếp, nên không gọi AI thêm. File đã tải lên vẫn nằm trong S3 vì đề đã đăng dùng chung.
+
+## Đọc từ vựng từ PDF / Word
+
+Ở **Kho từ vựng** (`/quan-tri/tu-vung`), nút "PDF / Word bằng AI" tải file lên và tạo một dòng trong bảng `vocab_imports`.
+Worker đọc file, cô xem và sửa kết quả rồi mới lưu thành kho. Code: `worker/vocab_import.py`.
+
+- **PDF:** mỗi trang là một lượt gọi AI, gửi dạng ảnh. **Word (`.docx`):** gửi chữ, mỗi lượt tối đa 80 dòng hoặc 6000 ký
+  tự; ảnh trong file Word không được đọc.
+- **Giới hạn:** 20 MB; PDF 100 trang, không có mật khẩu; `.doc` cũ phải lưu lại thành `.docx` hoặc PDF.
+- **Ô thiếu:** AI tự viết nghĩa, từ loại, phiên âm, ví dụ và ghi tên ô trong `ai` để web tô cam. "Họ của từ" thiếu thì để trống.
+- **Lỗi chính tả rõ ràng** ở Nghĩa và Ví dụ (mất chữ, mất dấu) thì AI sửa và cũng tô cam. Cột Từ, Họ của từ, Phiên âm chép nguyên như file.
+- **Thứ tự:** file từ vựng được lấy trước sách và đề, nhưng không cắt ngang việc đang chạy. Một cuốn sách đang đọc thì file phải
+  chờ sách đó xong; cần nhanh hơn thì chạy thêm một worker.
+- **Phần không đọc được:** trang PDF gọi lại một lần; phần chữ Word dài thì chia đôi rồi đọc từng nửa (tối đa hai lần chia), vì có
+  thể quá nhiều từ cho một câu trả lời. Vẫn lỗi thì bỏ qua và ghi chú để cô nhập tay. Trang đọc được mà không có từ nào, hoặc PDF
+  bị hỏng một phần, cũng có ghi chú. Hết tiền, sai khóa hay mất mạng thì hoãn như bảng ở trên.
+- **Lưu:** kho cô đang mở lúc chọn file nằm ở `set_id`. Lúc lưu, web gửi `import_id`; API lưu từ và bỏ file trong cùng một
+  transaction, nên bấm lưu lại sau khi rớt mạng không nhân đôi từ.
+- **Hủy đọc:** worker dừng ở nhịp kế tiếp. Các trang đang gọi dở (tối đa 4) vẫn chạy xong và vẫn tính tiền.
+
+Đo ngày 2026-12-31 với `gpt-5.6-luna` (0,20 / 1,20 USD cho 1 triệu token vào / ra):
+
+| File                              | Lượt gọi | Đọc được  | Token vào / ra | Chi phí   |
+| --------------------------------- | -------- | --------- | -------------- | --------- |
+| 3 trang sách, 54 từ, đủ cột       | 3        | 54/54 từ  | 15.246 / 4.029 | 0,008 USD |
+| PDF tự soạn 2 trang, có ô trống   | 2        | 16/16 từ  | 10.164 / 1.495 | 0,004 USD |
+| Word tự soạn, bảng 7 từ           | 1        | 7/7 từ    | 739 / 354      | 0,001 USD |
+| Word của cô, 43 mục gạch đầu dòng | 1        | 43/43 mục | 1.072 / 3.216  | 0,004 USD |
+
+Vậy một trang PDF tốn khoảng 0,002–0,003 USD, file 100 trang khoảng 0,3 USD.
+
+Điểm đã biết: từ, nghĩa và ví dụ chép đúng, nhưng **phiên âm chép từ PDF đôi khi sai một ký hiệu mà không được tô cam**, nhất là khi
+bị xuống dòng trong cột hẹp. Vì vậy trang kết quả nhắc cô đọc lại cả bảng.
 
 ## Chạy ở máy dev
 
@@ -83,7 +116,8 @@ API còn có thêm `S3_INTERNAL_ENDPOINT`: địa chỉ để chính API đọc/
 
 `docker-compose.prod.yml` đã có service `ocr-worker`, giới hạn 1 CPU và 2 GB RAM. Đặt `OPENAI_API_KEY` trong
 `/opt/msnhung/.env` rồi chạy `infra/deploy/deploy.sh` thì worker bật; để trống thì worker tắt và web vẫn chạy.
-Xem [deploy.md](deploy.md).
+Xem [deploy.md](deploy.md). Script chạy migration trước khi bật bản mới; làm tay thì giữ đúng thứ tự đó, vì worker mới cần bảng
+`vocab_imports` (migration 00020, 00021).
 
 Máy chủ chỉ vẽ ảnh trang và chạy whisper; phần đọc trang chạy ở OpenAI và tính tiền theo token. Đặt hạn mức chi tiêu
 trong trang quản lý OpenAI để không vượt ngân sách. Chi phí đo được: xem ADR 0003.

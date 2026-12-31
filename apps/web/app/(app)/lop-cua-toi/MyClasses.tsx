@@ -100,6 +100,32 @@ function CodeForm() {
   );
 }
 
+/** The bank the class is on, and how many there are. */
+function Studying({ cls }: { cls: ClassSummary }) {
+  const deck = cls.vocab_sets.find((d) => d.id === cls.current_set_id);
+  const n = cls.vocab_sets.length;
+  if (!deck)
+    return (
+      <p className="mt-4 text-[15px] font-bold text-brand-ink">
+        {n ? `Lớp đã học hết ${n} kho từ` : 'Cô chưa thêm kho từ'}
+      </p>
+    );
+  return (
+    <>
+      <div className="mt-4 h-2 rounded-full bg-brand-sky overflow-hidden">
+        <div
+          className="h-full bg-brand rounded-full"
+          style={{ width: `${(deck.progress / deck.word_count) * 100}%` }}
+        />
+      </div>
+      <p className="mt-2 text-[15px] font-bold text-brand-ink wrap-anywhere">
+        Đang học: {deck.title} · {deck.progress}/{deck.word_count} từ
+      </p>
+      {n > 1 && <p className="text-[15px] text-body">Lớp có {n} kho từ</p>}
+    </>
+  );
+}
+
 function ClassCards({ classes }: { classes: ClassSummary[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -116,15 +142,7 @@ function ClassCards({ classes }: { classes: ClassSummary[] }) {
             </span>
           )}
           <p className="mt-1 text-[15px] text-body">{slotText(c.slots) || 'Chưa có lịch học'}</p>
-          <div className="mt-4 h-2 rounded-full bg-brand-sky overflow-hidden">
-            <div
-              className="h-full bg-brand rounded-full"
-              style={{ width: `${c.word_count ? (c.progress / c.word_count) * 100 : 0}%` }}
-            />
-          </div>
-          <p className="mt-2 text-[15px] font-bold text-brand-ink">
-            Lớp đã học tới từ {c.progress} / {c.word_count}
-          </p>
+          <Studying cls={c} />
         </Link>
       ))}
     </div>

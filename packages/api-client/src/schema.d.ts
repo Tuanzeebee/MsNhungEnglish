@@ -848,10 +848,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mọi kho từ, kèm số từ và số lớp đang dùng (giáo viên) */
+        /** Mọi kho từ của cô, kèm số từ và số lớp đang dùng (không gồm bộ từ mẫu) */
         get: operations["listDecks"];
         put?: never;
-        /** Tạo kho từ của lớp (không hiện ở trang từ vựng công khai) */
+        /**
+         * Tạo kho từ (chưa công khai)
+         * @description 409 khi file `import_id` đã được lưu hoặc đã bỏ.
+         */
         post: operations["createDeck"];
         delete?: never;
         options?: never;
@@ -870,7 +873,7 @@ export interface paths {
         put?: never;
         /**
          * Đọc bảng dán từ Excel/Google Sheets hoặc nội dung CSV, không lưu
-         * @description Cột: STT, Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề. Tối đa 5000 dòng, mỗi ô tối đa 500 ký tự. `errors[].row` tính từ 1, kể cả dòng tiêu đề.
+         * @description Cột: STT (có thể không có), Từ, Nghĩa, Họ của từ, Từ loại, Phiên âm, Ví dụ. Tự nhận dấu tab hay dấu phẩy, bỏ dòng tiêu đề và dòng trống. Dòng thiếu Từ hoặc Nghĩa vẫn nằm trong `words` để cô sửa; lúc lưu mới bị từ chối. `errors` chỉ gồm dòng không đọc được hoặc vượt 5000 dòng; `errors[].row` tính từ 1, kể cả dòng tiêu đề.
          */
         post: operations["parseDeck"];
         delete?: never;
@@ -889,9 +892,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        /** Nhập thêm từ vào cuối kho */
-        post: operations["appendDeckWords"];
+        /**
+         * Sửa, xoá, thêm từ của kho trong một lần lưu
+         * @description Từ mới nằm cuối kho. Xoá từ thì các từ sau được đánh số lại, mốc và lịch sử buổi học của các lớp đang dùng kho lùi theo. Kho phải còn từ 1 đến 5000 từ. 409 khi có từ không còn trong kho (kho vừa được sửa ở nơi khác), hoặc file `import_id` đã được lưu hay đã bỏ.
+         */
+        put: operations["saveDeckWords"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -907,11 +913,57 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
+        /** Một kho từ kèm toàn bộ từ, theo thứ tự (404 với bộ từ mẫu) */
+        get: operations["getDeck"];
+        /**
+         * Đổi tên, trình độ, công khai kho từ
+         * @description Kho công khai thì ai cũng học được ở trang từ vựng. Các lớp đang dùng kho không bị ảnh hưởng.
+         */
+        put: operations["updateDeck"];
         post?: never;
         /** Xoá kho từ (409 khi còn lớp dùng) */
         delete: operations["deleteDeck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File từ vựng AI đang đọc hoặc chờ cô xem, mới nhất trước (không kèm từ) */
+        get: operations["listVocabImports"];
+        put?: never;
+        /**
+         * Nhờ AI đọc từ vựng trong file PDF hoặc Word đã tải lên
+         * @description Chỉ xếp hàng: `ocr-worker` đọc file rồi ghi kết quả. Từ chỉ vào kho khi cô bấm lưu. 409 khi chưa cài khóa AI.
+         */
+        post: operations["createVocabImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/vocab-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /** Tiến độ và kết quả đọc một file từ vựng */
+        get: operations["getVocabImport"];
+        put?: never;
+        post?: never;
+        /** Hủy đọc, hoặc bỏ kết quả */
+        delete: operations["deleteVocabImport"];
         options?: never;
         head?: never;
         patch?: never;
@@ -964,13 +1016,33 @@ export interface paths {
         /** Lớp, học sinh trong lớp và 30 buổi kiểm tra gần nhất */
         get: operations["getClass"];
         /**
-         * Sửa lớp (tên, kho từ, số từ mỗi buổi, mốc tiến độ, lịch học)
-         * @description Mốc phải nằm trong khoảng 0 đến số từ của kho.
+         * Sửa lớp (tên, các kho từ, số từ mỗi buổi, lịch học)
+         * @description Kho ở lại lớp thì giữ nguyên mốc, kho bị gỡ thì mất mốc. Sửa mốc ở `/vocab-sets/{setId}`.
          */
         put: operations["updateClass"];
         post?: never;
         /** Xoá lớp */
         delete: operations["deleteClass"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/manage/classes/{id}/vocab-sets/{setId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa mốc của lớp trong một kho từ */
+        put: operations["setClassProgress"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1052,7 +1124,7 @@ export interface paths {
         put?: never;
         /**
          * Kết thúc buổi kiểm tra từ vựng
-         * @description Ghi lịch sử buổi. `normal` đặt mốc lớp = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
+         * @description Ghi lịch sử buổi của một kho từ trong lớp (404 khi lớp không học kho đó). Mốc và đoạn từ đều tính theo kho này. `normal` đặt mốc = max(mốc, to), nên bấm hai lần không nhảy hai đoạn; `makeup` (học bù cho bạn vắng) không đổi mốc. 1 ≤ from ≤ to ≤ số từ của kho; `normal` còn phải có from ≤ mốc + 1 (không bỏ sót từ, muốn bỏ qua một đoạn thì sửa mốc). Gửi lại đúng buổi đó trong 30 giây (mất mạng rồi bấm lại) thì không ghi thêm dòng lịch sử.
          */
         post: operations["endClassSession"];
         delete?: never;
@@ -1088,10 +1160,33 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Lớp kèm toàn bộ từ của kho, theo thứ tự
+         * Lớp và các kho từ của lớp (chưa kèm từ)
          * @description Thành viên lớp, học sinh được duyệt học ghép đúng hôm nay (giờ Việt Nam) và giáo viên xem được; người khác nhận 404.
          */
         get: operations["viewClass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/classes/{id}/vocab-sets/{setId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Toàn bộ từ của một kho trong lớp, theo thứ tự
+         * @description Ai xem được lớp thì xem được. 404 khi lớp không học kho này.
+         */
+        get: operations["viewClassWords"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1611,6 +1706,11 @@ export interface components {
             is_correct: boolean;
             options: components["schemas"]["FullOption"][];
         };
+        /**
+         * @description Trình độ của kho từ, trống = chưa đặt
+         * @enum {string}
+         */
+        VocabLevel: "" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
         VocabSet: {
             /** Format: int64 */
             id: number;
@@ -1618,6 +1718,7 @@ export interface components {
             title: string;
             /** @description Khóa icon (work, travel, family, ...) */
             icon: string;
+            level: components["schemas"]["VocabLevel"];
             is_sample: boolean;
             words: components["schemas"]["VocabWord"][];
         };
@@ -1644,24 +1745,101 @@ export interface components {
             /** Format: int64 */
             id: number;
             title: string;
-            /** @description true = bộ từ theo chủ đề ở trang /tu-vung; false = kho của lớp */
+            level: components["schemas"]["VocabLevel"];
+            /** @description Ai cũng học được ở trang /tu-vung */
             public: boolean;
             word_count: number;
             class_count: number;
         };
+        DeckDetail: components["schemas"]["DeckSummary"] & {
+            words: components["schemas"]["VocabWord"][];
+        };
+        /** @description Thay toàn bộ nội dung của từ; ô không gửi thì thành trống */
+        VocabWordUpdate: {
+            /** Format: int64 */
+            id: number;
+            word: string;
+            meaning: string;
+            ipa?: string;
+            part_of_speech?: string;
+            family?: string;
+            example?: string;
+        };
+        WordChanges: {
+            update?: components["schemas"]["VocabWordUpdate"][];
+            delete?: number[];
+            add?: components["schemas"]["VocabWordInput"][];
+            import_id?: components["schemas"]["SavedImport"];
+        };
+        DeckInfo: {
+            title: string;
+            level: components["schemas"]["VocabLevel"];
+            public: boolean;
+        };
         DeckInput: {
             title: string;
+            level?: components["schemas"]["VocabLevel"];
             words: components["schemas"]["VocabWordInput"][];
+            import_id?: components["schemas"]["SavedImport"];
         };
-        WordsInput: {
-            words: components["schemas"]["VocabWordInput"][];
-        };
+        /**
+         * Format: int64
+         * @description File AI đọc ra các từ này. File được bỏ cùng lúc với lần lưu, nên không lưu trùng được.
+         */
+        SavedImport: number;
         Created: {
             /** Format: int64 */
             id: number;
         };
-        WordCount: {
+        VocabImport: {
+            /** Format: int64 */
+            id: number;
+            file_name: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed";
+            /** @description Số trang (PDF) hoặc phần (Word) đã đọc */
+            done: number;
+            /** @description 0 = chưa mở file */
+            total: number;
             word_count: number;
+            /** @description Lý do lỗi, hoặc lý do phải chờ khi status = queued */
+            error: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Kho cô đang mở lúc chọn file; null = kho mới
+             */
+            set_id: number | null;
+        };
+        VocabImportDetail: components["schemas"]["VocabImport"] & {
+            words: components["schemas"]["ReadWord"][];
+            notes: string[];
+        };
+        VocabImportList: {
+            /** @description false = chưa cài khóa AI */
+            ai_enabled: boolean;
+            imports: components["schemas"]["VocabImport"][];
+        };
+        VocabImportCreate: {
+            file_name: string;
+            /** @description `key` do /v1/uploads/presign cấp, đuôi .pdf hoặc .docx */
+            key: string;
+            /**
+             * Format: int64
+             * @description Kho sẽ thêm từ vào; không gửi = kho mới
+             */
+            set_id?: number;
+        };
+        ReadWord: {
+            word: string;
+            meaning: string;
+            family: string;
+            part_of_speech: string;
+            ipa: string;
+            example: string;
+            /** @description Các ô do AI viết, không có trong file */
+            ai: ("meaning" | "part_of_speech" | "ipa" | "example")[];
         };
         ParseInput: {
             text: string;
@@ -1674,18 +1852,28 @@ export interface components {
             row: number;
             message: string;
         };
+        ClassDeck: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            level: components["schemas"]["VocabLevel"];
+            word_count: number;
+            /** @description Lớp đã kiểm tới từ số mấy của kho (0 = chưa kiểm) */
+            progress: number;
+        };
+        /**
+         * Format: int64
+         * @description Kho lớp học tiếp: kho của buổi thường gần nhất nếu chưa hết, không thì kho chưa hết đầu tiên. null = lớp chưa có kho nào hoặc đã học hết.
+         */
+        CurrentSetID: number | null;
         ClassSummary: {
             /** Format: int64 */
             id: number;
             name: string;
-            /** Format: int64 */
-            vocab_set_id: number;
-            vocab_set_title: string;
             /** @description Số từ mặc định mỗi buổi kiểm tra */
             batch_size: number;
-            /** @description Lớp đã kiểm tới từ số mấy (0 = chưa kiểm) */
-            progress: number;
-            word_count: number;
+            vocab_sets: components["schemas"]["ClassDeck"][];
+            current_set_id: components["schemas"]["CurrentSetID"];
             member_count: number;
             /** @description Chỉ có nghĩa ở /v1/me/classes: lớp học ghép hôm nay, không phải lớp của học sinh */
             visit: boolean;
@@ -1709,6 +1897,12 @@ export interface components {
         ClassSession: {
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description null = kho đã bị xoá
+             */
+            vocab_set_id: number | null;
+            vocab_set_title: string | null;
             from: number;
             to: number;
             /**
@@ -1943,8 +2137,8 @@ export interface components {
         };
         ClassInput: {
             name: string;
-            /** Format: int64 */
-            vocab_set_id: number;
+            /** @description Các kho từ của lớp, theo thứ tự muốn hiện. Bỏ trống thì gắn kho sau. */
+            vocab_set_ids?: number[];
             /** @description 0 hoặc bỏ trống = 20 */
             batch_size?: number;
             /** @description Lịch học. Các khung giờ của cùng một lớp không được trùng nhau. */
@@ -1952,14 +2146,19 @@ export interface components {
         };
         ClassUpdate: {
             name: string;
-            /** Format: int64 */
-            vocab_set_id: number;
+            /** @description Thay danh sách kho. Bỏ trường này thì giữ nguyên các kho, mảng rỗng thì gỡ hết. */
+            vocab_set_ids?: number[];
             batch_size: number;
-            progress: number;
             /** @description Thay toàn bộ lịch học. Bỏ trường này thì giữ nguyên lịch, mảng rỗng thì xoá lịch. */
             slots?: components["schemas"]["ClassSlot"][];
         };
+        ClassProgressInput: {
+            /** @description Không quá số từ của kho */
+            progress: number;
+        };
         SessionInput: {
+            /** Format: int64 */
+            vocab_set_id: number;
             from: number;
             to: number;
             /** @enum {string} */
@@ -1970,7 +2169,10 @@ export interface components {
             id: number;
             name: string;
             batch_size: number;
-            progress: number;
+            vocab_sets: components["schemas"]["ClassDeck"][];
+            current_set_id: components["schemas"]["CurrentSetID"];
+        };
+        ClassWords: {
             words: components["schemas"]["VocabWord"][];
         };
         ClassDirectoryEntry: {
@@ -2043,7 +2245,7 @@ export interface components {
         };
         PresignRequest: {
             /** @enum {string} */
-            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip";
+            content_type: "audio/mpeg" | "audio/mp4" | "audio/wav" | "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "application/zip" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             /** @description File của đề bán: lưu ở kho riêng, chỉ mở được bằng link có hạn */
             private?: boolean;
         };
@@ -3744,6 +3946,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };
@@ -3774,7 +3977,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    appendDeckWords: {
+    saveDeckWords: {
         parameters: {
             query?: never;
             header?: never;
@@ -3785,17 +3988,74 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WordsInput"];
+                "application/json": components["schemas"]["WordChanges"];
             };
         };
         responses: {
-            /** @description Số từ của kho sau khi nhập */
+            /** @description Kho sau khi lưu */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WordCount"];
+                    "application/json": components["schemas"]["DeckDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckInfo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckSummary"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -3827,6 +4087,106 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listVocabImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabImportList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createVocabImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Đã xếp hàng */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabImport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getVocabImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabImportDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteVocabImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã bỏ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStudents: {
@@ -3985,6 +4345,38 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    setClassProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     renewJoinCode: {
@@ -4190,6 +4582,32 @@ export interface operations {
                     "application/json": components["schemas"]["ClassView"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    viewClassWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+                setId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassWords"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
         };

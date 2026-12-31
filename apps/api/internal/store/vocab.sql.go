@@ -29,7 +29,7 @@ func (q *Queries) AddKnownWords(ctx context.Context, arg AddKnownWordsParams) er
 }
 
 const countClassesUsingDeck = `-- name: CountClassesUsingDeck :one
-SELECT count(*)::int FROM classes WHERE vocab_set_id = $1
+SELECT count(*)::int FROM class_vocab_sets WHERE vocab_set_id = $1
 `
 
 func (q *Queries) CountClassesUsingDeck(ctx context.Context, vocabSetID int64) (int32, error) {
@@ -39,17 +39,45 @@ func (q *Queries) CountClassesUsingDeck(ctx context.Context, vocabSetID int64) (
 	return column_1, err
 }
 
+const countDeckWords = `-- name: CountDeckWords :one
+SELECT count(*)::int FROM vocab_words WHERE set_id = $1
+`
+
+func (q *Queries) CountDeckWords(ctx context.Context, setID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, countDeckWords, setID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countWordsOfDeck = `-- name: CountWordsOfDeck :one
+SELECT count(*)::int FROM vocab_words WHERE set_id = $1 AND id = ANY($2::bigint[])
+`
+
+type CountWordsOfDeckParams struct {
+	SetID int64
+	Ids   []int64
+}
+
+func (q *Queries) CountWordsOfDeck(ctx context.Context, arg CountWordsOfDeckParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countWordsOfDeck, arg.SetID, arg.Ids)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDeck = `-- name: CreateDeck :one
-INSERT INTO vocab_sets (slug, title, public) VALUES ($1, $2, false) RETURNING id
+INSERT INTO vocab_sets (slug, title, level, public) VALUES ($1, $2, $3, false) RETURNING id
 `
 
 type CreateDeckParams struct {
 	Slug  string
 	Title string
+	Level string
 }
 
 func (q *Queries) CreateDeck(ctx context.Context, arg CreateDeckParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createDeck, arg.Slug, arg.Title)
+	row := q.db.QueryRow(ctx, createDeck, arg.Slug, arg.Title, arg.Level)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -124,6 +152,50 @@ func (q *Queries) DeleteDeck(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteVocabWords = `-- name: DeleteVocabWords :exec
+DELETE FROM vocab_words WHERE set_id = $1 AND id = ANY($2::bigint[])
+`
+
+type DeleteVocabWordsParams struct {
+	SetID int64
+	Ids   []int64
+}
+
+func (q *Queries) DeleteVocabWords(ctx context.Context, arg DeleteVocabWordsParams) error {
+	_, err := q.db.Exec(ctx, deleteVocabWords, arg.SetID, arg.Ids)
+	return err
+}
+
+const getDeck = `-- name: GetDeck :one
+SELECT s.id, s.title, s.level, s.public,
+       (SELECT count(*) FROM vocab_words w WHERE w.set_id = s.id)::int AS word_count,
+       (SELECT count(*) FROM class_vocab_sets c WHERE c.vocab_set_id = s.id)::int AS class_count
+FROM vocab_sets s WHERE s.id = $1 AND NOT s.is_sample
+`
+
+type GetDeckRow struct {
+	ID         int64
+	Title      string
+	Level      string
+	Public     bool
+	WordCount  int32
+	ClassCount int32
+}
+
+func (q *Queries) GetDeck(ctx context.Context, id int64) (GetDeckRow, error) {
+	row := q.db.QueryRow(ctx, getDeck, id)
+	var i GetDeckRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Level,
+		&i.Public,
+		&i.WordCount,
+		&i.ClassCount,
+	)
+	return i, err
+}
+
 const getVocabSetIDBySlug = `-- name: GetVocabSetIDBySlug :one
 SELECT id FROM vocab_sets WHERE slug = $1
 `
@@ -170,16 +242,18 @@ func (q *Queries) ListDeckWords(ctx context.Context, setID int64) ([]VocabWord, 
 }
 
 const listDecks = `-- name: ListDecks :many
-SELECT s.id, s.title, s.public,
+SELECT s.id, s.title, s.level, s.public,
        (SELECT count(*) FROM vocab_words w WHERE w.set_id = s.id)::int AS word_count,
-       (SELECT count(*) FROM classes c WHERE c.vocab_set_id = s.id)::int AS class_count
+       (SELECT count(*) FROM class_vocab_sets c WHERE c.vocab_set_id = s.id)::int AS class_count
 FROM vocab_sets s
-ORDER BY s.public, s.created_at DESC, s.id DESC
+WHERE NOT s.is_sample
+ORDER BY s.created_at DESC, s.id DESC
 `
 
 type ListDecksRow struct {
 	ID         int64
 	Title      string
+	Level      string
 	Public     bool
 	WordCount  int32
 	ClassCount int32
@@ -197,6 +271,7 @@ func (q *Queries) ListDecks(ctx context.Context) ([]ListDecksRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
+			&i.Level,
 			&i.Public,
 			&i.WordCount,
 			&i.ClassCount,
@@ -236,7 +311,7 @@ func (q *Queries) ListKnownWordIDs(ctx context.Context, userID int64) ([]int64, 
 }
 
 const listVocabSets = `-- name: ListVocabSets :many
-SELECT id, slug, title, icon, position, is_sample, created_at, public FROM vocab_sets WHERE public ORDER BY position, id
+SELECT id, slug, title, icon, position, is_sample, created_at, public, level FROM vocab_sets WHERE public ORDER BY position, id
 `
 
 func (q *Queries) ListVocabSets(ctx context.Context) ([]VocabSet, error) {
@@ -257,6 +332,7 @@ func (q *Queries) ListVocabSets(ctx context.Context) ([]VocabSet, error) {
 			&i.IsSample,
 			&i.CreatedAt,
 			&i.Public,
+			&i.Level,
 		); err != nil {
 			return nil, err
 		}
@@ -305,9 +381,10 @@ func (q *Queries) ListVocabWords(ctx context.Context) ([]VocabWord, error) {
 }
 
 const lockDeck = `-- name: LockDeck :one
-SELECT id FROM vocab_sets WHERE id = $1 FOR UPDATE
+SELECT id FROM vocab_sets WHERE id = $1 AND NOT is_sample FOR NO KEY UPDATE
 `
 
+// NO KEY: a check that ends at the same time only needs the bank to exist (its foreign key), and must not deadlock.
 func (q *Queries) LockDeck(ctx context.Context, id int64) (int64, error) {
 	row := q.db.QueryRow(ctx, lockDeck, id)
 	var id_2 int64
@@ -326,6 +403,67 @@ func (q *Queries) MaxWordPosition(ctx context.Context, setID int64) (int32, erro
 	return column_1, err
 }
 
+const negateWordPositions = `-- name: NegateWordPositions :exec
+UPDATE vocab_words SET position = -position WHERE set_id = $1
+`
+
+// UNIQUE (set_id, position) is checked row by row: move out of the way first, then number again.
+func (q *Queries) NegateWordPositions(ctx context.Context, setID int64) error {
+	_, err := q.db.Exec(ctx, negateWordPositions, setID)
+	return err
+}
+
+const renumberWords = `-- name: RenumberWords :exec
+UPDATE vocab_words w SET position = n.n
+FROM (SELECT x.id, (row_number() OVER (ORDER BY x.position DESC))::int AS n FROM vocab_words x WHERE x.set_id = $1) n
+WHERE n.id = w.id
+`
+
+func (q *Queries) RenumberWords(ctx context.Context, setID int64) error {
+	_, err := q.db.Exec(ctx, renumberWords, setID)
+	return err
+}
+
+const shiftClassProgress = `-- name: ShiftClassProgress :exec
+UPDATE class_vocab_sets c SET progress = c.progress - (
+    SELECT count(*) FROM vocab_words w WHERE w.id = ANY($1::bigint[]) AND w.position <= c.progress)::int
+WHERE c.vocab_set_id = $2
+`
+
+type ShiftClassProgressParams struct {
+	Ids   []int64
+	SetID int64
+}
+
+// Before the words go: every class on this bank loses as many steps as words it had passed.
+func (q *Queries) ShiftClassProgress(ctx context.Context, arg ShiftClassProgressParams) error {
+	_, err := q.db.Exec(ctx, shiftClassProgress, arg.Ids, arg.SetID)
+	return err
+}
+
+const shiftClassSessions = `-- name: ShiftClassSessions :exec
+UPDATE class_sessions s
+SET to_pos = GREATEST(s.to_pos - d.upto, 1), from_pos = LEAST(s.from_pos - d.before, GREATEST(s.to_pos - d.upto, 1))
+FROM (SELECT x.id, (count(*) FILTER (WHERE w.position <= x.to_pos))::int AS upto,
+             (count(*) FILTER (WHERE w.position < x.from_pos))::int AS before
+      FROM class_sessions x
+      JOIN vocab_words w ON w.set_id = x.vocab_set_id AND w.id = ANY($1::bigint[])
+      WHERE x.vocab_set_id = $2::bigint
+      GROUP BY x.id) d
+WHERE d.id = s.id
+`
+
+type ShiftClassSessionsParams struct {
+	Ids   []int64
+	SetID int64
+}
+
+// Same for the history, so "Buổi trước" still opens the same words. A range that is gone keeps its line.
+func (q *Queries) ShiftClassSessions(ctx context.Context, arg ShiftClassSessionsParams) error {
+	_, err := q.db.Exec(ctx, shiftClassSessions, arg.Ids, arg.SetID)
+	return err
+}
+
 const unmarkKnownWords = `-- name: UnmarkKnownWords :exec
 UPDATE user_known_words SET removed_at = now()
 WHERE user_id = $1 AND removed_at IS NULL
@@ -340,5 +478,56 @@ type UnmarkKnownWordsParams struct {
 // Everything that is not in the new list. The rows stay: see migration 00019.
 func (q *Queries) UnmarkKnownWords(ctx context.Context, arg UnmarkKnownWordsParams) error {
 	_, err := q.db.Exec(ctx, unmarkKnownWords, arg.UserID, arg.WordIds)
+	return err
+}
+
+const updateDeck = `-- name: UpdateDeck :execrows
+UPDATE vocab_sets SET title = $2, level = $3, public = $4 WHERE id = $1 AND NOT is_sample
+`
+
+type UpdateDeckParams struct {
+	ID     int64
+	Title  string
+	Level  string
+	Public bool
+}
+
+func (q *Queries) UpdateDeck(ctx context.Context, arg UpdateDeckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateDeck,
+		arg.ID,
+		arg.Title,
+		arg.Level,
+		arg.Public,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateVocabWord = `-- name: UpdateVocabWord :exec
+UPDATE vocab_words SET word = $2, ipa = $3, part_of_speech = $4, meaning = $5, example = $6, family = $7 WHERE id = $1
+`
+
+type UpdateVocabWordParams struct {
+	ID           int64
+	Word         string
+	Ipa          string
+	PartOfSpeech string
+	Meaning      string
+	Example      string
+	Family       string
+}
+
+func (q *Queries) UpdateVocabWord(ctx context.Context, arg UpdateVocabWordParams) error {
+	_, err := q.db.Exec(ctx, updateVocabWord,
+		arg.ID,
+		arg.Word,
+		arg.Ipa,
+		arg.PartOfSpeech,
+		arg.Meaning,
+		arg.Example,
+		arg.Family,
+	)
 	return err
 }

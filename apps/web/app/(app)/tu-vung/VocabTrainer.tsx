@@ -4,7 +4,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '@/components/app/Session';
 import { Icon } from '@/components/Icon';
+import { LevelBadge, LevelFilter } from '@/components/LevelFilter';
 import { browserApi, type VocabSet } from '@/lib/api';
+import type { Level } from '@/lib/levels';
 
 type Word = VocabSet['words'][number];
 type Mode = 'card' | 'list' | 'quiz';
@@ -97,7 +99,9 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const slug = useSearchParams().get('set');
-  const set = sets.find((s) => s.slug === slug) ?? sets[0];
+  const [level, setLevel] = useState<Level>('');
+  const shown = sets.filter((s) => !level || s.level === level);
+  const set = shown.find((s) => s.slug === slug) ?? shown[0];
   const [mode, setMode] = useState<Mode>('card');
   const { known, toggle, error } = useKnownWords();
 
@@ -107,8 +111,13 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
   return (
     <>
       {sets.length > 1 && (
+        <div className="mb-4 empty:hidden">
+          <LevelFilter items={sets} value={level} onChange={setLevel} />
+        </div>
+      )}
+      {sets.length > 1 && (
         <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-          {sets.map((s) => (
+          {shown.map((s) => (
             <button
               key={s.id}
               onClick={() => router.replace(`${pathname}?set=${s.slug}`, { scroll: false })}
@@ -119,7 +128,9 @@ export function VocabTrainer({ sets }: { sets: VocabSet[] }) {
               </span>
               <span className="text-left">
                 <b className="block text-[15px] text-brand-ink">{s.title}</b>
-                <span className="text-[13px] text-body">{s.words.length} từ</span>
+                <span className="text-[13px] text-body">
+                  {s.words.length} từ <LevelBadge level={s.level} />
+                </span>
               </span>
             </button>
           ))}

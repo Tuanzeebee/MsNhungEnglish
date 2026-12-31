@@ -18,6 +18,7 @@ if URL:
 def conn():
     c = psycopg.connect(URL, autocommit=True)
     c.execute("DELETE FROM import_books")
+    c.execute("DELETE FROM vocab_imports")
     yield c
     c.close()
 
@@ -312,3 +313,144 @@ def test_a_book_deleted_while_it_is_read_stops_the_worker(conn):
     conn.execute("DELETE FROM import_books WHERE id = %s", (book["id"],))
     with pytest.raises(db.JobLost):
         db.book_heartbeat(conn, book["id"])
+
+
+# ---- vocabulary files (/quan-tri/tu-vung) ----
+
+
+def make_vocab(conn, status="queued", heartbeat_sql="NULL"):
+    return conn.execute(
+        f"""INSERT INTO vocab_imports (file_name, file_key, status, heartbeat_at)
+            VALUES ('[Dữ liệu mẫu] Unit 5.pdf', 'uploads/2026/12/0123456789abcdef01234567.pdf', %s, {heartbeat_sql}) RETURNING id""",
+        (status,),
+    ).fetchone()[0]
+
+
+def vocab_row(conn, i, columns="status, error"):
+    return conn.execute(f"SELECT {columns} FROM vocab_imports WHERE id = %s", (i,)).fetchone()
+
+
+GO = {"word": "go", "meaning": "đi", "family": "", "part_of_speech": "", "ipa": "/ɡəʊ/", "example": "", "ai": ["ipa"]}
+
+
+@pytest.fixture
+def reads(monkeypatch):
+    """Replaces S3, the model and the reading: reads(fn) makes fn the reader."""
+    from worker import main, s3, vocab_import
+
+    class Client:
+        tokens = {"input": 0, "output": 0}
+
+    monkeypatch.setattr(main, "client", Client)
+    monkeypatch.setattr(s3, "size", lambda key: 1000)
+    monkeypatch.setattr(s3, "get", lambda key: b"file")
+    return lambda fn: monkeypatch.setattr(vocab_import, "read", fn)
+
+
+def test_vocab_job_finishes(conn, reads):
+    from worker import main
+
+    seen = []
+
+    def read(client, data, name, tick):
+        seen.append((data, name.rsplit(".", 1)[-1]))
+        tick(0, 2)
+        assert vocab_row(conn, i, "status, done, total") == ("running", 0, 2)
+        tick(1, 2)
+        assert vocab_row(conn, i, "done") == (1,)
+        tick(2, 2)
+        return [GO], ["Trang 2: x"]
+
+    reads(read)
+    i = make_vocab(conn)
+    conn.execute("UPDATE vocab_imports SET error = 'AI đang quá tải' WHERE id = %s", (i,))
+    assert main.run_once(conn) is True
+    assert vocab_row(conn, i, "status, words, notes, done, total, error") == ("ready", [GO], ["Trang 2: x"], 2, 2, None)
+    assert seen == [(b"file", "pdf")]
+    assert main.run_once(conn) is False
+
+
+def test_vocab_job_is_taken_first(conn, reads):
+    """A few pages the teacher is waiting for, before a book that takes many minutes."""
+    from worker import main
+
+    reads(lambda *a: ([GO], []))
+    b = conn.execute("INSERT INTO import_books (title, files) VALUES ('[Dữ liệu mẫu]', '[]') RETURNING id").fetchone()[0]
+    i = make_vocab(conn)
+    assert main.run_once(conn) is True
+    assert vocab_row(conn, i, "status") == ("ready",)
+    assert conn.execute("SELECT status FROM import_books WHERE id = %s", (b,)).fetchone() == ("queued",)
+
+
+def test_vocab_bad_file(conn, reads):
+    from worker import main, vocab_import
+
+    def read(*a):
+        raise vocab_import.BadFile("File PDF có mật khẩu.")
+
+    reads(read)
+    i = make_vocab(conn)
+    assert main.run_once(conn) is True
+    assert vocab_row(conn, i) == ("failed", "File PDF có mật khẩu.")
+
+
+def test_vocab_unexpected_error(conn, reads):
+    from worker import main
+
+    reads(lambda *a: 1 / 0)
+    i = make_vocab(conn)
+    assert main.run_once(conn) is True
+    assert vocab_row(conn, i) == ("failed", "Không đọc được file. Cô thử tải lại; nếu vẫn lỗi, báo cho kỹ thuật.")
+
+
+def test_vocab_file_too_big(conn, reads, monkeypatch):
+    """The size the browser checked is not proof: S3 says how big the file is, before it is loaded."""
+    from worker import main, s3, vocab_import
+
+    reads(lambda *a: pytest.fail("read"))
+    monkeypatch.setattr(s3, "size", lambda key: vocab_import.MAX_BYTES + 1)
+    monkeypatch.setattr(s3, "get", lambda key: pytest.fail("loaded"))
+    i = make_vocab(conn)
+    assert main.run_once(conn) is True
+    assert vocab_row(conn, i) == ("failed", "File lớn hơn 20 MB.")
+
+
+def test_vocab_defers_on_quota(conn, reads):
+    from datetime import datetime, timedelta, timezone
+
+    from worker import llm, main
+
+    def read(*a):
+        raise llm.QuotaExhausted(datetime(2026, 12, 17, 1, 5, tzinfo=timezone.utc) + timedelta(days=3650), "billing")
+
+    reads(read)
+    i = make_vocab(conn)
+    assert main.run_once(conn) is True
+    status, error = vocab_row(conn, i)
+    assert status == "queued" and "hết tiền" in error and "08:05" in error
+    assert main.run_once(conn) is False  # waits for its time
+
+
+def test_vocab_cancelled(conn, reads):
+    """"Hủy đọc" deletes the row: the next heartbeat ends the job before another page is paid for."""
+    from worker import main
+
+    after = []
+
+    def read(client, data, name, tick):
+        tick(0, 100)
+        conn.execute("DELETE FROM vocab_imports")
+        tick(1, 100)
+        after.append("read on")
+
+    reads(read)
+    make_vocab(conn)
+    assert main.run_once(conn) is True
+    assert after == [] and conn.execute("SELECT count(*) FROM vocab_imports").fetchone() == (0,)
+
+
+def test_vocab_reclaims_stale(conn):
+    stale = make_vocab(conn, "running", "now() - interval '11 minutes'")
+    make_vocab(conn, "running", "now() - interval '1 minute'")
+    assert db.claim_vocab(conn)["id"] == stale
+    assert db.claim_vocab(conn) is None

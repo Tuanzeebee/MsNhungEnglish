@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,11 +22,13 @@ var (
 	ErrInUse    = errors.New("word bank is used by a class")
 )
 
-// DeckSummary is one word bank in the teacher's list (public topic sets included).
+// DeckSummary is one word bank in the teacher's list (the sample sets are not hers to edit, so they
+// are left out).
 type DeckSummary struct {
 	ID         int64  `json:"id"`
 	Title      string `json:"title"`
-	Public     bool   `json:"public"`
+	Level      string `json:"level"`  // A1 … C2, "" = not set
+	Public     bool   `json:"public"` // everybody can study it at /tu-vung
 	WordCount  int    `json:"word_count"`
 	ClassCount int    `json:"class_count"`
 }
@@ -56,47 +59,27 @@ func (s *Service) ListDecks(ctx context.Context) ([]DeckSummary, error) {
 	}
 	out := make([]DeckSummary, len(rows))
 	for i, r := range rows {
-		out[i] = DeckSummary{ID: r.ID, Title: r.Title, Public: r.Public, WordCount: int(r.WordCount), ClassCount: int(r.ClassCount)}
+		out[i] = DeckSummary{ID: r.ID, Title: r.Title, Level: r.Level, Public: r.Public, WordCount: int(r.WordCount), ClassCount: int(r.ClassCount)}
 	}
 	return out, nil
 }
 
-// CreateDeck stores a class word bank (hidden from the public vocab page).
-func (s *Service) CreateDeck(ctx context.Context, title string, words []Word) (int64, error) {
+// CreateDeck stores a word bank, private until the teacher makes it public. importID: see useImport.
+func (s *Service) CreateDeck(ctx context.Context, title, level string, words []Word, importID int64) (int64, error) {
 	var id int64
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := useImport(ctx, q, importID); err != nil {
+			return err
+		}
 		var err error
-		id, err = q.CreateDeck(ctx, store.CreateDeckParams{Slug: fmt.Sprintf("deck-%d", time.Now().UnixNano()), Title: title})
+		id, err = q.CreateDeck(ctx, store.CreateDeckParams{Slug: fmt.Sprintf("deck-%d", time.Now().UnixNano()), Title: title, Level: level})
 		if err != nil {
 			return err
 		}
 		return insertWords(ctx, q, id, 0, words)
 	})
 	return id, err
-}
-
-// AppendWords adds words after the last one of a word bank and returns its new word count.
-func (s *Service) AppendWords(ctx context.Context, setID int64, words []Word) (int, error) {
-	var count int
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		if _, err := q.LockDeck(ctx, setID); errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
-			return err
-		}
-		last, err := q.MaxWordPosition(ctx, setID)
-		if err != nil {
-			return err
-		}
-		if int(last)+len(words) > MaxRows {
-			return errTooMany
-		}
-		count = int(last) + len(words)
-		return insertWords(ctx, q, setID, int(last), words)
-	})
-	return count, err
 }
 
 var errTooMany = fmt.Errorf("a word bank holds at most %d words", MaxRows)
@@ -157,6 +140,11 @@ func checkWords(in []WordInput) ([]Word, map[string]string) {
 	if len(in) > MaxRows {
 		return nil, map[string]string{"words": fmt.Sprintf("Quá %d từ.", MaxRows)}
 	}
+	return validWords(in)
+}
+
+// validWords converts words and checks the text of each; details is nil when they are fine.
+func validWords(in []WordInput) ([]Word, map[string]string) {
 	words := make([]Word, len(in))
 	for i, w := range in {
 		words[i] = w.toWord()
@@ -202,9 +190,23 @@ func (s *Service) Parse(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, out)
 }
 
+// checkInfo trims the title and checks it with the level; details is nil when they are fine.
+func checkInfo(title, level string) (string, map[string]string) {
+	title = strings.TrimSpace(title)
+	if title == "" || utf8.RuneCountInString(title) > 200 {
+		return "", map[string]string{"title": "Nhập tên kho từ (tối đa 200 ký tự)."}
+	}
+	if level != "" && !slices.Contains([]string{"A1", "A2", "B1", "B2", "C1", "C2"}, level) {
+		return "", map[string]string{"level": "Trình độ phải là A1, A2, B1, B2, C1, C2 hoặc để trống."}
+	}
+	return title, nil
+}
+
 type deckInput struct {
-	Title string      `json:"title"`
-	Words []WordInput `json:"words"`
+	Title    string      `json:"title"`
+	Level    string      `json:"level"`
+	Words    []WordInput `json:"words"`
+	ImportID int64       `json:"import_id"`
 }
 
 // CreateDeckHandler handles POST /v1/manage/vocab-sets.
@@ -213,54 +215,57 @@ func (s *Service) CreateDeckHandler(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeLimit(w, r, &req, MaxImportBytes) {
 		return
 	}
-	title := strings.TrimSpace(req.Title)
-	if title == "" || utf8.RuneCountInString(title) > 200 {
-		httpx.ValidationError(w, map[string]string{"title": "Nhập tên kho từ (tối đa 200 ký tự)."})
-		return
+	title, details := checkInfo(req.Title, req.Level)
+	var words []Word
+	if details == nil {
+		words, details = checkWords(req.Words)
 	}
-	words, details := checkWords(req.Words)
 	if details != nil {
 		httpx.ValidationError(w, details)
 		return
 	}
-	id, err := s.CreateDeck(r.Context(), title, words)
+	id, err := s.CreateDeck(r.Context(), title, req.Level, words, req.ImportID)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		failEdit(w, r, err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]int64{"id": id})
 }
 
-type wordsInput struct {
-	Words []WordInput `json:"words"`
+type deckInfo struct {
+	Title  string `json:"title"`
+	Level  string `json:"level"`
+	Public bool   `json:"public"`
 }
 
-// AppendWordsHandler handles POST /v1/manage/vocab-sets/{id}/words.
-func (s *Service) AppendWordsHandler(w http.ResponseWriter, r *http.Request) {
+// UpdateDeckHandler handles PUT /v1/manage/vocab-sets/{id}: the name, the level, and who can study it.
+func (s *Service) UpdateDeckHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.IDParam(w, r, "id")
 	if !ok {
 		return
 	}
-	var req wordsInput
-	if !httpx.DecodeLimit(w, r, &req, MaxImportBytes) {
+	var req deckInfo
+	if !httpx.Decode(w, r, &req) {
 		return
 	}
-	words, details := checkWords(req.Words)
+	title, details := checkInfo(req.Title, req.Level)
 	if details != nil {
 		httpx.ValidationError(w, details)
 		return
 	}
-	count, err := s.AppendWords(r.Context(), id, words)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, "not_found", "Không tìm thấy kho từ.")
-	case errors.Is(err, errTooMany):
-		httpx.ValidationError(w, map[string]string{"words": fmt.Sprintf("Một kho có tối đa %d từ.", MaxRows)})
-	case err != nil:
-		httpx.Internal(w, r, err)
-	default:
-		httpx.JSON(w, http.StatusOK, map[string]int{"word_count": count})
+	n, err := s.q.UpdateDeck(r.Context(), store.UpdateDeckParams{ID: id, Title: title, Level: req.Level, Public: req.Public})
+	if err == nil && n == 0 {
+		err = ErrNotFound
 	}
+	var out DeckSummary
+	if err == nil {
+		out, err = s.summary(r.Context(), id)
+	}
+	if err != nil {
+		failEdit(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 // DeleteDeckHandler handles DELETE /v1/manage/vocab-sets/{id}.

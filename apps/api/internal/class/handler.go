@@ -2,6 +2,7 @@ package class
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -24,15 +25,17 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrNotStudent):
 		httpx.ValidationError(w, map[string]string{"user_id": "Chỉ tài khoản học sinh mới vào lớp được."})
 	case errors.Is(err, ErrNoDeck):
-		httpx.ValidationError(w, map[string]string{"vocab_set_id": "Không tìm thấy kho từ."})
+		httpx.ValidationError(w, map[string]string{"vocab_set_ids": "Có kho từ không còn nữa, cô tải lại trang rồi chọn lại."})
+	case errors.Is(err, ErrDeckNotInClass):
+		httpx.Error(w, http.StatusNotFound, "not_found", "Lớp không học kho từ này.")
 	case errors.Is(err, ErrBadRange):
-		httpx.ValidationError(w, map[string]string{"range": "Đoạn từ phải nằm trong kho từ của lớp (từ số nhỏ đến số lớn)."})
+		httpx.ValidationError(w, map[string]string{"range": "Đoạn từ phải nằm trong kho từ (từ số nhỏ đến số lớn)."})
 	case errors.Is(err, ErrBadKind):
 		httpx.ValidationError(w, map[string]string{"kind": "Loại buổi phải là buổi thường hoặc học bù."})
 	case errors.Is(err, ErrSkipsWords):
 		httpx.ValidationError(w, map[string]string{"range": "Buổi thường phải bắt đầu ngay sau mốc của lớp. Muốn bỏ qua một đoạn thì dùng \"Sửa mốc\"."})
 	case errors.Is(err, ErrProgressRange):
-		httpx.ValidationError(w, map[string]string{"progress": "Mốc phải nằm trong kho từ của lớp."})
+		httpx.ValidationError(w, map[string]string{"progress": "Mốc phải từ 0 đến số từ của kho."})
 	default:
 		httpx.Internal(w, r, err)
 	}
@@ -51,6 +54,15 @@ func checkBatch(n int, allowZero bool) map[string]string {
 		return nil
 	}
 	return map[string]string{"batch_size": "Số từ mỗi buổi từ 1 đến 200."}
+}
+
+const maxDecks = 200 // word banks of one class
+
+func checkDecks(ids []int64) map[string]string {
+	if len(ids) <= maxDecks {
+		return nil
+	}
+	return map[string]string{"vocab_set_ids": fmt.Sprintf("Một lớp có tối đa %d kho từ.", maxDecks)}
 }
 
 // List handles GET /v1/manage/classes.
@@ -72,6 +84,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	name, details := checkName(in.Name)
 	if details == nil {
 		details = checkBatch(in.BatchSize, true)
+	}
+	if details == nil {
+		details = checkDecks(in.VocabSetIDs)
 	}
 	if details == nil {
 		if msg := checkSlots(in.Slots); msg != "" {
@@ -118,6 +133,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	name, details := checkName(in.Name)
 	if details == nil {
 		details = checkBatch(in.BatchSize, false)
+	}
+	if details == nil {
+		details = checkDecks(in.VocabSetIDs)
 	}
 	if details == nil {
 		if msg := checkSlots(in.Slots); msg != "" {
@@ -185,6 +203,32 @@ func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func deckParams(w http.ResponseWriter, r *http.Request) (classID, setID int64, ok bool) {
+	if classID, ok = httpx.IDParam(w, r, "id"); !ok {
+		return 0, 0, false
+	}
+	setID, ok = httpx.IDParam(w, r, "setId")
+	return classID, setID, ok
+}
+
+// SetProgress handles PUT /v1/manage/classes/{id}/vocab-sets/{setId}.
+func (h *Handler) SetProgress(w http.ResponseWriter, r *http.Request) {
+	id, setID, ok := deckParams(w, r)
+	if !ok {
+		return
+	}
+	var in ProgressInput
+	if !httpx.Decode(w, r, &in) {
+		return
+	}
+	c, err := h.s.SetProgress(r.Context(), id, setID, in.Progress)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, c)
+}
+
 // EndSession handles POST /v1/manage/classes/{id}/sessions.
 func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.IDParam(w, r, "id")
@@ -220,6 +264,20 @@ func (h *Handler) View(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.s.View(r.Context(), id, principal.From(r.Context()), Today())
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, v)
+}
+
+// ViewDeck handles GET /v1/classes/{id}/vocab-sets/{setId}.
+func (h *Handler) ViewDeck(w http.ResponseWriter, r *http.Request) {
+	id, setID, ok := deckParams(w, r)
+	if !ok {
+		return
+	}
+	v, err := h.s.ViewDeck(r.Context(), id, setID, principal.From(r.Context()), Today())
 	if err != nil {
 		fail(w, r, err)
 		return

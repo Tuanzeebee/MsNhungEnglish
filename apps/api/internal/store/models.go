@@ -59,13 +59,11 @@ type BundleExam struct {
 }
 
 type Class struct {
-	ID         int64
-	Name       string
-	VocabSetID int64
-	BatchSize  int32
-	Progress   int32
-	CreatedAt  time.Time
-	JoinCode   *string
+	ID        int64
+	Name      string
+	BatchSize int32
+	CreatedAt time.Time
+	JoinCode  *string
 }
 
 type ClassMember struct {
@@ -89,13 +87,14 @@ type ClassRequest struct {
 }
 
 type ClassSession struct {
-	ID        int64
-	ClassID   int64
-	FromPos   int32
-	ToPos     int32
-	Kind      string
-	EndedAt   time.Time
-	CreatedBy *int64
+	ID         int64
+	ClassID    int64
+	FromPos    int32
+	ToPos      int32
+	Kind       string
+	EndedAt    time.Time
+	CreatedBy  *int64
+	VocabSetID *int64
 }
 
 type ClassSlot struct {
@@ -103,6 +102,13 @@ type ClassSlot struct {
 	Weekday   int32
 	StartTime string
 	EndTime   string
+}
+
+type ClassVocabSet struct {
+	ClassID    int64
+	VocabSetID int64
+	Position   int32
+	Progress   int32
 }
 
 type Coupon struct {
@@ -306,6 +312,22 @@ type UserKnownWord struct {
 	RemovedAt *time.Time
 }
 
+type VocabImport struct {
+	ID          int64
+	FileName    string
+	FileKey     string
+	Status      string
+	Done        int32
+	Total       int32
+	Words       []byte
+	Notes       []byte
+	Error       *string
+	CreatedBy   *int64
+	CreatedAt   time.Time
+	HeartbeatAt *time.Time
+	SetID       *int64
+}
+
 type VocabSet struct {
 	ID        int64
 	Slug      string
@@ -315,6 +337,7 @@ type VocabSet struct {
 	IsSample  bool
 	CreatedAt time.Time
 	Public    bool
+	Level     string
 }
 
 type VocabWord struct {

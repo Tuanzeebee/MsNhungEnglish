@@ -246,6 +246,7 @@ const vocab = seed.vocab_sets.map((s, i) => ({
   slug: s.slug,
   title: s.title,
   icon: s.icon,
+  level: ['A2', 'B1', 'B1'][i] ?? '',
   is_sample: true,
   words: s.words.map((w) => ({ id: nextId(), family: '', ...w })),
 }));
@@ -317,11 +318,17 @@ const slots = [
 const oneClass = (id, name, s, progressTo = 8) => ({
   id,
   name,
-  vocab_set_id: 1,
-  vocab_set_title: vocab[0].title,
   batch_size: 8,
-  progress: progressTo,
-  word_count: 24,
+  // The first class has every sample topic, the others one.
+  vocab_sets: vocab.slice(0, id === 1 ? 3 : 1).map((v, i) => ({
+    id: v.id,
+    title: v.title,
+    level: v.level,
+    word_count: v.words.length,
+    progress: i ? 0 : Math.min(progressTo, v.words.length),
+  })),
+  // The first class has finished its first topic.
+  current_set_id: progressTo < vocab[0].words.length ? 1 : 2,
   member_count: 3,
   visit: false,
   slots: s,
@@ -530,6 +537,83 @@ const session = (key) => [
   `refresh_token=${key}; Path=/; HttpOnly; SameSite=Lax`,
 ];
 
+// ---------- Word banks (teacher) ----------
+const word = (
+  id,
+  w = '',
+  meaning = '',
+  family = '',
+  part_of_speech = '',
+  ipa = '',
+  example = '',
+) => ({
+  id,
+  word: w,
+  meaning,
+  family,
+  part_of_speech,
+  ipa,
+  example,
+});
+const deck = (id, title, class_count, words, level = '', isPublic = false) => ({
+  id,
+  title,
+  level,
+  public: isPublic,
+  class_count,
+  word_count: words.length,
+  words: words.map((w) => ({ ...word(null), ...w, id: w.id ?? nextId() })),
+});
+// Vocabulary files "read by the AI"
+const AI = process.env.MOCK_AI !== '0';
+const vocabFiles = [];
+// Saving the words of a file drops it, so they cannot be saved twice.
+const takeVocabFile = (id) => {
+  if (!id) return;
+  const i = vocabFiles.findIndex((f) => f.id === id);
+  if (i < 0)
+    throw new Fail(
+      409,
+      'conflict',
+      'File này đã được lưu vào kho hoặc đã bỏ, nên không lưu thêm lần nữa.',
+    );
+  vocabFiles.splice(i, 1);
+};
+const readWords = [
+  ['society', 'xã hội', 'social adj.', 'n.', '/səˈsaɪəti/', 'We live in a modern society.', []],
+  ['local', 'địa phương', '', 'adj.', '/ˈləʊkl/', 'She works at a local shop.', ['ipa', 'example']],
+  [
+    'power',
+    'quyền lực',
+    '',
+    'n.',
+    '/ˈpaʊə(r)/',
+    'Knowledge is power.',
+    ['meaning', 'part_of_speech'],
+  ],
+].map(([w, meaning, family, part_of_speech, ipa, example, ai]) => {
+  return { word: w, meaning, family, part_of_speech, ipa, example, ai };
+});
+
+const decks = [
+  deck(
+    501,
+    `${SAMPLE} Kho 120 từ`,
+    2,
+    Array.from({ length: 120 }, (_, i) =>
+      word(
+        null,
+        `word${i + 1}`,
+        `nghĩa ${i + 1}`,
+        '',
+        'n.',
+        '/wɜːd/',
+        `Example sentence ${i + 1}.`,
+      ),
+    ),
+  ),
+];
+
 const routes = {
   'POST /v1/auth/login': ({ body, cookies }) => {
     const hit = Object.entries(users).find(([, u]) => u.email === body.email);
@@ -674,14 +758,96 @@ const routes = {
   'GET /v1/imports/:id': ({ id }) => byId(books, id),
   'GET /v1/import-drafts/:id': ({ id }) => draftDetail(Number(id)),
   'PUT /v1/import-drafts/:id': ({ id }) => draftDetail(Number(id)),
-  'GET /v1/manage/vocab-sets': () =>
-    vocab.map((s, i) => ({
-      id: s.id,
-      title: s.title,
-      public: i > 0,
-      word_count: s.words.length,
-      class_count: i === 0 ? 3 : 0,
-    })),
+  'GET /v1/manage/vocab-sets': () => decks.map((d) => without(d, 'words')),
+  // Tab-separated only, STT first: the real reader is internal/vocab/parse.go.
+  'POST /v1/manage/vocab-sets/parse': ({ body }) => ({
+    words: body.text
+      .split(/\r?\n/)
+      .filter((l) => l.trim())
+      .map((l) => l.split(l.includes('\t') ? '\t' : ','))
+      .map((c) => word(null, ...(/^\d*$/.test(c[0]) ? c.slice(1) : c)))
+      .map((w) => without(w, 'id')),
+    errors: [],
+  }),
+  'POST /v1/manage/vocab-sets': ({ body }) => {
+    takeVocabFile(body.import_id);
+    const id = nextId();
+    decks.unshift(deck(id, body.title, 0, body.words, body.level));
+    return { id };
+  },
+  'GET /v1/manage/vocab-sets/:id': ({ id }) => byId(decks, id),
+  'PUT /v1/manage/vocab-sets/:id/words': ({ id, body }) => {
+    const d = byId(decks, id);
+    const { update = [], delete: gone = [], add = [] } = body;
+    if ([...update.map((w) => w.id), ...gone].some((x) => !d.words.some((w) => w.id === x)))
+      throw new Fail(409, 'conflict', 'Kho vừa được sửa ở nơi khác, cô tải lại trang rồi sửa lại.');
+    takeVocabFile(body.import_id);
+    const now = d.words
+      .filter((w) => !gone.includes(w.id))
+      .map((w) => update.find((u) => u.id === w.id) ?? w);
+    return Object.assign(
+      d,
+      deck(d.id, d.title, d.class_count, [...now, ...add], d.level, d.public),
+    );
+  },
+  'PUT /v1/manage/vocab-sets/:id': ({ id, body }) => Object.assign(byId(decks, id), body),
+  'DELETE /v1/manage/vocab-sets/:id': ({ id }) => {
+    decks.splice(decks.indexOf(byId(decks, id)), 1);
+  },
+  // A file waits 4 s, is read for 6 s, then is ready; "loi…" fails. AI off: MOCK_AI=0.
+  'GET /v1/manage/vocab-imports': () => ({
+    ai_enabled: AI,
+    imports: vocabFiles.map((f) => without(f, 'words', 'notes', 'since')),
+  }),
+  'POST /v1/manage/vocab-imports': ({ body }) => {
+    if (!AI) throw new Fail(409, 'conflict', 'Chưa cài khóa AI nên chưa đọc file được.');
+    const f = {
+      id: nextId(),
+      file_name: body.file_name,
+      status: 'queued',
+      done: 0,
+      total: 0,
+      word_count: 0,
+      error: null,
+      created_at: ago(0),
+      set_id: body.set_id ?? null,
+      words: [],
+      notes: [],
+      since: Date.now(),
+    };
+    vocabFiles.unshift(f);
+    return without(f, 'words', 'notes', 'since');
+  },
+  'GET /v1/manage/vocab-imports/:id': ({ id }) => {
+    const f = byId(vocabFiles, id);
+    const age = Date.now() - f.since;
+    if (f.file_name.startsWith('loi')) {
+      Object.assign(f, {
+        status: 'failed',
+        error: 'File PDF có mật khẩu. Cô bỏ mật khẩu rồi tải lại.',
+      });
+    } else if (age > 4000 && age <= 10000)
+      Object.assign(f, { status: 'running', done: 2, total: 8 });
+    else if (age > 10000)
+      Object.assign(f, {
+        status: 'ready',
+        done: 8,
+        total: 8,
+        word_count: readWords.length,
+        words: readWords,
+        notes: ['Trang 5: AI không đọc được, cô nhập tay trang này.'],
+      });
+    return without(f, 'since');
+  },
+  'DELETE /v1/manage/vocab-imports/:id': ({ id }) => {
+    vocabFiles.splice(vocabFiles.indexOf(byId(vocabFiles, id)), 1);
+  },
+  'POST /v1/uploads/presign': ({ body }) => {
+    const ext = body.content_type === 'application/pdf' ? 'pdf' : 'docx';
+    const key = `uploads/2026/12/0123456789abcdef01234567.${ext}`;
+    return { upload_url: '/api/v1/mock-upload', public_url: `/x/${key}`, key, expires_at: ago(0) };
+  },
+  'PUT /v1/mock-upload': () => ({}),
   'GET /v1/manage/students': () => ({
     items: members.map((m, i) => ({
       ...m,
@@ -696,17 +862,44 @@ const routes = {
     ...byId(classes, id),
     join_code: 'MAU234',
     members,
-    sessions: [{ id: 1, from: 1, to: 8, kind: 'normal', ended_at: ago(3 * DAY) }],
+    sessions: [
+      {
+        id: 1,
+        vocab_set_id: 1,
+        vocab_set_title: vocab[0].title,
+        from: 1,
+        to: 8,
+        kind: 'normal',
+        ended_at: ago(3 * DAY),
+      },
+    ],
   }),
-  'PUT /v1/manage/classes/:id': ({ id, body }) => Object.assign(byId(classes, id), body),
+  'PUT /v1/manage/classes/:id': ({ id, body: { vocab_set_ids, ...rest } }) => {
+    const c = byId(classes, id);
+    const known = [...c.vocab_sets, ...decks.map((d) => ({ ...d, progress: 0 }))];
+    if (vocab_set_ids)
+      c.vocab_sets = vocab_set_ids.map((x) =>
+        only(byId(known, x), 'id title level word_count progress'),
+      );
+    c.current_set_id = c.vocab_sets.find((d) => d.progress < d.word_count)?.id ?? null;
+    return Object.assign(c, rest);
+  },
+  'PUT /v1/manage/classes/:id/vocab-sets/:setId': ({ id, setId, body }) => {
+    const c = byId(classes, id);
+    Object.assign(byId(c.vocab_sets, setId), body);
+    return c;
+  },
   'POST /v1/manage/classes/:id/sessions': ({ id }) => byId(classes, id),
   'GET /v1/me/classes': ({ me }) => (need(me) === 'student' ? classes.slice(0, 1) : []),
   'GET /v1/classes/:id': ({ me, id }) => {
     need(me);
     return {
-      ...only(byId(classes, id), 'id name batch_size progress'),
-      words: vocab.flatMap((s) => s.words),
+      ...only(byId(classes, id), 'id name batch_size vocab_sets current_set_id'),
     };
+  },
+  'GET /v1/classes/:id/vocab-sets/:setId': ({ me, setId }) => {
+    need(me);
+    return { words: byId([...vocab, ...decks], setId).words };
   },
   'GET /v1/class-codes/:id': ({ me }) => {
     need(me);
@@ -728,7 +921,7 @@ const table = Object.entries(routes).map(([key, run]) => {
     method,
     run,
     manage: path.startsWith('/v1/manage') || path.startsWith('/v1/import'),
-    re: new RegExp(`^${path.replace(':id', '(?<id>[^/]+)')}$`),
+    re: new RegExp(`^${path.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`),
   };
 });
 
@@ -750,8 +943,11 @@ http
         me,
         cookies,
         query: url.searchParams,
-        id: url.pathname.match(hit.re).groups?.id,
-        body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined,
+        ...url.pathname.match(hit.re).groups,
+        body:
+          /json/.test(req.headers['content-type'] ?? '') && chunks.length
+            ? JSON.parse(Buffer.concat(chunks).toString())
+            : undefined,
       });
       if (out === undefined) status = 204;
     } catch (e) {
